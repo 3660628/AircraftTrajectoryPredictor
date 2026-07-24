@@ -1,16 +1,14 @@
 from __future__ import annotations
 
 from argparse import Namespace
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from Home import cli
 from Home.BadaAircraftPerformance.BadaAircraftFile import BadaAircraft
+from Home.exceptions import SimulationIncompleteError
 from Home.Guidance.FlightPathFile import FlightPath
 from Home.Guidance.SimulationResultFile import SimulationResult
-from Home.exceptions import SimulationIncompleteError
 
 
 def test_cli_does_not_export_incomplete_simulation(tmp_path, monkeypatch):

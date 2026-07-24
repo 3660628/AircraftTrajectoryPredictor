@@ -1,7 +1,6 @@
 import math
 
 import pytest
-
 from Home.BadaAircraftPerformance.BadaAircraftMassFile import AircraftMass
 from Home.BadaAircraftPerformance.BadaEngineFile import Engine
 from Home.BadaAircraftPerformance.BadaPhysicsFile import (

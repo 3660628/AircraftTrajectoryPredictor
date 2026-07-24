@@ -151,7 +151,11 @@ class GroundRunLeg(Graph):
                                                                     distanceStillToFlyMeters = distanceStillToFlyMeters,
                                                                     currentPosition = intermediateWayPoint,
                                                                     distanceToLastFixMeters = 0.0,
-                                                                    wind = self.windField.windAt(intermediateWayPoint.getAltitudeMeanSeaLevelMeters()),
+                                                                    wind = self.windField.windAt(
+                                                                        intermediateWayPoint.getAltitudeMeanSeaLevelMeters(),
+                                                                        intermediateWayPoint.getLatitudeDegrees(),
+                                                                        intermediateWayPoint.getLongitudeDegrees(),
+                                                                        elapsedTimeSeconds),
                                                                     targetTrackDegrees = runwayTrueHeadingDegrees)
             distanceStillToFlyMeters -= deltaDistanceMeters
             #trueAirSpeedMetersSecond = self.aircraft.getCurrentTrueAirSpeedMetersSecond()
@@ -248,7 +252,11 @@ class GroundRunLeg(Graph):
                                                                      distanceStillToFlyMeters = distanceStillToFlyMeters,
                                                                      currentPosition  = intermediateWayPoint,
                                                                      distanceToLastFixMeters = distanceToLastFixMeters,
-                                                                     wind = self.windField.windAt(self.airport.getFieldElevationAboveSeaLevelMeters()),
+                                                                     wind = self.windField.windAt(
+                                                                         self.airport.getFieldElevationAboveSeaLevelMeters(),
+                                                                         intermediateWayPoint.getLatitudeDegrees(),
+                                                                         intermediateWayPoint.getLongitudeDegrees(),
+                                                                         elapsedTimeSeconds),
                                                                      targetTrackDegrees = runwayTrueHeadingDegrees)
             trueAirSpeedMetersSecond = self.aircraft.getCurrentTrueAirSpeedMetersSecond()
             assert (((self.airport.getFieldElevationAboveSeaLevelMeters() - 10.0) <= altitudeMeters) and

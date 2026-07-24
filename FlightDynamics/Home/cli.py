@@ -11,6 +11,8 @@ from Home import __version__
 from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BADA_DIRECTORY_ENV
 from Home.exceptions import SimulationIncompleteError, TrajectoryError
 from Home.OutputFiles import DEFAULT_OUTPUT_DIRECTORY, OUTPUT_DIRECTORY_ENV
+from Home.Persistence import DEFAULT_DATABASE_PATH
+from Home.security import ensure_private_directory
 
 DEFAULT_ROUTE = "ADEP/LFBO/32R-LMG-RTN-TSU-ADES/LFPO/02"
 
@@ -39,34 +41,61 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_OUTPUT_DIRECTORY,
         help=f"输出目录（默认：{DEFAULT_OUTPUT_DIRECTORY}）",
     )
+    parser.add_argument("--scenario", type=Path, default=None, help="Scenario v1 JSON 文件")
+    parser.add_argument("--export", dest="exporters", action="append", default=None,
+                        help="导出格式，可重复指定（json/csv/geojson/kml/xlsx/parquet）")
+    parser.add_argument("--run-id", default=None, help="可恢复批任务使用的稳定运行 ID")
+    parser.add_argument(
+        "--database", type=Path, default=DEFAULT_DATABASE_PATH,
+        help=f"SQLite 运行记录数据库（默认：{DEFAULT_DATABASE_PATH}）",
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return parser
 
 
 def run(args: argparse.Namespace) -> Path:
-    output_dir = args.output_dir.expanduser().resolve()
-    output_dir.mkdir(parents=True, exist_ok=True)
+    output_dir = ensure_private_directory(
+        args.output_dir, explicit=args.output_dir != DEFAULT_OUTPUT_DIRECTORY
+    )
     os.environ[OUTPUT_DIRECTORY_ENV] = os.fspath(output_dir)
 
-    # 延迟导入可让 --help/--version 在没有加载大型业务模块时立即工作。
-    from Home.Guidance.FlightPathFile import FlightPath
+    # 保留旧 Namespace 契约；新增选项通过 getattr 读取以兼容现有调用方。
+    from Home.Persistence import SQLiteRunRepository
+    from Home.Scenarios import ScenarioRepository
+    from Home.Simulation import SimulationRequest, SimulationRunner
 
-    flight_path = FlightPath(
-        route=args.route,
-        aircraftICAOcode=args.aircraft,
-        RequestedFlightLevel=args.flight_level,
-        cruiseMach=args.cruise_mach,
-        takeOffMassKilograms=args.mass_kg,
-        bada_dir=args.bada_dir,
-        initialAltitudeMeters=args.initial_altitude_m,
-        initialTrueAirSpeedMetersSecond=args.initial_speed_mps,
-    )
-    result = flight_path.computeFlight(deltaTimeSeconds=args.time_step)
-    if not result.completed:
-        raise SimulationIncompleteError(
-            f"simulation did not complete: {result.terminationReason or 'unknown reason'}")
-    flight_path.createFlightOutputFiles()
-    return output_dir
+    scenario_path = getattr(args, "scenario", None)
+    if scenario_path:
+        scenario = ScenarioRepository(scenario_path.parent).load(scenario_path)
+        route, aircraft = scenario.route, scenario.aircraft
+        flight_level, cruise_mach = scenario.flight_level, scenario.cruise_mach
+        mass_kg, time_step = scenario.mass_kg, scenario.time_step_seconds
+        initial_altitude, initial_speed = scenario.initial_altitude_m, scenario.initial_speed_mps
+        exporters = tuple(getattr(args, "exporters", None) or scenario.exports)
+        metadata = scenario.metadata
+        vehicle_family, uas, seed = scenario.vehicle_family, scenario.uas, scenario.seed
+    else:
+        route, aircraft = args.route, args.aircraft
+        flight_level, cruise_mach = args.flight_level, args.cruise_mach
+        mass_kg, time_step = args.mass_kg, args.time_step
+        initial_altitude, initial_speed = args.initial_altitude_m, args.initial_speed_mps
+        exporters = tuple(getattr(args, "exporters", None) or ("kml", "xlsx"))
+        metadata = {}
+        vehicle_family, uas, seed = "commercial", None, 0
+    database = getattr(args, "database", None)
+    repository = SQLiteRunRepository(database) if database else None
+    request = SimulationRequest(route=route, aircraft=aircraft, flight_level=flight_level,
+        cruise_mach=cruise_mach, mass_kg=mass_kg, time_step_seconds=time_step,
+        initial_altitude_m=initial_altitude, initial_speed_mps=initial_speed,
+        bada_dir=args.bada_dir, output_root=output_dir, exporters=exporters,
+        run_id=getattr(args, "run_id", None), metadata=metadata,
+        vehicle_family=vehicle_family, uas=uas, seed=seed)
+    simulation_run = SimulationRunner(repository=repository).run(request)
+    if not simulation_run.completed:
+        reason = (simulation_run.result.terminationReason if simulation_run.result else
+                  simulation_run.error or "unknown reason")
+        raise SimulationIncompleteError(f"simulation did not complete: {reason}")
+    return simulation_run.directory
 
 
 def main(argv: Sequence[str] | None = None) -> int:

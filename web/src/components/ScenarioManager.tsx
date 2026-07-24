@@ -1,0 +1,6 @@
+import { useState } from 'react'
+import type { SimulationRequest } from '../api/types'
+const KEY='atp-scenarios-v1'
+type Saved={name:string;request:SimulationRequest}
+const load=():Saved[]=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}}
+export function ScenarioManager({current,onLoad}:{current:SimulationRequest;onLoad:(r:SimulationRequest)=>void}){const [items,setItems]=useState<Saved[]>(load),[name,setName]=useState('');const save=()=>{if(!name.trim())return;const next=[...items.filter(x=>x.name!==name.trim()),{name:name.trim(),request:current}];localStorage.setItem(KEY,JSON.stringify(next));setItems(next);setName('')};return <div className="scenario-manager"><h3>场景管理</h3><div><input aria-label="场景名称" value={name} onChange={e=>setName(e.target.value)} placeholder="场景名称"/><button type="button" onClick={save}>保存</button></div>{items.length?<ul>{items.map(x=><li key={x.name}><button type="button" onClick={()=>onLoad(x.request)}>{x.name}</button><button aria-label={`删除 ${x.name}`} type="button" onClick={()=>{const n=items.filter(i=>i!==x);localStorage.setItem(KEY,JSON.stringify(n));setItems(n)}}>×</button></li>)}</ul>:<p className="muted">尚无已保存场景</p>}</div>}

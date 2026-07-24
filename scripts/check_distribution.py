@@ -4,13 +4,24 @@
 from __future__ import annotations
 
 import argparse
+import re
 import tarfile
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 BADA_NAMES = {"SYNONYM.NEW"}
 BADA_SUFFIXES = {".OPF", ".APF", ".PTD", ".PTF"}
-REQUIRED_BASENAMES = {"LICENSE", "THIRD_PARTY_NOTICES"}
+WEATHER_SUFFIXES = {".grib", ".grib2", ".grb", ".nc", ".nc4", ".netcdf", ".zarr"}
+DATABASE_SUFFIXES = {".sqlite", ".sqlite3", ".db", ".db-wal", ".db-shm"}
+REQUIRED_BASENAMES = {"LICENSE", "THIRD_PARTY_NOTICES", "DATA_LICENSE.md"}
+STATIC_INDEX = "Home/static/index.html"
+REQUIRED_PATH_SUFFIXES = {
+    "Home/Scenarios/schema/scenario-v1.schema.json",
+    "examples/scenarios/toulouse-orly.json",
+    "docs/TUTORIAL.zh-CN.md",
+}
+FORBIDDEN_COMPONENTS = {"node_modules", "dist", ".weather-cache", "weather-cache"}
+LOCAL_SCENARIO_PATTERN = re.compile(r"(^|/)(scenarios|scenario-cache)(/|$)")
 
 
 def archive_names(path: Path) -> set[str]:
@@ -23,19 +34,51 @@ def archive_names(path: Path) -> set[str]:
     raise ValueError(f"unsupported distribution artifact: {path}")
 
 
+def _is_forbidden(name: str) -> bool:
+    normalized = name.replace("\\", "/")
+    path = PurePosixPath(normalized)
+    parts = {part.lower() for part in path.parts}
+    basename = path.name
+    suffix = path.suffix.lower()
+    if basename in BADA_NAMES or path.suffix.upper() in BADA_SUFFIXES:
+        return True
+    if suffix in WEATHER_SUFFIXES or suffix in DATABASE_SUFFIXES:
+        return True
+    if parts & FORBIDDEN_COMPONENTS:
+        return True
+    if "cache" in basename.lower() and suffix in {".json", ".bin", ".pkl", ".pickle"}:
+        return True
+    if LOCAL_SCENARIO_PATTERN.search(normalized):
+        lower_parts = tuple(part.lower() for part in path.parts)
+        is_packaged_example = any(
+            lower_parts[index : index + 2] == ("examples", "scenarios")
+            for index in range(len(lower_parts) - 1)
+        )
+        if not is_packaged_example:
+            return True
+    return False
+
+
 def validate(path: Path) -> list[str]:
     names = archive_names(path)
     errors: list[str] = []
-    forbidden = sorted(
-        name for name in names
-        if Path(name).name in BADA_NAMES or Path(name).suffix.upper() in BADA_SUFFIXES
-    )
+    forbidden = sorted(name for name in names if _is_forbidden(name))
     if forbidden:
-        errors.append(f"contains excluded BADA data: {', '.join(forbidden)}")
-    basenames = {Path(name).name for name in names}
+        errors.append(f"contains private/generated runtime data: {', '.join(forbidden)}")
+    basenames = {PurePosixPath(name).name for name in names}
     missing = sorted(REQUIRED_BASENAMES - basenames)
     if missing:
         errors.append(f"missing license notices: {', '.join(missing)}")
+    required_paths = {"Home/Scenarios/schema/scenario-v1.schema.json", STATIC_INDEX}
+    if path.name.endswith(".tar.gz"):
+        required_paths = REQUIRED_PATH_SUFFIXES | {STATIC_INDEX}
+    missing_paths = sorted(
+        suffix
+        for suffix in required_paths
+        if not any(name.replace("\\", "/").endswith(suffix) for name in names)
+    )
+    if missing_paths:
+        errors.append(f"missing required release assets: {', '.join(missing_paths)}")
     if any("/xlrd/" in f"/{name}/" or "/xlwt/" in f"/{name}/" for name in names):
         errors.append("contains removed bundled xlrd/xlwt code")
     return errors

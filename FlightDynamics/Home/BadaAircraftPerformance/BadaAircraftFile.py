@@ -27,6 +27,7 @@ Created on 12 octobre 2014
 '''
 
 from Home.BadaAircraftPerformance.BadaAircraftConfigurationFile import AircraftConfiguration
+from Home.Guidance.SpeedScheduleFile import SpeedSchedule
 from Home.Guidance.WayPointFile import WayPoint
 
 
@@ -45,7 +46,9 @@ class BadaAircraft(AircraftConfiguration):
                  aircraftFullName,
                  badaPerformanceFilePath,
                  atmosphere,
-                 earth):
+                 earth,
+                 speedSchedule=None,
+                 parameterSet=None):
 
         self.className = self.__class__.__name__
         ICAOcode = str(ICAOcode).upper()
@@ -54,6 +57,9 @@ class BadaAircraft(AircraftConfiguration):
 
         ''' initialize the mother class aircraftConfiguration => is the Chef-d-orchestre '''
         AircraftConfiguration.__init__(self, badaPerformanceFilePath, ICAOcode , atmosphere, earth)
+        self.speedSchedule = speedSchedule
+        if parameterSet is not None:
+            self.parameterSet = parameterSet
 
 
     def getWakeTurbulenceCategory(self):
@@ -96,22 +102,61 @@ class BadaAircraft(AircraftConfiguration):
         return current + max(-maximumChange, min(maximumChange, difference))
 
     def _applyConstraintTargets(self, deltaTimeSeconds, initialSpeed, initialAltitude):
+        """Compatibility wrapper for the former post-step constraint hook."""
         history = self.StateVector.aircraftStateHistory
         if not history:
             return
         values = list(history[-1].values())[0]
-        altitude = values[0]
         targetSpeed = getattr(self, "constraintTargetTrueAirSpeedMetersSecond", None)
         targetMach = getattr(self, "constraintTargetMach", None)
         if targetMach is not None:
-            targetSpeed = targetMach * self.atmosphere.getSpeedOfSoundMetersPerSecond(altitude)
+            targetSpeed = targetMach * self.atmosphere.getSpeedOfSoundMetersPerSecond(values[0])
         if targetSpeed is not None:
             values[1] = self._approachTarget(
                 initialSpeed, targetSpeed, self.maximumConstraintAcceleration * deltaTimeSeconds)
         targetAltitude = getattr(self, "constraintTargetAltitudeMeters", None)
         if targetAltitude is not None:
             values[0] = self._approachTarget(
-                initialAltitude, targetAltitude, self.maximumConstraintVerticalSpeed * deltaTimeSeconds)
+                initialAltitude, targetAltitude,
+                self.maximumConstraintVerticalSpeed * deltaTimeSeconds)
+
+    def _applyPreStepTargets(self, deltaTimeSeconds):
+        """Resolve guidance against the step-start state, before integration."""
+        history = self.StateVector.aircraftStateHistory
+        if not history:
+            return
+        values = list(history[-1].values())[0]
+        initialSpeed, initialAltitude = values[1], values[0]
+        targetSpeed = None
+        if self.speedSchedule is not None:
+            targetSpeed = self.speedSchedule.target_true_air_speed(
+                self.aircraftCurrentConfiguration, initialAltitude, self.atmosphere)
+        constraintSpeed = getattr(self, "constraintTargetTrueAirSpeedMetersSecond", None)
+        targetMach = getattr(self, "constraintTargetMach", None)
+        if targetMach is not None:
+            constraintSpeed = targetMach * self.atmosphere.getSpeedOfSoundMetersPerSecond(
+                initialAltitude)
+        if constraintSpeed is not None:
+            targetSpeed = constraintSpeed
+        if targetSpeed is not None:
+            values[1] = self._approachTarget(
+                initialSpeed, targetSpeed, self.maximumConstraintAcceleration * deltaTimeSeconds)
+        targetAltitude = getattr(self, "constraintTargetAltitudeMeters", None)
+        if targetAltitude is not None:
+            values[0] = self._approachTarget(
+                initialAltitude, targetAltitude,
+                self.maximumConstraintVerticalSpeed * deltaTimeSeconds)
+
+    def setSpeedSchedule(self, speedSchedule):
+        if speedSchedule is not None and not isinstance(speedSchedule, SpeedSchedule):
+            raise TypeError("speed schedule must be a SpeedSchedule")
+        self.speedSchedule = speedSchedule
+
+    def setParameterSet(self, parameterSet):
+        from Home.BadaAircraftPerformance.BadaParameterSetFile import BadaParameterSet
+        if not isinstance(parameterSet, BadaParameterSet):
+            raise TypeError("parameter set must be a BadaParameterSet")
+        self.parameterSet = parameterSet
 
     def initializeAirborneState(self, elapsedTimeSeconds, trueAirSpeedMetersSecond,
                                 altitudeMeanSeaLevelMeters, configuration="descent"):
@@ -168,9 +213,8 @@ class BadaAircraft(AircraftConfiguration):
                         upper = midpoint
                 effectiveDeltaTimeSeconds = lower
         self.lastFlyDeltaTimeSeconds = effectiveDeltaTimeSeconds
+        self._applyPreStepTargets(effectiveDeltaTimeSeconds)
         aircraftMassKilograms = self.aircraftMass.getCurrentMassKilograms()
-        initialSpeed = self.getCurrentTrueAirSpeedMetersSecond()
-        initialAltitude = self.getCurrentAltitudeSeaLevelMeters()
         endOfSimulation, deltaDistanceMeters , altitudeMeters = super(BadaAircraft, self).fly(elapsedTimeSeconds,
                                                                                effectiveDeltaTimeSeconds,
                                                                                aircraftMassKilograms,
@@ -178,19 +222,24 @@ class BadaAircraft(AircraftConfiguration):
                                                                                currentPosition,
                                                                                distanceToLastFixMeters,
                                                                                bankAngleDegrees)
-        self._applyConstraintTargets(effectiveDeltaTimeSeconds, initialSpeed, initialAltitude)
         altitudeMeters = self.getCurrentAltitudeSeaLevelMeters()
 
         if wind is not None and targetTrackDegrees is not None:
             from Home.Environment.GroundSpeedWind import GroundSpeed
             tas = self.getCurrentTrueAirSpeedMetersSecond()
-            deltaDistanceMeters = (GroundSpeed(wind).solveForTrack(tas, targetTrackDegrees)
-                                   .groundSpeedMetersPerSecond * effectiveDeltaTimeSeconds)
+            solution = GroundSpeed(wind).solveForTrack(tas, targetTrackDegrees)
+            deltaDistanceMeters = solution.groundSpeedMetersPerSecond * effectiveDeltaTimeSeconds
             history = self.StateVector.aircraftStateHistory
             if history:
-                values = list(history[-1].values())[0]
+                sample = history[-1]
+                values = list(sample.values())[0]
                 previous = list(history[-2].values())[0][2] if len(history) > 1 else 0.0
                 values[2] = previous + deltaDistanceMeters
+                if hasattr(sample, "setIntegrationResult"):
+                    sample.setIntegrationResult(
+                        latitudeDegrees=currentPosition.getLatitudeDegrees(),
+                        longitudeDegrees=currentPosition.getLongitudeDegrees(),
+                        wind=wind, solution=solution)
 
         return endOfSimulation, deltaDistanceMeters, altitudeMeters
 

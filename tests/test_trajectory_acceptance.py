@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import math
-from pathlib import Path
 
 import pytest
-
 from Home.BadaAircraftPerformance.BadaAircraftStateVectorFile import StateVector
 from Home.Environment.Atmosphere import Atmosphere
-from Home.exceptions import UnknownWaypointError
 from Home.Environment.GroundSpeedWind import GroundSpeed, Wind
+from Home.exceptions import UnknownWaypointError
 from Home.Guidance.ConstraintsFile import analyseConstraint
 from Home.Guidance.FlightPlanFile import FlightPlan
 from Home.Guidance.WayPointFile import WayPoint

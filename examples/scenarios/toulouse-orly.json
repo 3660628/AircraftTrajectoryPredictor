@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "toulouse-orly",
+  "route": "ADEP/LFBO/32R-LMG-RTN-TSU-ADES/LFPO/02",
+  "simulation": {"aircraft": "A320", "flight_level": 310, "cruise_mach": 0.78,
+                 "mass_kg": 62000, "time_step_seconds": 1.0},
+  "exports": ["json", "csv", "geojson", "kml", "xlsx"],
+  "metadata": {"description": "Scenario v1 example"}
+}

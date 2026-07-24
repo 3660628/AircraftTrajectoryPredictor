@@ -5,8 +5,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from Home.security import ensure_private_directory, user_state_directory
+
 OUTPUT_DIRECTORY_ENV = "AIRCRAFT_TRAJECTORY_OUTPUT_DIR"
-DEFAULT_OUTPUT_DIRECTORY = Path.home() / "AircraftTrajectoryPredictorResults"
+DEFAULT_OUTPUT_DIRECTORY = user_state_directory() / "runs"
 
 
 def resolve_output_path(
@@ -16,8 +18,7 @@ def resolve_output_path(
     """返回包目录之外的、不覆盖已有文件的安全输出路径。"""
     configured_dir = output_dir or os.environ.get(OUTPUT_DIRECTORY_ENV)
     base_dir = Path(configured_dir) if configured_dir else DEFAULT_OUTPUT_DIRECTORY
-    base_dir = base_dir.expanduser().resolve()
-    base_dir.mkdir(parents=True, exist_ok=True)
+    base_dir = ensure_private_directory(base_dir, explicit=configured_dir is not None)
 
     requested = base_dir / Path(file_name).name
     candidate = requested

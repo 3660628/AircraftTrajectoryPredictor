@@ -131,7 +131,11 @@ class ClimbRamp(Graph):
                                                                     distanceStillToFlyMeters = distanceStillToFlyMeters,
                                                                     currentPosition =  intermediateWayPoint,
                                                                     distanceToLastFixMeters = distanceToLastFixMeters,
-                                                                    wind = self.windField.windAt(altitudeMeanSeaLevelMeters),
+                                                                    wind = self.windField.windAt(
+                                                                        altitudeMeanSeaLevelMeters,
+                                                                        intermediateWayPoint.getLatitudeDegrees(),
+                                                                        intermediateWayPoint.getLongitudeDegrees(),
+                                                                        elapsedTimeSeconds),
                                                                     targetTrackDegrees = runWayOrientationDegrees)
             ''' distance flown '''
             cumulatedLegDistanceMeters += deltaDistanceMeters

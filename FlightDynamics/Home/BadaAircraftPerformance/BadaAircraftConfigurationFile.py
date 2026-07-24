@@ -32,6 +32,7 @@ import math
 from Home.BadaAircraftPerformance.BadaAircraftPerformanceFile import AircraftPerformance
 from Home.BadaAircraftPerformance.BadaEngineFile import Engine
 from Home.BadaAircraftPerformance.BadaAircraftMassFile import AircraftMass
+from Home.BadaAircraftPerformance.BadaParameterSetFile import BadaParameterSet
 from Home.BadaAircraftPerformance.BadaGroundMovementFile import GroundMovement
 from Home.BadaAircraftPerformance.BadaTransitionAltitudeFile import TransitionAltitude
 from Home.BadaAircraftPerformance.BadaPhysicsFile import (
@@ -169,6 +170,7 @@ class AircraftConfiguration(FlightEnvelope):
         print(self.className + ': transition altitude= {0:.2f} feet'.format(self.transitionAltitudeFeet))
 
         self.energyShareFactor = EnergyShareFactor()
+        self.parameterSet = BadaParameterSet()
 
     def __str__(self):
         return self.aircraftCurrentConfiguration
@@ -380,7 +382,7 @@ class AircraftConfiguration(FlightEnvelope):
         dragNewtons = dragNewtons * self.getWingAreaSurfaceSquareMeters()
         dragNewtons = 0.5 * dragNewtons
         #print self.className + ': drag= ' + str(dragNewtons) + ' newtons'
-        return dragNewtons
+        return getattr(self, "parameterSet", BadaParameterSet()).scale("drag_scale", dragNewtons)
 
 
     def computeLiftNewtons(self,
@@ -499,7 +501,7 @@ class AircraftConfiguration(FlightEnvelope):
             raise ValueError ('not yet implemented')
         else:
             raise ValueError ('not yet implemented')
-        return thrustNewtons
+        return getattr(self, "parameterSet", BadaParameterSet()).scale("thrust_scale", thrustNewtons)
 
 
     def computeLiftCoeff(self,
@@ -1140,6 +1142,8 @@ class AircraftConfiguration(FlightEnvelope):
             fuelFlowPhase,
             altitudeMeanSeaLevelMeters * Meter2Feet,
         )
+        fuelFlowKilograms = getattr(self, "parameterSet", BadaParameterSet()).scale(
+            "fuel_scale", fuelFlowKilograms)
 
         try:
             aircraftMassKilograms = self.aircraftMass.updateAircraftMassKilograms(fuelFlowKilograms)

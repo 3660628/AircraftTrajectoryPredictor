@@ -33,6 +33,68 @@ from Home.BadaAircraftPerformance.BadaPhysicsFile import compute_load_factor
 from Home.OutputFiles.XlsxOutputFile import XlsxOutput
 from Home.Environment.Atmosphere import Atmosphere
 
+import hashlib
+import json
+
+
+class AircraftStateSample(dict):
+    """One integrated aircraft state with a legacy ``{time: values}`` view.
+
+    The mapping shape and mutable value list intentionally remain available for
+    callers that consumed ``aircraftStateHistory`` before structured samples
+    were introduced. New code should use the named properties.
+    """
+
+    def __init__(self, elapsedTimeSeconds, values, sequenceNumber, **metadata):
+        self.elapsedTimeSeconds = float(elapsedTimeSeconds)
+        self.sequenceNumber = int(sequenceNumber)
+        self._values = values
+        self.sampleId = self.makeSampleId(self.sequenceNumber, self.elapsedTimeSeconds)
+        self.latitudeDegrees = metadata.get("latitudeDegrees")
+        self.longitudeDegrees = metadata.get("longitudeDegrees")
+        self.groundSpeedMetersPerSecond = metadata.get("groundSpeedMetersPerSecond")
+        self.groundTrackDegrees = metadata.get("groundTrackDegrees")
+        self.headingDegrees = metadata.get("headingDegrees")
+        self.windSpeedMetersPerSecond = metadata.get("windSpeedMetersPerSecond")
+        self.windDirectionDegrees = metadata.get("windDirectionDegrees")
+        super().__init__({self.elapsedTimeSeconds: self._values})
+
+    @staticmethod
+    def makeSampleId(sequenceNumber, elapsedTimeSeconds):
+        payload = json.dumps([int(sequenceNumber), float(elapsedTimeSeconds)], separators=(",", ":"))
+        return "state-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:20]
+
+    @property
+    def altitudeMeanSeaLevelMeters(self): return self._values[0]
+    @property
+    def trueAirSpeedMetersPerSecond(self): return self._values[1]
+    @property
+    def totalDistanceFlownMeters(self): return self._values[2]
+    @property
+    def distanceStillToFlyMeters(self): return self._values[3]
+    @property
+    def aircraftMassKilograms(self): return self._values[4]
+    @property
+    def flightPathAngleDegrees(self): return self._values[5]
+    @property
+    def thrustNewtons(self): return self._values[6]
+    @property
+    def dragNewtons(self): return self._values[7]
+    @property
+    def liftNewtons(self): return self._values[8]
+    @property
+    def bankAngleDegrees(self): return self._values[9]
+
+    def setIntegrationResult(self, *, latitudeDegrees, longitudeDegrees, wind, solution):
+        self.latitudeDegrees = float(latitudeDegrees)
+        self.longitudeDegrees = float(longitudeDegrees)
+        self.groundSpeedMetersPerSecond = float(solution.groundSpeedMetersPerSecond)
+        self.groundTrackDegrees = float(solution.groundTrackDegrees)
+        self.headingDegrees = float(solution.headingDegrees)
+        self.windSpeedMetersPerSecond = float(wind.windSpeedMetersPerSecond)
+        self.windDirectionDegrees = float(wind.windDirectionDegrees)
+
+
 class StateVector(object):
 
     className = ''
@@ -46,6 +108,11 @@ class StateVector(object):
         self.atmosphere = atmosphere
         self.aircraftICAOcode = str(aircraftICAOcode).upper()
         self.aircraftStateHistory = []
+
+    @property
+    def aircraftStateSamples(self):
+        """Preferred structured name for the legacy history collection."""
+        return self.aircraftStateHistory
 
 
     def initStateVector(self,
@@ -85,8 +152,7 @@ class StateVector(object):
                                     bankAngleDegrees=0.0):
 
         ''' need to store both TAS and altitude => compute CAS '''
-        aircraftStateDict = {}
-        aircraftStateDict[elapsedTimeSeconds] = [altitudeMeanSeaLevelMeters,
+        values = [altitudeMeanSeaLevelMeters,
                                                  trueAirSpeedMetersPerSecond,
                                                  totalDistanceFlownMeters,
                                                  distanceStillToFlyMeters,
@@ -96,7 +162,8 @@ class StateVector(object):
                                                  dragNewtons,
                                                  liftNewtons,
                                                  bankAngleDegrees ]
-        self.aircraftStateHistory.append(aircraftStateDict)
+        self.aircraftStateHistory.append(AircraftStateSample(
+            elapsedTimeSeconds, values, len(self.aircraftStateHistory)))
 
 
     def getCurrentAltitudeSeaLevelMeters(self):

@@ -6,7 +6,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-
 from Home.OutputFiles import DEFAULT_OUTPUT_DIRECTORY, resolve_output_path
 from Home.OutputFiles.GroundTrackOutput import GroundTrackOutput
 from Home.OutputFiles.KmlOutput import KmlOutput

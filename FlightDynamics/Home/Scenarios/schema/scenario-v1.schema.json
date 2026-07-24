@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aircraft-trajectory-predictor.local/schema/scenario-v1.schema.json",
+  "title": "Aircraft and UAS Trajectory Scenario v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "name",
+    "simulation"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "route": {
+      "type": "string",
+      "minLength": 1
+    },
+    "simulation": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/commercial"
+        },
+        {
+          "$ref": "#/$defs/uas"
+        }
+      ]
+    },
+    "exports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "east_m",
+        "north_m",
+        "up_m"
+      ],
+      "properties": {
+        "east_m": {
+          "type": "number"
+        },
+        "north_m": {
+          "type": "number"
+        },
+        "up_m": {
+          "type": "number"
+        }
+      }
+    },
+    "commercial": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "vehicle_family": {
+          "const": "commercial"
+        },
+        "aircraft": {
+          "type": "string",
+          "minLength": 1
+        },
+        "flight_level": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 600
+        },
+        "cruise_mach": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1.5
+        },
+        "mass_kg": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "time_step_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 60
+        },
+        "initial_altitude_m": {
+          "type": "number",
+          "minimum": -1000
+        },
+        "initial_speed_mps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "seed": {
+          "type": "integer"
+        }
+      }
+    },
+    "uas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vehicle_family",
+        "uas"
+      ],
+      "properties": {
+        "vehicle_family": {
+          "const": "uas"
+        },
+        "time_step_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 60
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "uas": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "vehicle_type",
+            "waypoints"
+          ],
+          "properties": {
+            "vehicle_type": {
+              "enum": [
+                "fixed-wing",
+                "multirotor"
+              ]
+            },
+            "waypoints": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/point"
+              }
+            },
+            "initial_position": {
+              "$ref": "#/$defs/point"
+            },
+            "speed_mps": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "mass_kg": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "battery_capacity_c": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "initial_charge_c": {
+              "type": "number",
+              "minimum": 0
+            },
+            "max_duration_s": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "acceptance_radius_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "wind_east_mps": {
+              "type": "number"
+            },
+            "wind_north_mps": {
+              "type": "number"
+            },
+            "terrain_elevation_m": {
+              "type": "number"
+            },
+            "geofence_min": {
+              "$ref": "#/$defs/point"
+            },
+            "geofence_max": {
+              "$ref": "#/$defs/point"
+            },
+            "obstacles": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "center",
+                  "radius_m",
+                  "min_up_m",
+                  "max_up_m"
+                ],
+                "properties": {
+                  "center": {
+                    "$ref": "#/$defs/point"
+                  },
+                  "radius_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "min_up_m": {
+                    "type": "number"
+                  },
+                  "max_up_m": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

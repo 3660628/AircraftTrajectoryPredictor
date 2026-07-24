@@ -49,7 +49,7 @@ from Home.Guidance.GreatCircleRouteFile import GreatCircleRoute
 from Home.Guidance.DescentGlideSlopeFile import DescentGlideSlope
 from Home.Guidance.WayPointFile import Airport
 from Home.Guidance.SimulationResultFile import SimulationResult, TrajectorySample
-from Home.Environment.GroundSpeedWind import GroundSpeed, StillAirWindField
+from Home.Environment.GroundSpeedWind import StillAirWindField
 from Home.Guidance.ConstraintsFile import (
     ConstraintController, ConstraintUnreachableError, enforceConstraints,
 )
@@ -76,13 +76,15 @@ class FlightPath(FlightPlan):
                  windField = None,
                  bada_dir = None,
                  initialAltitudeMeters = None,
-                 initialTrueAirSpeedMetersSecond = None):
+                 initialTrueAirSpeedMetersSecond = None,
+                 simulationContext = None):
 
         self.className = self.__class__.__name__
         self.windField = windField or StillAirWindField()
         self.constraintController = ConstraintController()
         self.initialAltitudeMeters = initialAltitudeMeters
         self.initialTrueAirSpeedMetersSecond = initialTrueAirSpeedMetersSecond
+        self.simulationContext = simulationContext
         FlightPlan.__init__(self, route)
         ''' first bad and incomplete flight length '''
         ''' missing last turn and glide slope '''
@@ -579,27 +581,26 @@ class FlightPath(FlightPlan):
         stateByTime = {}
         for state in self.aircraft.StateVector.aircraftStateHistory:
             elapsed, values = next(iter(state.items()))
-            stateByTime[elapsed] = values
+            stateByTime[elapsed] = (state, values)
         if hasattr(self, 'finalRoute'):
-            previous = None
             for vertex in self.finalRoute.getVertices():
                 waypoint = vertex.getWeight()
                 elapsed = waypoint.getElapsedTimeSeconds()
-                values = stateByTime.get(elapsed)
+                stateEntry = stateByTime.get(elapsed)
+                state, values = stateEntry if stateEntry else (None, None)
                 tas = values[1] if values else None
-                groundSpeed = groundTrack = None
-                if previous is not None and tas is not None:
-                    heading = previous.getBearingDegreesTo(waypoint)
-                    wind = self.windField.windAt(
-                        waypoint.getAltitudeMeanSeaLevelMeters(),
-                        waypoint.getLatitudeDegrees(), waypoint.getLongitudeDegrees(), elapsed)
-                    triangle = GroundSpeed(wind).solveForTrack(tas, heading)
-                    groundSpeed = triangle.groundSpeedMetersPerSecond
-                    groundTrack = triangle.groundTrackDegrees
                 samples.append(TrajectorySample(
-                    waypoint.getName(), elapsed, waypoint.getLatitudeDegrees(),
-                    waypoint.getLongitudeDegrees(), waypoint.getAltitudeMeanSeaLevelMeters(),
-                    tas, groundSpeed, groundTrack))
+                    name=waypoint.getName(), elapsedTimeSeconds=elapsed,
+                    latitudeDegrees=waypoint.getLatitudeDegrees(),
+                    longitudeDegrees=waypoint.getLongitudeDegrees(),
+                    altitudeMeters=waypoint.getAltitudeMeanSeaLevelMeters(),
+                    trueAirSpeedMetersPerSecond=tas,
+                    groundSpeedMetersPerSecond=getattr(state, "groundSpeedMetersPerSecond", None),
+                    groundTrackDegrees=getattr(state, "groundTrackDegrees", None),
+                    sampleId=getattr(state, "sampleId", ""),
+                    headingDegrees=getattr(state, "headingDegrees", None),
+                    windSpeedMetersPerSecond=getattr(state, "windSpeedMetersPerSecond", None),
+                    windDirectionDegrees=getattr(state, "windDirectionDegrees", None)))
                 if waypoint.getName() in {item['fixName'] for item in self.constraintsList}:
                     observation = {
                         'altitudeMeters': waypoint.getAltitudeMeanSeaLevelMeters(),
@@ -611,7 +612,6 @@ class FlightPath(FlightPlan):
                             tas=tas, altitude=waypoint.getAltitudeMeanSeaLevelMeters(),
                             speed_units='m/s', alt_units='m')
                     observations[waypoint.getName()] = observation
-                previous = waypoint
         evaluations = ()
         if self.constraintsList:
             evaluations = tuple(enforceConstraints(self.constraintsList, observations))
@@ -625,9 +625,8 @@ class FlightPath(FlightPlan):
             samples=tuple(samples), constraintEvaluations=evaluations,
             terminationReason=(terminationReason or
                                ("completed" if completed else "aircraft-terminated")),
-            artifacts=tuple(getattr(self, "artifacts", ())))
-
-
+            artifacts=tuple(getattr(self, "artifacts", ())),
+            context=getattr(self, "simulationContext", None))
 
     def createFlightOutputFiles(self):
         ''' build outputs '''

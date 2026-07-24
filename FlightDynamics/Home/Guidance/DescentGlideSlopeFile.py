@@ -157,7 +157,11 @@ class DescentGlideSlope(Graph):
                                                                     distanceStillToFlyMeters = distanceStillToFlyMeters,
                                                                     currentPosition =  intermediateWayPoint,
                                                                     distanceToLastFixMeters = distanceToLastFixMeters,
-                                                                    wind = self.windField.windAt(aircraftAltitudeMeanSeaLevelMeters),
+                                                                    wind = self.windField.windAt(
+                                                                        aircraftAltitudeMeanSeaLevelMeters,
+                                                                        intermediateWayPoint.getLatitudeDegrees(),
+                                                                        intermediateWayPoint.getLongitudeDegrees(),
+                                                                        elapsedTimeSeconds),
                                                                     targetTrackDegrees = self.bearingDegrees)
             flownDistanceMeters += deltaDistanceMeters
             distanceStillToFlyMeters -= deltaDistanceMeters
