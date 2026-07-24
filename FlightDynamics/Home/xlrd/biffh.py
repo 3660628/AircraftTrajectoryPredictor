@@ -205,7 +205,7 @@ _cell_opcode_list = [
 _cell_opcode_dict = {}
 for _cell_opcode in _cell_opcode_list:
     _cell_opcode_dict[_cell_opcode] = 1
-is_cell_opcode = _cell_opcode_dict.has_key
+is_cell_opcode = _cell_opcode_dict.__contains__
 
 # def fprintf(f, fmt, *vargs): f.write(fmt % vargs)
 

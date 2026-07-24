@@ -11,7 +11,7 @@ from typing import Iterator, Sequence
 from Home import __version__
 from Home.OutputFiles import DEFAULT_OUTPUT_DIRECTORY, OUTPUT_DIRECTORY_ENV
 
-DEFAULT_ROUTE = "ADEP/LFBO/32R-TOU-ALIVA-FISTO-LMG-AMB-ADES/LFPO/02"
+DEFAULT_ROUTE = "ADEP/LFBO/32R-TOU-LMG-AMB-ADES/LFPO/02"
 
 
 def build_parser() -> argparse.ArgumentParser:

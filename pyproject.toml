@@ -51,6 +51,7 @@ Home = [
 [tool.pytest.ini_options]
 testpaths = [
     "FlightDynamics/Home/aerocalc/test",
+    "FlightDynamics/Home/xlrd/tests",
     "FlightDynamics/Home/Tests",
     "tests",
 ]

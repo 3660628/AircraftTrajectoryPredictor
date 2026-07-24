@@ -170,8 +170,10 @@ class FlightPlan(object):
                         #print wayPoint
                         self.wayPointsDict[fix] = wayPoint
                     else:
-                        ''' do not insert way point names when there is no known latitude - longitude '''
-                        self.fixList.pop()
+                        raise ValueError(
+                            f"{self.className}: unknown waypoint {fix!r}; "
+                            "the route cannot be computed safely"
+                        )
 
             index += 1
         #print self.className + ': fix list= ' + str(self.fixList)

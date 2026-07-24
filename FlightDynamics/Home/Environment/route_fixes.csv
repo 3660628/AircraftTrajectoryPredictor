@@ -1,7 +1,0 @@
-ident,name,type,latitude_deg,longitude_deg,source
-ALIVA,ALIVA,route_fix,43.93300000,1.14702778,OpenNav fixture https://opennav.com/waypoint/FR/ALIVA
-EXONA,EXONA,route_fix,38.90444444,-8.01666667,OpenNav fixture https://opennav.com/waypoint/PT/EXONA
-ROSAL,ROSAL,route_fix,38.02138889,-7.10138889,OpenNav fixture https://opennav.com/waypoint/PT/ROSAL
-TOU,TOULOUSE BLAGNAC,navaid,43.48111111,1.67972222,OpenNav https://opennav.com/navaid/FR/TOU/TOULOUSE+BLAGNAC
-FISTO,FISTO,route_fix,44.46138889,1.22722222,OpenNav https://opennav.com/waypoint/FR/FISTO
-AMB,AMBOISE,navaid,47.42888889,1.06416667,OpenNav https://opennav.com/navaid/FR/AMB/AMBOISE

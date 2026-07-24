@@ -25,7 +25,7 @@ python -m pip install -e ".[dev]"
 安装后可在任意工作目录使用控制台命令：
 
 ```bash
-aircraft-trajectory   'ADEP/LFBO/32R-TOU-ALIVA-FISTO-LMG-AMB-ADES/LFPO/02'   --aircraft A320   --flight-level 310   --cruise-mach 0.78   --mass-kg 62000   --output-dir ./results
+aircraft-trajectory   'ADEP/LFBO/32R-TOU-LMG-AMB-ADES/LFPO/02'   --aircraft A320   --flight-level 310   --cruise-mach 0.78   --mass-kg 62000   --output-dir ./results
 ```
 
 也可从仓库根目录运行模块入口：
@@ -61,4 +61,4 @@ ruff check FlightDynamics/Home/cli.py FlightDynamics/Home/OutputFiles
 
 ## 已知限制
 
-当前只处理同时具有起飞和到达机场的航班；入境或出境单向场景尚未完整实现。起飞和到达机场均需在跑道数据库中存在对应跑道。项目源自较早的 Python 2 代码库；虽然核心示例已通过端到端验证，其他机型、极端输入和所有历史航路仍需进一步建立数值基线。
+当前只处理同时具有起飞和到达机场的航班；入境或出境单向场景尚未完整实现。起飞和到达机场均需在跑道数据库中存在对应跑道。项目源自较早的 Python 2 代码库；虽然核心示例已通过端到端验证，其他机型、极端输入和所有历史航路仍需进一步建立数值基线。航路中任何无法解析的航点都会导致明确错误，避免静默生成错误航迹。

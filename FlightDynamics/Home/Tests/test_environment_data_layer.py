@@ -10,6 +10,7 @@ import pytest
 from Home.Environment.AirportDatabaseFile import AirportsDatabase
 from Home.Environment.RunWaysDatabaseFile import RunWayDataBase
 from Home.Environment.WayPointsDatabaseFile import WayPointsDatabase
+from Home.Guidance.FlightPlanFile import FlightPlan
 
 
 def _write_csv(path: Path, fields: list[str], rows: list[dict[str, object]]) -> None:
@@ -79,6 +80,11 @@ def test_route_fix_supplement_and_insert_are_memory_only(tmp_path):
     assert not database.insertWayPoint("MEM01", "0-00-00.00-N", "0-00-00.00-E")
     assert database.hasWayPoint("MEM01")
     assert before == (navaids.read_bytes(), supplement.read_bytes())
+
+
+def test_flight_plan_rejects_unknown_waypoint_instead_of_truncating_route():
+    with pytest.raises(ValueError, match="unknown waypoint 'NOTAFIX'"):
+        FlightPlan("ADEP/LFBO/32R-NOTAFIX-ADES/LFPO/02")
 
 
 def test_ourairports_runways_are_queryable_and_normalized():
