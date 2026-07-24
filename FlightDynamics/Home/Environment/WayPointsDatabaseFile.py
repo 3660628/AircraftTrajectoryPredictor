@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from Home.Environment.data_sources import read_csv_rows, resolve_data_path
+from Home.exceptions import AmbiguousWaypointError, UnknownWaypointError
 from Home.Guidance.WayPointFile import WayPoint
 
 fieldNames = ["ident", "name", "type", "latitude_deg", "longitude_deg"]
@@ -38,7 +39,9 @@ def _coordinate(value):
 
 
 class WayPointsDatabase(object):
-    """Read navaids in source order; the first duplicate ident wins."""
+    """Read all navaid candidates and resolve duplicate identifiers safely."""
+
+    DISAMBIGUATION_MARGIN_METERS = 50_000.0
 
     def __init__(
         self,
@@ -50,22 +53,26 @@ class WayPointsDatabase(object):
         self.SupplementalFilePath = str(resolve_data_path(supplemental_path, "route_fixes.csv"))
         self.FilesFolder = str(Path(self.FilePath).parent)
         self.WayPointsDict = {}
+        self.WayPointCandidates = {}
         self.ColumnNames = {name: index for index, name in enumerate(fieldNames)}
 
     def _load(self, path, required_fields):
         for row in read_csv_rows(Path(path), required_fields):
             ident = row["ident"].strip().upper()
-            if not ident or ident in self.WayPointsDict:
+            if not ident:
                 continue
             try:
                 latitude = float(row["latitude_deg"])
                 longitude = float(row["longitude_deg"])
             except (TypeError, ValueError):
                 continue
-            self.WayPointsDict[ident] = WayPoint(ident, latitude, longitude)
+            waypoint = WayPoint(ident, latitude, longitude)
+            self.WayPointCandidates.setdefault(ident, []).append(waypoint)
+            self.WayPointsDict.setdefault(ident, waypoint)
 
     def read(self):
         self.WayPointsDict.clear()
+        self.WayPointCandidates.clear()
         try:
             supplement = Path(self.SupplementalFilePath)
             # Curated regional fixes load first so globally duplicated navaid identifiers
@@ -76,12 +83,74 @@ class WayPointsDatabase(object):
             return True
         except (OSError, ValueError):
             self.WayPointsDict.clear()
+            self.WayPointCandidates.clear()
             return False
 
-    def getWayPoint(self, Name):
-        if not isinstance(Name, str) or not Name:
+    def getWayPointCandidates(self, Name):
+        if not isinstance(Name, str) or not Name.strip():
             raise AssertionError("way point name must be a non-empty string")
-        return self.WayPointsDict.get(Name.strip().upper())
+        return tuple(self.WayPointCandidates.get(Name.strip().upper(), ()))
+
+    def getWayPoint(self, Name, previous=None, following=None):
+        """Resolve an ident using route continuity, never source ordering."""
+        ident = Name.strip().upper() if isinstance(Name, str) else ""
+        if not ident:
+            raise AssertionError("way point name must be a non-empty string")
+        candidates = self.getWayPointCandidates(ident)
+        if not candidates:
+            return None
+        if len(candidates) == 1:
+            return candidates[0]
+        anchors = [point for point in (previous, following) if point is not None]
+        if not anchors:
+            raise AmbiguousWaypointError(
+                f"ambiguous waypoint {ident!r}: {len(candidates)} candidates and no route context"
+            )
+        ranked = sorted(
+            (sum(candidate.getDistanceMetersTo(anchor) for anchor in anchors), candidate)
+            for candidate in candidates
+        )
+        if len(ranked) > 1 and ranked[1][0] - ranked[0][0] < self.DISAMBIGUATION_MARGIN_METERS:
+            raise AmbiguousWaypointError(
+                f"ambiguous waypoint {ident!r}: route context does not select a unique candidate"
+            )
+        return ranked[0][1]
+
+
+    def resolveWayPoints(self, names, start=None, end=None):
+        """Resolve a complete route by minimizing great-circle discontinuity."""
+        normalized = [name.strip().upper() for name in names]
+        candidate_sets = []
+        for ident in normalized:
+            candidates = self.getWayPointCandidates(ident)
+            if not candidates:
+                raise UnknownWaypointError(f"unknown waypoint {ident!r}")
+            candidate_sets.append(candidates)
+        if not candidate_sets:
+            return []
+
+        paths = []
+        for candidate in candidate_sets[0]:
+            initial = start.getDistanceMetersTo(candidate) if start is not None else 0.0
+            paths.append((initial, (candidate,)))
+        for candidates in candidate_sets[1:]:
+            paths = [
+                (cost + path[-1].getDistanceMetersTo(candidate), path + (candidate,))
+                for cost, path in paths
+                for candidate in candidates
+            ]
+        if end is not None:
+            paths = [(cost + path[-1].getDistanceMetersTo(end), path) for cost, path in paths]
+        paths.sort(key=lambda item: item[0])
+        if len(paths) > 1 and paths[1][0] - paths[0][0] < self.DISAMBIGUATION_MARGIN_METERS:
+            ambiguous = next(
+                (name for name, candidates in zip(normalized, candidate_sets) if len(candidates) > 1),
+                normalized[0],
+            )
+            raise AmbiguousWaypointError(
+                f"ambiguous waypoint {ambiguous!r}: route context does not select a unique candidate"
+            )
+        return list(paths[0][1])
 
     def hasWayPoint(self, Name):
         if not isinstance(Name, str) or not Name:
@@ -96,9 +165,11 @@ class WayPointsDatabase(object):
         if not isinstance(wayPointName, str) or not wayPointName.strip():
             raise AssertionError("way point name must be a non-empty string")
         ident = wayPointName.strip().upper()
-        if ident in self.WayPointsDict:
+        if ident in self.WayPointCandidates:
             return False
-        self.WayPointsDict[ident] = WayPoint(ident, _coordinate(Latitude), _coordinate(Longitude))
+        waypoint = WayPoint(ident, _coordinate(Latitude), _coordinate(Longitude))
+        self.WayPointsDict[ident] = waypoint
+        self.WayPointCandidates[ident] = [waypoint]
         return True
 
     def getNumberOfWayPoints(self):

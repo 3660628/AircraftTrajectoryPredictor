@@ -10,7 +10,9 @@ import pytest
 from Home.Environment.AirportDatabaseFile import AirportsDatabase
 from Home.Environment.RunWaysDatabaseFile import RunWayDataBase
 from Home.Environment.WayPointsDatabaseFile import WayPointsDatabase
+from Home.exceptions import AmbiguousWaypointError, RunwayNotFoundError, UnknownWaypointError
 from Home.Guidance.FlightPlanFile import FlightPlan
+from Home.Guidance.WayPointFile import WayPoint
 
 
 def _write_csv(path: Path, fields: list[str], rows: list[dict[str, object]]) -> None:
@@ -46,7 +48,7 @@ def test_airport_database_accepts_an_injected_openflights_path(tmp_path):
     assert airport.getLatitudeDegrees() == pytest.approx(10.5)
 
 
-def test_navaids_map_to_waypoints_and_first_duplicate_ident_wins(tmp_path):
+def test_navaids_preserve_duplicate_candidates_and_require_context(tmp_path):
     path = tmp_path / "navaids.csv"
     fields = ["ident", "name", "type", "latitude_deg", "longitude_deg"]
     _write_csv(path, fields, [
@@ -56,8 +58,10 @@ def test_navaids_map_to_waypoints_and_first_duplicate_ident_wins(tmp_path):
     database = WayPointsDatabase(path, tmp_path / "missing-supplement.csv")
 
     assert database.read()
-    waypoint = database.getWayPoint("dup")
-    assert waypoint.getName() == "DUP"
+    assert len(database.getWayPointCandidates("dup")) == 2
+    with pytest.raises(AmbiguousWaypointError, match="ambiguous waypoint 'DUP'"):
+        database.getWayPoint("dup")
+    waypoint = database.getWayPoint("dup", previous=WayPoint("ANCHOR", 1.0, 2.1))
     assert waypoint.getLatitudeDegrees() == pytest.approx(1.0)
     assert database.getNumberOfWayPoints() == 1
 
@@ -83,7 +87,7 @@ def test_route_fix_supplement_and_insert_are_memory_only(tmp_path):
 
 
 def test_flight_plan_rejects_unknown_waypoint_instead_of_truncating_route():
-    with pytest.raises(ValueError, match="unknown waypoint 'NOTAFIX'"):
+    with pytest.raises(UnknownWaypointError, match="unknown waypoint 'NOTAFIX'"):
         FlightPlan("ADEP/LFBO/32R-NOTAFIX-ADES/LFPO/02")
 
 
@@ -126,3 +130,41 @@ def test_runway_database_accepts_injected_csv(tmp_path):
     assert database.read()
     assert set(database.findAirportRunWays("test")) == {"06L", "24R"}
     assert set(database.getAirportRunways("TEST", 4999)) == {"06L", "24R"}
+
+
+def test_route_resolution_uses_whole_route_continuity(tmp_path):
+    path = tmp_path / "navaids.csv"
+    fields = ["ident", "name", "type", "latitude_deg", "longitude_deg"]
+    _write_csv(path, fields, [
+        {"ident": "DUP", "name": "Near", "type": "VOR", "latitude_deg": 1, "longitude_deg": 1},
+        {"ident": "DUP", "name": "Far", "type": "VOR", "latitude_deg": 50, "longitude_deg": 50},
+    ])
+    database = WayPointsDatabase(path, tmp_path / "missing.csv")
+    assert database.read()
+    resolved = database.resolveWayPoints(
+        ["DUP"], start=WayPoint("START", 0, 0), end=WayPoint("END", 2, 2)
+    )
+    assert resolved[0].getLatitudeDegrees() == pytest.approx(1.0)
+
+
+def test_route_resolution_fails_when_context_is_not_unique(tmp_path):
+    path = tmp_path / "navaids.csv"
+    fields = ["ident", "name", "type", "latitude_deg", "longitude_deg"]
+    _write_csv(path, fields, [
+        {"ident": "DUP", "name": "West", "type": "VOR", "latitude_deg": 0, "longitude_deg": -1},
+        {"ident": "DUP", "name": "East", "type": "VOR", "latitude_deg": 0, "longitude_deg": 1},
+    ])
+    database = WayPointsDatabase(path, tmp_path / "missing.csv")
+    assert database.read()
+    with pytest.raises(AmbiguousWaypointError):
+        database.resolveWayPoints(
+            ["DUP"], start=WayPoint("START", -1, 0), end=WayPoint("END", 1, 0)
+        )
+
+
+def test_explicit_runway_name_never_falls_back():
+    database = RunWayDataBase()
+    assert database.read()
+    with pytest.raises(RunwayNotFoundError, match="runway '99X' not found"):
+        database.getFilteredRunWays("LFPG", "99X")
+    assert database.getFilteredRunWays("LFPG") is not None

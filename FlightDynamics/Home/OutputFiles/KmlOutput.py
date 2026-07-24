@@ -104,6 +104,7 @@ class KmlOutput():
         kmlText = self.kmlDoc.toprettyxml(indent='  ', newl='\n', encoding=None)
         with filePath.open('w', encoding='utf-8', newline='') as kmlFile:
             kmlFile.write(kmlText)
+        return filePath
 
 
 #============================================

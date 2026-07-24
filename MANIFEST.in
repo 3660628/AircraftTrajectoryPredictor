@@ -1,0 +1,4 @@
+include LICENSE README.md
+include FlightDynamics/Home/Environment/DATA_LICENSE.md
+recursive-exclude FlightDynamics/Home/Bada381DataFiles *
+exclude FlightDynamics/Home/BadaAircraftPerformance/SYNONYM.NEW

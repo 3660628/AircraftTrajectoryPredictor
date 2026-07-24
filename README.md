@@ -5,7 +5,7 @@ AircraftTrajectoryPredictor 是一个基于 EUROCONTROL BADA 性能数据的喷�
 ## 数据与许可边界
 
 - `RunWays.csv` 与 `WayPoints.csv` 来源于 [OurAirports](https://ourairports.com/data/)，以公共领域数据发布；`Airports.csv` 是历史 OpenFlights 数据，适用 ODbL。详细来源与限制见 `FlightDynamics/Home/Environment/DATA_LICENSE.md`。
-- BADA（Base of Aircraft Data）由 EUROCONTROL 提供。BADA 模型、性能文件及其衍生数据不因本项目代码的开源许可而自动获得再分发许可。使用者必须自行取得相应的 BADA 使用权，并遵守 [EUROCONTROL BADA](https://www.eurocontrol.int/model/bada) 的许可条款。
+- BADA（Base of Aircraft Data）由 EUROCONTROL 提供。发布的 wheel/sdist 明确排除 `*.OPF`、`*.APF`、`*.PTD`、`*.PTF` 与 `SYNONYM.NEW`；使用者必须自行取得相应使用权，并在本地按既有目录约定部署。BADA 不受本项目 GPL 许可覆盖，详见 [模型假设与数据边界](docs/MODEL_ASSUMPTIONS.md) 和 `THIRD_PARTY_NOTICES`。
 - 项目源代码按 GPL-3.0-or-later 声明；第三方数据和内嵌第三方组件各自适用其原有许可。
 
 ## 安装
@@ -25,7 +25,7 @@ python -m pip install -e ".[dev]"
 安装后可在任意工作目录使用控制台命令：
 
 ```bash
-aircraft-trajectory   'ADEP/LFBO/32R-TOU-LMG-AMB-ADES/LFPO/02'   --aircraft A320   --flight-level 310   --cruise-mach 0.78   --mass-kg 62000   --output-dir ./results
+aircraft-trajectory   'ADEP/LFBO/32R-LMG-RTN-TSU-ADES/LFPO/02'   --aircraft A320   --flight-level 310   --cruise-mach 0.78   --mass-kg 62000   --output-dir ./results
 ```
 
 也可从仓库根目录运行模块入口：
@@ -41,7 +41,7 @@ PYTHONPATH=FlightDynamics python -m Home.cli --output-dir ./results
 python -m Home.cli --output-dir ./results
 ```
 
-未指定飞行计划时，CLI 使用 Toulouse–Paris Orly 示例。默认输出目录固定为包内 `Home/ResultsFiles`，不会随当前工作目录变化；`--output-dir` 会覆盖默认位置，目录不存在时自动创建。
+未指定飞行计划时，CLI 使用 Toulouse–Paris Orly 示例。默认输出目录为用户主目录下的 `AircraftTrajectoryPredictorResults`，不会写入安装包目录；`--output-dir` 会覆盖默认位置，目录不存在时自动创建。
 
 飞行计划格式示例：
 
@@ -56,7 +56,9 @@ ADEP/LFST/23-POGOL-DANAR-RESPO-DIJON-PIBAT-MOULINS-KUKOR-LARON-GUERE-BEBIX-LIMOG
 ```bash
 python -m compileall -q FlightDynamics/Home
 python -m pytest
-ruff check FlightDynamics/Home/cli.py FlightDynamics/Home/OutputFiles
+ruff check FlightDynamics/Home/cli.py FlightDynamics/Home/OutputFiles scripts
+python -m build
+python scripts/check_distribution.py dist/*.whl dist/*.tar.gz
 ```
 
 ## 已知限制

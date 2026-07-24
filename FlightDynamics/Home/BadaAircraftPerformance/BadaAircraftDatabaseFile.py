@@ -30,8 +30,14 @@ this class is aware of the synonym file structure
 
 '''
 import os
+import re
 import time
 import unittest
+from pathlib import Path
+
+from Home.exceptions import AircraftDataError
+
+BADA_DIRECTORY_ENV = "AIRCRAFT_TRAJECTORY_BADA_DIR"
 
 class BadaSynonymAircraft(object):
     '''
@@ -65,31 +71,32 @@ class BadaAircraftDatabase(object):
     ''' this class is responsible for reading the synonym file '''
 
 
-    def __init__(self):
+    def __init__(self, bada_dir=None):
         self.className = self.__class__.__name__
-
-
-        self.OPFfileExtension = '.OPF'
-        self.BadaSynonymFilePath = 'SYNONYM.NEW'
-
-        self.FilesFolder = os.getcwd()
-        if not('Home' in self.FilesFolder) and not('BadaAircraftPerformance' in self.FilesFolder):
-            self.FilesFolder += os.path.sep + 'Home' + os.path.sep + 'BadaAircraftPerformance'
-        else:
-            ''' case when the run is launched from Home/Tests '''
-            self.FilesFolder += os.path.sep  + '..' + os.path.sep  + 'BadaAircraftPerformance'
-
-        print(self.className + ': file folder= {0}'.format(self.FilesFolder))
-        self.BadaSynonymFilePath = os.path.abspath(self.FilesFolder+ os.path.sep + self.BadaSynonymFilePath)
-        print(self.className + ': file path= {0}'.format(self.BadaSynonymFilePath))
-
-        self.aircraftFilesFolder = 'Bada381DataFiles'
-        if not('Home' in os.getcwd()):
-            self.aircraftFilesFolder = os.path.abspath(os.getcwd() + os.path.sep + 'Home' + os.path.sep + self.aircraftFilesFolder)
-        else:
-            ''' case when the run is launched from Home/Tests '''
-            self.aircraftFilesFolder = os.path.abspath(os.getcwd() + os.path.sep  + '..' + os.path.sep  + self.aircraftFilesFolder)
-
+        self.OPFfileExtension = ".OPF"
+        configured = bada_dir if bada_dir is not None else os.environ.get(BADA_DIRECTORY_ENV)
+        if not configured:
+            raise AircraftDataError(
+                f"BADA data directory is required; pass bada_dir or set {BADA_DIRECTORY_ENV}"
+            )
+        root = Path(configured).expanduser().resolve()
+        if not root.is_dir():
+            raise AircraftDataError(f"BADA data directory does not exist: {root}")
+        synonym = root / "SYNONYM.NEW"
+        aircraft_dir = root
+        if not synonym.is_file() and (root / "BadaAircraftPerformance" / "SYNONYM.NEW").is_file():
+            synonym = root / "BadaAircraftPerformance" / "SYNONYM.NEW"
+        if (root / "Bada381DataFiles").is_dir():
+            aircraft_dir = root / "Bada381DataFiles"
+        elif (root.parent / "Bada381DataFiles").is_dir():
+            aircraft_dir = root.parent / "Bada381DataFiles"
+        if not synonym.is_file():
+            raise AircraftDataError(f"BADA synonym file not found below: {root}")
+        if not aircraft_dir.is_dir():
+            raise AircraftDataError(f"BADA aircraft files directory not found below: {root}")
+        self.FilesFolder = os.fspath(synonym.parent)
+        self.BadaSynonymFilePath = os.fspath(synonym)
+        self.aircraftFilesFolder = os.fspath(aircraft_dir)
         self.aircraftDict = {}
 
     def exists(self):
@@ -136,6 +143,10 @@ class BadaAircraftDatabase(object):
 
                         itemIndex += 1
                     OPFfilePrefix = str(str(line).split()[-3])
+                    if not re.fullmatch(r"[A-Z0-9_]{1,16}", OPFfilePrefix):
+                        raise AircraftDataError(
+                            f"invalid OPF prefix {OPFfilePrefix!r} for {aircraftICAOcode}"
+                        )
                     #print self.className + ': OPF file prefix= {0}'.format(OPFfilePrefix)
                     ''' situation after the item finishing with two underscores __ '''
                     if aircraftICAOcode in self.aircraftDict:
@@ -149,7 +160,7 @@ class BadaAircraftDatabase(object):
             print(self.className + ': number of aircrafts in db= {0}'.format(len(self.aircraftDict)))
             return True
         except Exception as e:
-            raise ValueError(self.className + ': error= {0} while reading= {1} '.format(e, self.BadaSynonymFilePath))
+            raise AircraftDataError(self.className + ': error= {0} while reading= {1} '.format(e, self.BadaSynonymFilePath))
         return False
 
 
@@ -174,9 +185,11 @@ class BadaAircraftDatabase(object):
         if aircraftICAOcode in self.aircraftDict:
             ac = self.aircraftDict[aircraftICAOcode]
             OPFfilePrefix = ac.getAircraftOPFfilePrefix()
-
-            filePath = os.path.abspath(self.aircraftFilesFolder + os.path.sep + OPFfilePrefix + self.OPFfileExtension)
-            return filePath
+            root = Path(self.aircraftFilesFolder).resolve()
+            filePath = (root / f"{OPFfilePrefix}{self.OPFfileExtension}").resolve()
+            if not filePath.is_relative_to(root):
+                raise AircraftDataError(f"OPF path escapes configured BADA directory: {filePath}")
+            return os.fspath(filePath)
 
         return ''
 
@@ -187,9 +200,7 @@ class BadaAircraftDatabase(object):
         if aircraftICAOcode in self.aircraftDict:
             print(self.className + ': aircraft= {0} - found in database'.format(aircraftICAOcode))
             ac = self.aircraftDict[aircraftICAOcode]
-            OPFfilePrefix = ac.getAircraftOPFfilePrefix()
-
-            filePath = os.path.abspath(self.aircraftFilesFolder + os.path.sep + OPFfilePrefix + self.OPFfileExtension)
+            filePath = self.getAircraftPerformanceFile(aircraftICAOcode)
             print(self.className + ': aircraft= {0} - OPF file= {1} - exists= {2}'.format(aircraftICAOcode,
                                                                                           filePath,
                                                                                           os.path.exists(filePath)))

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from Home.Environment.data_sources import read_csv_rows, resolve_data_path
+from Home.exceptions import RunwayNotFoundError
 
 fieldNames = [
     "id", "airport_ref", "airport_ident", "length_ft", "width_ft", "surface",
@@ -138,8 +139,12 @@ class RunWayDataBase(object):
     def getFilteredRunWays(self, airportICAOcode, runwayName=""):
         runways = self._airport(airportICAOcode)
         normalized = _runway_name(runwayName)
-        if normalized in runways:
-            return runways[normalized]
+        if normalized:
+            if normalized in runways:
+                return runways[normalized]
+            raise RunwayNotFoundError(
+                f"runway {normalized!r} not found at airport {airportICAOcode.strip().upper()!r}"
+            )
         return next(iter(runways.values()), None)
 
     def __getitem__(self, key):

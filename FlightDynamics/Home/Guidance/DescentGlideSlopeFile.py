@@ -28,6 +28,8 @@ start in aircraft approach configuration and end when aircraft speed reaches lan
 '''
 import time
 import math
+
+from Home.Environment.GroundSpeedWind import StillAirWindField
 import unittest
 
 from Home.Environment.RunWaysDatabaseFile import RunWayDataBase, RunWay
@@ -64,7 +66,8 @@ class DescentGlideSlope(Graph):
                  runway,
                  aircraft,
                  arrivalAirport ,
-                 descentGlideSlopeDegrees = 3.0):
+                 descentGlideSlopeDegrees = 3.0,
+                 windField = None):
         '''
         arrival Airport provides the field elevation above sea level in meters
         '''
@@ -84,6 +87,7 @@ class DescentGlideSlope(Graph):
 
         assert isinstance(aircraft, BadaAircraft)
         self.aircraft = aircraft
+        self.windField = windField or StillAirWindField()
 
         fieldElevationAboveSeaLevelMeters = arrivalAirport.getFieldElevationAboveSeaLevelMeters()
         print(self.className + ': airport field Elevation Above Sea Level= {0:.2f} meters'.format(fieldElevationAboveSeaLevelMeters))
@@ -152,7 +156,9 @@ class DescentGlideSlope(Graph):
                                                                     deltaTimeSeconds = deltaTimeSeconds ,
                                                                     distanceStillToFlyMeters = distanceStillToFlyMeters,
                                                                     currentPosition =  intermediateWayPoint,
-                                                                    distanceToLastFixMeters = distanceToLastFixMeters)
+                                                                    distanceToLastFixMeters = distanceToLastFixMeters,
+                                                                    wind = self.windField.windAt(aircraftAltitudeMeanSeaLevelMeters),
+                                                                    targetTrackDegrees = self.bearingDegrees)
             flownDistanceMeters += deltaDistanceMeters
             distanceStillToFlyMeters -= deltaDistanceMeters
             distanceToLastFixMeters -= deltaDistanceMeters
@@ -180,7 +186,7 @@ class DescentGlideSlope(Graph):
         Name = 'slope-pt-{0}-{1:.2f}-Nm'.format(index, flownDistanceMeters*Meter2NauticalMiles)
         if not(newIntermediatePoint is None):
             newIntermediatePoint.setName(Name = Name)
-
+        return endOfSimulation
 
 
     def buildSimulatedGlideSlope(self, descentGlideSlopeSizeNautics):

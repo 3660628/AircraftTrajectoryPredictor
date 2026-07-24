@@ -41,6 +41,7 @@ from Home.BadaAircraftPerformance.BadaAircraftFile import BadaAircraft
 from Home.Environment.AirportDatabaseFile import AirportsDatabase
 from Home.Environment.Atmosphere import Atmosphere
 from Home.Environment.Earth import Earth
+from Home.Environment.GroundSpeedWind import StillAirWindField
 from Home.Environment.RunWaysDatabaseFile import RunWay, RunWayDataBase
 
 from Home.Guidance.WayPointFile import WayPoint, Airport
@@ -65,7 +66,8 @@ class ClimbRamp(Graph):
                  initialWayPoint = None,
                  runway = None,
                  aircraft = None,
-                 departureAirport = None):
+                 departureAirport = None,
+                 windField = None):
 
         ''' base class init '''
         Graph.__init__(self)
@@ -84,6 +86,7 @@ class ClimbRamp(Graph):
 
         assert isinstance(aircraft, BadaAircraft)
         self.aircraft = aircraft
+        self.windField = windField or StillAirWindField()
         ''' everything is OKay to start '''
 
 
@@ -127,7 +130,9 @@ class ClimbRamp(Graph):
                                                                     deltaTimeSeconds = deltaTimeSeconds ,
                                                                     distanceStillToFlyMeters = distanceStillToFlyMeters,
                                                                     currentPosition =  intermediateWayPoint,
-                                                                    distanceToLastFixMeters = distanceToLastFixMeters)
+                                                                    distanceToLastFixMeters = distanceToLastFixMeters,
+                                                                    wind = self.windField.windAt(altitudeMeanSeaLevelMeters),
+                                                                    targetTrackDegrees = runWayOrientationDegrees)
             ''' distance flown '''
             cumulatedLegDistanceMeters += deltaDistanceMeters
             distanceStillToFlyMeters -= deltaDistanceMeters

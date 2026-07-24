@@ -169,6 +169,41 @@ class Engine(FuelConsumption):
             raise ValueError(self.className + ': computeNominalFuelFlow: not yet implemented')
         return fuelFlowKilograms
 
+    def computeDescentFuelFlowKilograms(self, geopotentialPressureAltitudeFeet, deltaTimeSeconds):
+        """BADA descent fuel flow, using Cf3 and Cf4 in kg/min and feet."""
+        fuelConsumptionCoeff = self.getFuelConsumptionCoeff()
+        fuelFlowKilogramsPerMinute = fuelConsumptionCoeff[2] * (
+            1.0 - geopotentialPressureAltitudeFeet / fuelConsumptionCoeff[3]
+        )
+        return max(0.0, fuelFlowKilogramsPerMinute) * (deltaTimeSeconds / 60.0)
+
+    def computeCruiseFuelFlowKilograms(self,
+                                        trueAirSpeedMetersSecond,
+                                        thrustNewtons,
+                                        deltaTimeSeconds):
+        nominalFuelFlowKilograms = self.computeNominalFuelFlowKilograms(
+            trueAirSpeedMetersSecond, thrustNewtons, deltaTimeSeconds
+        )
+        return self.getFuelConsumptionCoeff()[4] * nominalFuelFlowKilograms
+
+    def computeFuelFlowKilograms(self,
+                                  trueAirSpeedMetersSecond,
+                                  thrustNewtons,
+                                  deltaTimeSeconds,
+                                  flightPhase='nominal',
+                                  geopotentialPressureAltitudeFeet=0.0):
+        """Select the BADA nominal, cruise-corrected, or descent branch."""
+        if flightPhase == 'cruise':
+            return self.computeCruiseFuelFlowKilograms(
+                trueAirSpeedMetersSecond, thrustNewtons, deltaTimeSeconds
+            )
+        if flightPhase in ('descent', 'approach', 'landing'):
+            return self.computeDescentFuelFlowKilograms(
+                geopotentialPressureAltitudeFeet, deltaTimeSeconds
+            )
+        return self.computeNominalFuelFlowKilograms(
+            trueAirSpeedMetersSecond, thrustNewtons, deltaTimeSeconds
+        )
 
 
 class Test_Class(unittest.TestCase):

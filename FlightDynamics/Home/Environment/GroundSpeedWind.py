@@ -1,71 +1,133 @@
-'''
-Created on February 18, 2015
+"""Deterministic wind fields and wind-triangle calculations."""
 
-@author: Robert PASTOR
-'''
+from __future__ import annotations
 
-from __future__ import absolute_import
-from __future__ import print_function
 import math
+from dataclasses import dataclass
+from typing import Protocol, Sequence
+
 Knots2MetersPerSecond = 0.514444444
 MetersPerSecond2Knots = 1.94384449
 
-class Wind(object):
-    windSpeedMetersPerSecond = 0.0
-    windDirectionDegrees = 0.0
 
-    def __init__(self, windSpeedMetersPerSecond, windDirectionDegrees):
-        assert (windSpeedMetersPerSecond >= 0.0)
-        assert (windDirectionDegrees >= 0.0) and (windDirectionDegrees <= 360.0)
+@dataclass(frozen=True)
+class Wind:
+    """Wind direction uses the meteorological convention: direction *from*."""
 
-        self.windSpeedMetersPerSecond = windSpeedMetersPerSecond
-        self.windDirectionDegrees = math.fmod(windDirectionDegrees + 180.0, 360.0)
+    windSpeedMetersPerSecond: float = 0.0
+    windDirectionDegrees: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.windSpeedMetersPerSecond < 0.0:
+            raise ValueError("wind speed must be non-negative")
+        if not 0.0 <= self.windDirectionDegrees <= 360.0:
+            raise ValueError("wind direction must be in [0, 360]")
+
+    @property
+    def directionToDegrees(self) -> float:
+        return (self.windDirectionDegrees + 180.0) % 360.0
+
+    def componentsMetersPerSecond(self) -> tuple[float, float]:
+        """Return east and north velocity components."""
+        angle = math.radians(self.directionToDegrees)
+        return (self.windSpeedMetersPerSecond * math.sin(angle),
+                self.windSpeedMetersPerSecond * math.cos(angle))
 
 
-class GroundSpeed(object):
-    wind = None
+class WindField(Protocol):
+    def windAt(self, altitudeMeters: float, latitudeDegrees: float = 0.0,
+               longitudeDegrees: float = 0.0, elapsedTimeSeconds: float = 0.0) -> Wind: ...
 
-    def __init__(self, wind):
-        assert (isinstance(wind, Wind))
+
+class StillAirWindField:
+    def windAt(self, altitudeMeters: float, latitudeDegrees: float = 0.0,
+               longitudeDegrees: float = 0.0, elapsedTimeSeconds: float = 0.0) -> Wind:
+        return Wind()
+
+
+class ConstantWindField:
+    def __init__(self, wind: Wind):
+        if not isinstance(wind, Wind):
+            raise TypeError("wind must be a Wind")
         self.wind = wind
 
+    def windAt(self, altitudeMeters: float, latitudeDegrees: float = 0.0,
+               longitudeDegrees: float = 0.0, elapsedTimeSeconds: float = 0.0) -> Wind:
+        return self.wind
+
+
+class LayeredWindField:
+    """Piecewise-constant winds selected by increasing layer base altitude."""
+
+    def __init__(self, layers: Sequence[tuple[float, Wind]]):
+        if not layers:
+            raise ValueError("at least one wind layer is required")
+        self.layers = tuple(sorted(layers, key=lambda item: item[0]))
+        if self.layers[0][0] > 0.0:
+            raise ValueError("the first wind layer must start at or below zero metres")
+        if any(not isinstance(wind, Wind) for _, wind in self.layers):
+            raise TypeError("each layer value must be a Wind")
+
+    def windAt(self, altitudeMeters: float, latitudeDegrees: float = 0.0,
+               longitudeDegrees: float = 0.0, elapsedTimeSeconds: float = 0.0) -> Wind:
+        selected = self.layers[0][1]
+        for baseAltitudeMeters, wind in self.layers:
+            if altitudeMeters < baseAltitudeMeters:
+                break
+            selected = wind
+        return selected
+
+
+@dataclass(frozen=True)
+class WindTriangleResult:
+    groundSpeedMetersPerSecond: float
+    groundTrackDegrees: float
+    headingDegrees: float
+    windCorrectionAngleDegrees: float
+
+
+class GroundSpeed:
+    def __init__(self, wind: Wind):
+        if not isinstance(wind, Wind):
+            raise TypeError("wind must be a Wind")
+        self.wind = wind
+
+    def solveForTrack(self, TasMetersPerSecond: float, trackDegrees: float) -> WindTriangleResult:
+        """Solve heading and along-track ground speed required to hold a track."""
+        if TasMetersPerSecond <= 0.0:
+            raise ValueError("TAS must be positive when solving a track")
+        track = math.radians(trackDegrees % 360.0)
+        windEast, windNorth = self.wind.componentsMetersPerSecond()
+        alongWind = windEast * math.sin(track) + windNorth * math.cos(track)
+        crossWind = windEast * math.cos(track) - windNorth * math.sin(track)
+        ratio = -crossWind / TasMetersPerSecond
+        if abs(ratio) > 1.0:
+            raise ValueError("requested track is unreachable in the current crosswind")
+        correction = math.asin(ratio)
+        heading = (trackDegrees + math.degrees(correction)) % 360.0
+        groundSpeed = TasMetersPerSecond * math.cos(correction) + alongWind
+        if groundSpeed <= 0.0:
+            raise ValueError("requested track has no positive along-track ground speed")
+        return WindTriangleResult(groundSpeed, trackDegrees % 360.0, heading,
+                                  math.degrees(correction))
+
+    def solve(self, TasMetersPerSecond: float, headingDegrees: float) -> WindTriangleResult:
+        if TasMetersPerSecond < 0.0:
+            raise ValueError("TAS must be non-negative")
+        heading = math.radians(headingDegrees % 360.0)
+        east = TasMetersPerSecond * math.sin(heading)
+        north = TasMetersPerSecond * math.cos(heading)
+        windEast, windNorth = self.wind.componentsMetersPerSecond()
+        east += windEast
+        north += windNorth
+        speed = math.hypot(east, north)
+        track = math.degrees(math.atan2(east, north)) % 360.0
+        correction = math.degrees(math.atan2(math.sin(math.radians(track-headingDegrees)),
+                                              math.cos(math.radians(track-headingDegrees))))
+        return WindTriangleResult(speed, track, headingDegrees % 360.0, correction)
+
     def computeGroundSpeedMetersPerSecond(self, TasMetersPerSecond, velocityAzimuthDegrees):
-
-        assert (TasMetersPerSecond >= 0.0)
-        assert (velocityAzimuthDegrees >= 0.0) and (velocityAzimuthDegrees <= 360.0)
-
-        GS1 = TasMetersPerSecond * math.cos(math.radians(velocityAzimuthDegrees))
-        GS1 += self.wind.windSpeedMetersPerSecond * math.sin(math.radians(90.0-self.wind.windDirectionDegrees))
-
-        GS2 = TasMetersPerSecond * math.sin(math.radians(velocityAzimuthDegrees))
-        GS2 += self.wind.windSpeedMetersPerSecond * math.cos(math.radians(90.0-self.wind.windDirectionDegrees))
-
-        groundSpeedMetersPerSecond = math.sqrt(GS1*GS1 + GS2*GS2)
-        return groundSpeedMetersPerSecond
+        return self.solve(TasMetersPerSecond, velocityAzimuthDegrees).groundSpeedMetersPerSecond
 
     def computeGroundSpeedAngleDegrees(self, TasMetersPerSecond, velocityAzimuthDegrees):
-
-        R1 = TasMetersPerSecond * math.sin(math.radians(velocityAzimuthDegrees))
-        R1 += self.wind.windSpeedMetersPerSecond * math.cos(math.radians(90.0-self.wind.windDirectionDegrees))
-
-        R2 = TasMetersPerSecond * math.cos(math.radians(velocityAzimuthDegrees))
-        R2 += self.wind.windSpeedMetersPerSecond * math.sin(math.radians(90.0-self.wind.windDirectionDegrees))
-        return math.degrees(math.atan(R1/R2))
-
-if __name__ == '__main__':
-
-    print(" ========== Ground Speed testing ======= ")
-
-    ''' direction from where comes the wind - as seen by the aircraft '''
-    windDirectionDegrees = 125.0
-    windSpeedKnots = 25.0
-    wind = Wind(windSpeedKnots*Knots2MetersPerSecond, windDirectionDegrees)
-
-    velocityAzimuthDegrees = 30.0
-    TasKnots = 150.0
-
-    groundSpeed = GroundSpeed(wind)
-    GS = groundSpeed.computeGroundSpeedMetersPerSecond(TasKnots*Knots2MetersPerSecond, velocityAzimuthDegrees)
-    print('ground speed= {0:.2f} knots'.format(GS * MetersPerSecond2Knots))
-    courseDegrees = groundSpeed.computeGroundSpeedAngleDegrees(TasKnots*Knots2MetersPerSecond, velocityAzimuthDegrees)
-    print('ground track angle= {0:.2f} degrees'.format(courseDegrees))
+        return self.solve(TasMetersPerSecond, velocityAzimuthDegrees).groundTrackDegrees

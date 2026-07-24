@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import argparse
 import os
-from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator, Sequence
+from typing import Sequence
 
 from Home import __version__
+from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BADA_DIRECTORY_ENV
+from Home.exceptions import SimulationIncompleteError, TrajectoryError
 from Home.OutputFiles import DEFAULT_OUTPUT_DIRECTORY, OUTPUT_DIRECTORY_ENV
 
-DEFAULT_ROUTE = "ADEP/LFBO/32R-TOU-LMG-AMB-ADES/LFPO/02"
+DEFAULT_ROUTE = "ADEP/LFBO/32R-LMG-RTN-TSU-ADES/LFPO/02"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -22,6 +23,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cruise-mach", type=float, default=0.78, help="巡航马赫数")
     parser.add_argument("--mass-kg", type=float, default=62000.0, help="起飞质量（千克）")
     parser.add_argument("--time-step", type=float, default=1.0, help="仿真时间步长（秒）")
+    parser.add_argument("--initial-altitude-m", type=float, default=None,
+                        help="inbound/overflight 初始海拔高度（米，必填）")
+    parser.add_argument("--initial-speed-mps", type=float, default=None,
+                        help="inbound/overflight 初始真空速（米/秒，必填）")
+    parser.add_argument(
+        "--bada-dir",
+        type=Path,
+        default=None,
+        help=f"外置 BADA 数据目录（也可设置 {BADA_DIRECTORY_ENV}）",
+    )
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -32,18 +43,6 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-@contextmanager
-def _legacy_data_directory() -> Iterator[None]:
-    """让尚未迁移的只读数据加载器可定位随包安装的数据。"""
-    package_parent = Path(__file__).resolve().parent.parent
-    previous = Path.cwd()
-    os.chdir(package_parent)
-    try:
-        yield
-    finally:
-        os.chdir(previous)
-
-
 def run(args: argparse.Namespace) -> Path:
     output_dir = args.output_dir.expanduser().resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -52,22 +51,31 @@ def run(args: argparse.Namespace) -> Path:
     # 延迟导入可让 --help/--version 在没有加载大型业务模块时立即工作。
     from Home.Guidance.FlightPathFile import FlightPath
 
-    with _legacy_data_directory():
-        flight_path = FlightPath(
-            route=args.route,
-            aircraftICAOcode=args.aircraft,
-            RequestedFlightLevel=args.flight_level,
-            cruiseMach=args.cruise_mach,
-            takeOffMassKilograms=args.mass_kg,
-        )
-        flight_path.computeFlight(deltaTimeSeconds=args.time_step)
-        flight_path.createFlightOutputFiles()
+    flight_path = FlightPath(
+        route=args.route,
+        aircraftICAOcode=args.aircraft,
+        RequestedFlightLevel=args.flight_level,
+        cruiseMach=args.cruise_mach,
+        takeOffMassKilograms=args.mass_kg,
+        bada_dir=args.bada_dir,
+        initialAltitudeMeters=args.initial_altitude_m,
+        initialTrueAirSpeedMetersSecond=args.initial_speed_mps,
+    )
+    result = flight_path.computeFlight(deltaTimeSeconds=args.time_step)
+    if not result.completed:
+        raise SimulationIncompleteError(
+            f"simulation did not complete: {result.terminationReason or 'unknown reason'}")
+    flight_path.createFlightOutputFiles()
     return output_dir
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    output_dir = run(args)
+    try:
+        output_dir = run(args)
+    except TrajectoryError as exception:
+        print(f"轨迹计算失败：{exception}")
+        return 2
     print(f"输出文件已写入：{output_dir}")
     return 0
 

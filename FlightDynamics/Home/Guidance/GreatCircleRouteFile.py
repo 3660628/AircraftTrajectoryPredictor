@@ -55,6 +55,7 @@ import time
 
 from Home.Environment.Atmosphere import Atmosphere
 from Home.Environment.Earth import Earth
+from Home.Environment.GroundSpeedWind import GroundSpeed, StillAirWindField
 
 from Home.Environment.WayPointsDatabaseFile import WayPointsDatabase
 from Home.Environment.AirportDatabaseFile import  AirportsDatabase
@@ -70,6 +71,32 @@ EarthMeanRadiusMeters = 6378135.0 # earth’s radius in meters
 Meter2Feet = 3.2808399 # one meter approx == 3 feet (3 feet 3⅜ inches)
 Meter2NauticalMiles = 0.000539956803 # nautical mile
 
+
+def great_circle_distance_radians(lat1_radians, lon1_radians, lat2_radians, lon2_radians):
+    haversine = (math.sin((lat1_radians - lat2_radians) / 2.0) ** 2
+                 + math.cos(lat1_radians) * math.cos(lat2_radians)
+                 * math.sin((lon1_radians - lon2_radians) / 2.0) ** 2)
+    return 2.0 * math.asin(math.sqrt(min(1.0, max(0.0, haversine))))
+
+
+def interpolate_great_circle(lat1_radians, lon1_radians,
+                             lat2_radians, lon2_radians, fraction):
+    distance_radians = great_circle_distance_radians(
+        lat1_radians, lon1_radians, lat2_radians, lon2_radians
+    )
+    if distance_radians <= 1.0e-12:
+        return lat2_radians, lon2_radians
+    if abs(math.pi - distance_radians) <= 1.0e-10:
+        raise ValueError('great-circle path is undefined for antipodal waypoints')
+    fraction = min(1.0, max(0.0, fraction))
+    denominator = math.sin(distance_radians)
+    a_weight = math.sin((1.0 - fraction) * distance_radians) / denominator
+    b_weight = math.sin(fraction * distance_radians) / denominator
+    x = a_weight * math.cos(lat1_radians) * math.cos(lon1_radians) + b_weight * math.cos(lat2_radians) * math.cos(lon2_radians)
+    y = a_weight * math.cos(lat1_radians) * math.sin(lon1_radians) + b_weight * math.cos(lat2_radians) * math.sin(lon2_radians)
+    z = a_weight * math.sin(lat1_radians) + b_weight * math.sin(lat2_radians)
+    return math.atan2(z, math.hypot(x, y)), math.atan2(y, x)
+
 class GreatCircleRoute(Graph):
 
     className = ''
@@ -80,7 +107,8 @@ class GreatCircleRoute(Graph):
     def __init__(self,
                  initialWayPoint,
                  finalWayPoint,
-                 aircraft):
+                 aircraft,
+                 windField=None):
 
         ''' init base class '''
         Graph.__init__(self)
@@ -92,8 +120,10 @@ class GreatCircleRoute(Graph):
         self.initialWayPoint = initialWayPoint
         self.finalWayPoint = finalWayPoint
 
-        assert (isinstance(aircraft, BadaAircraft))
+        if not hasattr(aircraft, "fly"):
+            raise TypeError("aircraft must provide fly()")
         self.aircraft = aircraft
+        self.windField = windField or StillAirWindField()
 
         ''' sanity checks '''
         ptlon1 = initialWayPoint.getLongitudeDegrees()
@@ -127,7 +157,12 @@ class GreatCircleRoute(Graph):
         '''
         build the great circle
         '''
-        distance_radians = 2 * math.asin(math.sqrt(math.pow((math.sin((self.ptlat1_radians-self.ptlat2_radians)/2)),2) + math.cos(self.ptlat1_radians) * math.cos(self.ptlat2_radians)*math.pow((math.sin((self.ptlon1_radians-self.ptlon2_radians)/2)),2)))
+        distance_radians = great_circle_distance_radians(
+            self.ptlat1_radians, self.ptlon1_radians,
+            self.ptlat2_radians, self.ptlon2_radians,
+        )
+        if abs(math.pi - distance_radians) <= 1.0e-10:
+            raise ValueError('great-circle path is undefined for antipodal waypoints')
         ''' 6371.009 represents the mean radius of the earth'''
         ''' shortest path distance'''
         distanceMeters = EarthMeanRadiusMeters * distance_radians
@@ -141,7 +176,18 @@ class GreatCircleRoute(Graph):
         overflownDistanceMeters = 0.0
         ''' loop over the over-flown distance '''
         endOfSimulation = False
-        while ( (endOfSimulation == False) and (overflownDistanceMeters <  distanceMeters)):
+        if distanceMeters <= 1.0e-6:
+            finalPoint = WayPoint(Name=self.finalWayPoint.getName(),
+                                  LatitudeDegrees=self.finalWayPoint.getLatitudeDegrees(),
+                                  LongitudeDegrees=self.finalWayPoint.getLongitudeDegrees(),
+                                  AltitudeMeanSeaLevelMeters=self.initialWayPoint.getAltitudeMeanSeaLevelMeters())
+            finalPoint.setElapsedTimeSeconds(elapsedTimeSeconds)
+            self.addVertex(finalPoint)
+            return endOfSimulation
+
+        intermediateWayPoint = self.initialWayPoint
+        altitudeMeanSeaLevelMeters = intermediateWayPoint.getAltitudeMeanSeaLevelMeters()
+        while ((endOfSimulation == False) and (overflownDistanceMeters < distanceMeters)):
 
             ''' initialization of the loop '''
             if index == 0:
@@ -154,33 +200,53 @@ class GreatCircleRoute(Graph):
             else:
                 deltaTimeSeconds = initialDeltaTimeSeconds
 
+            remainingDistanceMeters = distanceMeters - overflownDistanceMeters
+            currentSpeedMetersSecond = self.aircraft.getCurrentTrueAirSpeedMetersSecond()
+            targetTrackDegrees = intermediateWayPoint.getBearingDegreesTo(self.finalWayPoint)
+            wind_field = getattr(self, "windField", None) or StillAirWindField()
+            wind = wind_field.windAt(
+                altitudeMeanSeaLevelMeters, intermediateWayPoint.getLatitudeDegrees(),
+                intermediateWayPoint.getLongitudeDegrees(), elapsedTimeSeconds)
+            trackSolution = GroundSpeed(wind).solveForTrack(
+                currentSpeedMetersSecond, targetTrackDegrees)
+            deltaTimeSeconds = min(
+                deltaTimeSeconds, remainingDistanceMeters / trackSolution.groundSpeedMetersPerSecond)
+
             ''' fly => increase in true air speed '''
             endOfSimulation, deltaDistanceMeters , altitudeMeanSeaLevelMeters = self.aircraft.fly(
                                                                     elapsedTimeSeconds = elapsedTimeSeconds,
                                                                     deltaTimeSeconds = deltaTimeSeconds,
                                                                     distanceStillToFlyMeters = distanceStillToFlyMeters,
                                                                     currentPosition = intermediateWayPoint,
-                                                                    distanceToLastFixMeters = distanceToLastFixMeters)
+                                                                    distanceToLastFixMeters = distanceToLastFixMeters,
+                                                                    wind = wind,
+                                                                    targetTrackDegrees = targetTrackDegrees,
+                                                                    maximumGroundDistanceMeters = remainingDistanceMeters)
             #print self.className + ': True AirSpeed= ' + str(trueAirSpeedMetersSecond) + ' meters/second'
+            effectiveDeltaTimeSeconds = getattr(
+                self.aircraft, "lastFlyDeltaTimeSeconds", deltaTimeSeconds)
+            if deltaDistanceMeters < -1.0e-9:
+                raise RuntimeError("aircraft returned a negative ground-distance step")
+            # New integrators commit the bounded step atomically and expose its effective
+            # duration. Legacy/custom aircraft are clipped for backwards compatibility.
+            if (deltaDistanceMeters > remainingDistanceMeters + 1.0e-6 and
+                    hasattr(self.aircraft, "lastFlyDeltaTimeSeconds")):
+                raise RuntimeError("aircraft violated the ground-distance step bound")
+            deltaDistanceMeters = min(max(0.0, deltaDistanceMeters), remainingDistanceMeters)
 
             ''' cumulated  over-flown distance '''
             overflownDistanceMeters += deltaDistanceMeters
-            distanceStillToFlyMeters -= deltaDistanceMeters
-            distanceToLastFixMeters -= deltaDistanceMeters
-            fprime = overflownDistanceMeters / distanceMeters
+            distanceStillToFlyMeters = max(0.0, distanceStillToFlyMeters - deltaDistanceMeters)
+            distanceToLastFixMeters = max(0.0, distanceToLastFixMeters - deltaDistanceMeters)
+            fprime = min(1.0, overflownDistanceMeters / distanceMeters)
 
             #print self.className + ': altitude= ' + str(altitudeMeanSeaLevelMeters) + ' meters'
 
             ''' fprime is expressed as a fraction along the route from point 1 to point 2 '''
-            A = math.sin((1-fprime)*distance_radians) / math.sin(distance_radians)
-            B = math.sin(fprime*distance_radians) / math.sin(distance_radians)
-
-            x = A * math.cos(self.ptlat1_radians) * math.cos(self.ptlon1_radians) + B * math.cos(self.ptlat2_radians) * math.cos(self.ptlon2_radians)
-            y = A * math.cos(self.ptlat1_radians) * math.sin(self.ptlon1_radians) +  B * math.cos(self.ptlat2_radians) * math.sin(self.ptlon2_radians)
-            z = A * math.sin(self.ptlat1_radians) + B * math.sin(self.ptlat2_radians)
-
-            newLatitudeRadians = math.atan2(z, math.sqrt(math.pow(x,2)+math.pow(y,2)))
-            newLongitudeRadians = math.atan2(y,x)
+            newLatitudeRadians, newLongitudeRadians = interpolate_great_circle(
+                self.ptlat1_radians, self.ptlon1_radians,
+                self.ptlat2_radians, self.ptlon2_radians, fprime,
+            )
 
             newlat_degrees = math.degrees(newLatitudeRadians)
             newlon_degrees = math.degrees(newLongitudeRadians)
@@ -194,7 +260,7 @@ class GreatCircleRoute(Graph):
                                    AltitudeMeanSeaLevelMeters = altitudeMeanSeaLevelMeters)
 
             ''' update new point '''
-            elapsedTimeSeconds += deltaTimeSeconds
+            elapsedTimeSeconds += effectiveDeltaTimeSeconds
             newWayPoint.setElapsedTimeSeconds(elapsedTimeSeconds)
 
             ''' build the route '''

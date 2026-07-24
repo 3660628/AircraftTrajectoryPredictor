@@ -29,6 +29,8 @@ Manage the ground run phase
 '''
 import time
 import math
+
+from Home.Environment.GroundSpeedWind import StillAirWindField
 from Home.aerocalc.airspeed import tas2cas
 
 from Home.Environment.RunWaysDatabaseFile import RunWay, RunWayDataBase
@@ -66,7 +68,8 @@ class GroundRunLeg(Graph):
     def __init__(self,
                  runway,
                  aircraft,
-                 airport):
+                 airport,
+                 windField=None):
 
         ''' base class init '''
         Graph.__init__(self)
@@ -78,6 +81,7 @@ class GroundRunLeg(Graph):
 
         assert (isinstance(aircraft, BadaAircraft) and not(aircraft is None))
         self.aircraft = aircraft
+        self.windField = windField or StillAirWindField()
 
         assert (isinstance(airport, Airport)  and not(airport is None))
         self.airport = airport
@@ -146,7 +150,9 @@ class GroundRunLeg(Graph):
                                                                     deltaTimeSeconds = deltaTimeSeconds ,
                                                                     distanceStillToFlyMeters = distanceStillToFlyMeters,
                                                                     currentPosition = intermediateWayPoint,
-                                                                    distanceToLastFixMeters = 0.0)
+                                                                    distanceToLastFixMeters = 0.0,
+                                                                    wind = self.windField.windAt(intermediateWayPoint.getAltitudeMeanSeaLevelMeters()),
+                                                                    targetTrackDegrees = runwayTrueHeadingDegrees)
             distanceStillToFlyMeters -= deltaDistanceMeters
             #trueAirSpeedMetersSecond = self.aircraft.getCurrentTrueAirSpeedMetersSecond()
             #print 'true air speed= ' + str(trueAirSpeedMetersSecond) + ' meters/second'
@@ -178,6 +184,9 @@ class GroundRunLeg(Graph):
         #print '============ end of arrival ground run ======================'
         strRunWayEndPointName = self.airport.getName() + '-' + 'rwy'+'-' + self.runway.getName()
         intermediateWayPoint.setName(Name = strRunWayEndPointName)
+        self.completedTargetEvent = (endOfSimulation and
+                                     self.aircraft.isArrivalGroundRun())
+        return endOfSimulation, self.completedTargetEvent
 
 
     def buildDepartureGroundRun(self,
@@ -238,7 +247,9 @@ class GroundRunLeg(Graph):
                                                                      deltaTimeSeconds = deltaTimeSeconds,
                                                                      distanceStillToFlyMeters = distanceStillToFlyMeters,
                                                                      currentPosition  = intermediateWayPoint,
-                                                                     distanceToLastFixMeters = distanceToLastFixMeters)
+                                                                     distanceToLastFixMeters = distanceToLastFixMeters,
+                                                                     wind = self.windField.windAt(self.airport.getFieldElevationAboveSeaLevelMeters()),
+                                                                     targetTrackDegrees = runwayTrueHeadingDegrees)
             trueAirSpeedMetersSecond = self.aircraft.getCurrentTrueAirSpeedMetersSecond()
             assert (((self.airport.getFieldElevationAboveSeaLevelMeters() - 10.0) <= altitudeMeters) and
                     ( altitudeMeters <= (self.airport.getFieldElevationAboveSeaLevelMeters() + 10.0)))

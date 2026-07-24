@@ -81,7 +81,8 @@ class StateVector(object):
                                     thrustNewtons,
                                     dragNewtons,
                                     liftNewtons,
-                                    endOfSimulation):
+                                    endOfSimulation,
+                                    bankAngleDegrees=0.0):
 
         ''' need to store both TAS and altitude => compute CAS '''
         aircraftStateDict = {}
@@ -93,7 +94,8 @@ class StateVector(object):
                                                  flightPathAngleDegrees,
                                                  thrustNewtons,
                                                  dragNewtons,
-                                                 liftNewtons ]
+                                                 liftNewtons,
+                                                 bankAngleDegrees ]
         self.aircraftStateHistory.append(aircraftStateDict)
 
 

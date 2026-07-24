@@ -33,6 +33,8 @@ creates an xlsx output file with
 '''
 from __future__ import absolute_import
 
+from pathlib import Path
+
 import xlsxwriter
 
 from Home.OutputFiles import resolve_output_path
@@ -96,7 +98,7 @@ class GroundTrackOutput(object):
         ColumnIndex = 0
         self.worksheet.write(self.RowIndex, ColumnIndex, ElapsedTimeSeconds)
         ColumnIndex += 1
-        self.worksheet.write(self.RowIndex, ColumnIndex, WayPointName)
+        self.worksheet.write_string(self.RowIndex, ColumnIndex, str(WayPointName))
         ColumnIndex += 1
         self.worksheet.write(self.RowIndex, ColumnIndex, LongitudeDegrees )
         ColumnIndex += 1
@@ -119,3 +121,4 @@ class GroundTrackOutput(object):
 
     def close(self):
         self.workbook.close()
+        return Path(self.filePath)

@@ -9,6 +9,7 @@ description = "基于 EUROCONTROL BADA 数据的喷气式飞机轨迹预测器"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES", "FlightDynamics/Home/Environment/DATA_LICENSE.md"]
 authors = [{ name = "Robert PASTOR" }]
 dependencies = [
     "numpy",
@@ -27,6 +28,7 @@ classifiers = [
 dev = [
     "pytest",
     "ruff",
+    "build",
 ]
 
 [project.scripts]
@@ -44,6 +46,10 @@ namespaces = false
 [tool.setuptools.package-data]
 Home = [
     "Environment/*.csv",
+]
+
+[tool.setuptools.exclude-package-data]
+Home = [
     "BadaAircraftPerformance/SYNONYM.NEW",
     "Bada381DataFiles/*",
 ]
@@ -51,7 +57,6 @@ Home = [
 [tool.pytest.ini_options]
 testpaths = [
     "FlightDynamics/Home/aerocalc/test",
-    "FlightDynamics/Home/xlrd/tests",
     "FlightDynamics/Home/Tests",
     "tests",
 ]

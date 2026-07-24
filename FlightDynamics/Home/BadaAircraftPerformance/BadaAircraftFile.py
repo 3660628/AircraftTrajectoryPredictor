@@ -70,6 +70,62 @@ class BadaAircraft(AircraftConfiguration):
         print(self.className + ' aircraft full name= {0}'.format(self.aircraftFullName))
 
 
+
+    maximumConstraintAcceleration = 1.0
+    maximumConstraintVerticalSpeed = 15.0
+
+    def setConstraintTrueAirSpeed(self, targetMetersPerSecond):
+        self.constraintTargetTrueAirSpeedMetersSecond = float(targetMetersPerSecond)
+        self.constraintTargetMach = None
+
+    def setConstraintMach(self, targetMach):
+        self.constraintTargetMach = float(targetMach)
+        self.constraintTargetTrueAirSpeedMetersSecond = None
+
+    def setConstraintAltitude(self, targetAltitudeMeters):
+        self.constraintTargetAltitudeMeters = float(targetAltitudeMeters)
+
+    def clearConstraintTargets(self):
+        self.constraintTargetTrueAirSpeedMetersSecond = None
+        self.constraintTargetMach = None
+        self.constraintTargetAltitudeMeters = None
+
+    @staticmethod
+    def _approachTarget(current, target, maximumChange):
+        difference = target - current
+        return current + max(-maximumChange, min(maximumChange, difference))
+
+    def _applyConstraintTargets(self, deltaTimeSeconds, initialSpeed, initialAltitude):
+        history = self.StateVector.aircraftStateHistory
+        if not history:
+            return
+        values = list(history[-1].values())[0]
+        altitude = values[0]
+        targetSpeed = getattr(self, "constraintTargetTrueAirSpeedMetersSecond", None)
+        targetMach = getattr(self, "constraintTargetMach", None)
+        if targetMach is not None:
+            targetSpeed = targetMach * self.atmosphere.getSpeedOfSoundMetersPerSecond(altitude)
+        if targetSpeed is not None:
+            values[1] = self._approachTarget(
+                initialSpeed, targetSpeed, self.maximumConstraintAcceleration * deltaTimeSeconds)
+        targetAltitude = getattr(self, "constraintTargetAltitudeMeters", None)
+        if targetAltitude is not None:
+            values[0] = self._approachTarget(
+                initialAltitude, targetAltitude, self.maximumConstraintVerticalSpeed * deltaTimeSeconds)
+
+    def initializeAirborneState(self, elapsedTimeSeconds, trueAirSpeedMetersSecond,
+                                altitudeMeanSeaLevelMeters, configuration="descent"):
+        if trueAirSpeedMetersSecond <= 0.0 or altitudeMeanSeaLevelMeters <= 0.0:
+            raise ValueError("airborne initial speed and altitude must be positive")
+        self.initStateVector(elapsedTimeSeconds, trueAirSpeedMetersSecond,
+                             altitudeMeanSeaLevelMeters)
+        setters = {"climb": self.setClimbConfiguration,
+                   "cruise": self.setCruiseConfiguration,
+                   "descent": self.setDescentConfiguration}
+        if configuration not in setters:
+            raise ValueError("airborne configuration must be climb, cruise, or descent")
+        setters[configuration](elapsedTimeSeconds)
+
     def getLandingLengthMeters(self):
         return self.groundMovement.getLandingLengthMeters()
 
@@ -78,7 +134,11 @@ class BadaAircraft(AircraftConfiguration):
             deltaTimeSeconds,
             distanceStillToFlyMeters,
             currentPosition,
-            distanceToLastFixMeters):
+            distanceToLastFixMeters,
+            bankAngleDegrees=0.0,
+            wind=None,
+            targetTrackDegrees=None,
+            maximumGroundDistanceMeters=None):
         '''
         main aircraft entry point : computes for a delta time
         1) the ground distance flown (hence needs a ground speed)
@@ -87,13 +147,50 @@ class BadaAircraft(AircraftConfiguration):
 
         '''
         assert (isinstance(currentPosition, WayPoint))
+        effectiveDeltaTimeSeconds = deltaTimeSeconds
+        if maximumGroundDistanceMeters is not None:
+            if maximumGroundDistanceMeters < 0.0:
+                raise ValueError("maximum ground distance must be non-negative")
+            import copy
+            def predicted_distance(candidateTimeSeconds):
+                trial = copy.deepcopy(self)
+                return trial.fly(
+                    elapsedTimeSeconds, candidateTimeSeconds, distanceStillToFlyMeters,
+                    currentPosition, distanceToLastFixMeters, bankAngleDegrees, wind,
+                    targetTrackDegrees, None)[1]
+            if predicted_distance(effectiveDeltaTimeSeconds) > maximumGroundDistanceMeters:
+                lower, upper = 0.0, effectiveDeltaTimeSeconds
+                for _ in range(40):
+                    midpoint = 0.5 * (lower + upper)
+                    if predicted_distance(midpoint) <= maximumGroundDistanceMeters:
+                        lower = midpoint
+                    else:
+                        upper = midpoint
+                effectiveDeltaTimeSeconds = lower
+        self.lastFlyDeltaTimeSeconds = effectiveDeltaTimeSeconds
         aircraftMassKilograms = self.aircraftMass.getCurrentMassKilograms()
+        initialSpeed = self.getCurrentTrueAirSpeedMetersSecond()
+        initialAltitude = self.getCurrentAltitudeSeaLevelMeters()
         endOfSimulation, deltaDistanceMeters , altitudeMeters = super(BadaAircraft, self).fly(elapsedTimeSeconds,
-                                                                               deltaTimeSeconds,
+                                                                               effectiveDeltaTimeSeconds,
                                                                                aircraftMassKilograms,
                                                                                distanceStillToFlyMeters,
                                                                                currentPosition,
-                                                                               distanceToLastFixMeters)
+                                                                               distanceToLastFixMeters,
+                                                                               bankAngleDegrees)
+        self._applyConstraintTargets(effectiveDeltaTimeSeconds, initialSpeed, initialAltitude)
+        altitudeMeters = self.getCurrentAltitudeSeaLevelMeters()
+
+        if wind is not None and targetTrackDegrees is not None:
+            from Home.Environment.GroundSpeedWind import GroundSpeed
+            tas = self.getCurrentTrueAirSpeedMetersSecond()
+            deltaDistanceMeters = (GroundSpeed(wind).solveForTrack(tas, targetTrackDegrees)
+                                   .groundSpeedMetersPerSecond * effectiveDeltaTimeSeconds)
+            history = self.StateVector.aircraftStateHistory
+            if history:
+                values = list(history[-1].values())[0]
+                previous = list(history[-2].values())[0][2] if len(history) > 1 else 0.0
+                values[2] = previous + deltaDistanceMeters
 
         return endOfSimulation, deltaDistanceMeters, altitudeMeters
 

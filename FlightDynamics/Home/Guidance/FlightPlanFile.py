@@ -48,6 +48,7 @@ from Home.Environment.RunWaysDatabaseFile import RunWayDataBase
 from Home.Guidance.WayPointFile import WayPoint, Airport
 
 from Home.Guidance.ConstraintsFile import analyseConstraint
+from Home.exceptions import UnknownWaypointError
 import six
 from six.moves import range
 
@@ -75,6 +76,7 @@ class FlightPlan(object):
         self.fixList = []
         self.wayPointsDict = {}
         self.constraintsList = []
+        self.flightType = None
         self.buildFixList()
 
 
@@ -93,91 +95,77 @@ class FlightPlan(object):
 
 
     def buildFixList(self):
-        '''
-        from the route build a fix list and from the fix list build a way point list
-        '''
-
+        """Build the route and resolve duplicated fixes using whole-route continuity."""
         self.wayPointsDict = {}
         wayPointsDb = WayPointsDatabase()
-        assert (wayPointsDb.read())
-
+        assert wayPointsDb.read()
         airportsDb = AirportsDatabase()
         assert airportsDb.read()
-
         runwaysDb = RunWayDataBase()
         assert runwaysDb.read()
 
-        #print self.className + ': ================ get Fix List ================='
+        route_items = [str(item).strip() for item in self.strRoute.split("-")]
         self.fixList = []
-        index = 0
-        for fix in self.strRoute.split('-'):
-            fix = str(fix).strip()
-            ''' first item is the Departure Airport '''
-            if str(fix).startswith('ADEP'):
-                ''' fix is the departure airport '''
-                if index == 0:
-                    ''' ADEP is the first fix of the route '''
-                    if len(str(fix).split('/')) >= 2:
-                        self.departureAirportIcaoCode = str(fix).split('/')[1]
-                        self.departureAirport = airportsDb.getAirportFromICAOCode(ICAOcode = self.departureAirportIcaoCode)
-                        print(self.className + ': departure airport= {0}'.format( self.departureAirport))
-
-                    self.departureRunwayName = ''
-                    if len(str(fix).split('/')) >= 3:
-                        self.departureRunwayName = str(fix).split('/')[2]
-
-                    if not(self.departureAirport is None):
-                        self.departureRunway = runwaysDb.getFilteredRunWays(airportICAOcode = self.departureAirportIcaoCode,
-                                                                            runwayName = self.departureRunwayName)
-                        print(self.className + ': departure runway= {0}'.format(self.departureRunway))
-                else:
-                    raise ValueError (self.className + ': ADEP must be the first fix in the route!!!')
-
-
-            elif  str(fix).startswith('ADES'):
-                if index == (len(self.strRoute.split('-'))-1):
-                    ''' ADES is the last fix of the route '''
-                    if len(str(fix).split('/')) >= 2:
-                        self.arrivalAirportIcaoCode = str(fix).split('/')[1]
-                        self.arrivalAirport = airportsDb.getAirportFromICAOCode(ICAOcode = self.arrivalAirportIcaoCode)
-                        print(self.className + ': arrival airport= {0}'.format( self.arrivalAirport))
-
-                    self.arrivalRunwayName = ''
-                    if len(str(fix).split('/')) >= 3:
-                        self.arrivalRunwayName = str(fix).split('/')[2]
-
-                    if not(self.arrivalAirport is None):
-                        self.arrivalRunway =  runwaysDb.getFilteredRunWays(airportICAOcode = self.arrivalAirportIcaoCode,
-                                                                           runwayName = self.arrivalRunwayName)
-                        print(self.className + ': arrival runway= {0}'.format(self.arrivalRunway))
-                else:
-                    raise ValueError (self.classeName + ': ADES must be the last fix of the route!!!' )
-
+        unresolved_fixes = []
+        for index, fix in enumerate(route_items):
+            if fix.startswith("ADEP"):
+                if index != 0:
+                    raise ValueError(self.className + ": ADEP must be the first fix in the route")
+                parts = fix.split("/")
+                self.departureAirportIcaoCode = parts[1] if len(parts) >= 2 else ""
+                self.departureAirport = airportsDb.getAirportFromICAOCode(
+                    ICAOcode=self.departureAirportIcaoCode
+                )
+                self.departureRunwayName = parts[2] if len(parts) >= 3 else ""
+                self.departureRunway = None
+                if self.departureAirport is not None:
+                    self.departureRunway = runwaysDb.getFilteredRunWays(
+                        self.departureAirportIcaoCode, self.departureRunwayName
+                    )
+            elif fix.startswith("ADES"):
+                if index != len(route_items) - 1:
+                    raise ValueError(self.className + ": ADES must be the last fix in the route")
+                parts = fix.split("/")
+                self.arrivalAirportIcaoCode = parts[1] if len(parts) >= 2 else ""
+                self.arrivalAirport = airportsDb.getAirportFromICAOCode(
+                    ICAOcode=self.arrivalAirportIcaoCode
+                )
+                self.arrivalRunwayName = parts[2] if len(parts) >= 3 else ""
+                self.arrivalRunway = None
+                if self.arrivalAirport is not None:
+                    self.arrivalRunway = runwaysDb.getFilteredRunWays(
+                        self.arrivalAirportIcaoCode, self.arrivalRunwayName
+                    )
             else:
-                ''' do not take the 1st one (ADEP) and the last one (ADES) '''
                 constraintFound, levelConstraint, speedConstraint = analyseConstraint(index, fix)
-                #print self.className + ': constraint found= {0}'.format(constraintFound)
-                if constraintFound == True:
-                    constraint = {}
-                    constraint['fixIndex'] = index
-                    constraint['level'] = levelConstraint
-                    constraint['speed'] = speedConstraint
-                    self.constraintsList.append(constraint)
+                if constraintFound:
+                    if not self.fixList:
+                        raise ValueError(f"{self.className}: constraint {fix!r} has no preceding waypoint")
+                    boundIndex = len(self.fixList) - 1
+                    boundName = self.fixList[boundIndex]
+                    if levelConstraint is not None:
+                        levelConstraint.bind(boundIndex, boundName)
+                    if speedConstraint is not None:
+                        speedConstraint.bind(boundIndex, boundName)
+                    self.constraintsList.append({
+                        "fixIndex": boundIndex, "fixName": boundName,
+                        "level": levelConstraint, "speed": speedConstraint,
+                    })
                 else:
                     self.fixList.append(fix)
-                    wayPoint = wayPointsDb.getWayPoint(fix)
-                    if not(wayPoint is None):
-                        #print wayPoint
-                        self.wayPointsDict[fix] = wayPoint
-                    else:
-                        raise ValueError(
-                            f"{self.className}: unknown waypoint {fix!r}; "
-                            "the route cannot be computed safely"
-                        )
+                    unresolved_fixes.append(fix)
 
-            index += 1
-        #print self.className + ': fix list= ' + str(self.fixList)
-        assert (self.allAnglesLessThan90degrees(minIntervalNautics = 10.0))
+        try:
+            resolved = wayPointsDb.resolveWayPoints(
+                unresolved_fixes, start=self.departureAirport, end=self.arrivalAirport
+            )
+        except UnknownWaypointError as exc:
+            raise UnknownWaypointError(
+                f"{self.className}: {exc}; the route cannot be computed safely"
+            ) from exc
+        self.wayPointsDict.update(zip(self.fixList, resolved))
+        assert self.allAnglesLessThan90degrees(minIntervalNautics=10.0)
+        self.flightType = self.getFlightType()
 
 
     def insert(self, position, wayPoint):
@@ -219,20 +207,30 @@ class FlightPlan(object):
             return self.arrivalAirport
 
 
+    def getFlightType(self):
+        if self.departureAirport is not None and self.arrivalAirport is not None:
+            return ('domestic' if self.departureAirport.Country == self.arrivalAirport.Country
+                    else 'international')
+        if self.departureAirport is None and self.arrivalAirport is not None:
+            return 'inbound'
+        if self.departureAirport is not None and self.arrivalAirport is None:
+            return 'outbound'
+        return 'overflight'
+
     def isOverFlight(self):
-        return (self.departureAirport is None) and (self.arrivalAirport is None)
+        return self.getFlightType() == 'overflight'
 
 
     def isDomestic(self):
-        return not(self.departureAirport is None) and not(self.arrivalAirport is None)
+        return self.getFlightType() in ('domestic', 'international')
 
 
     def isInBound(self):
-        return (self.departureAirport is None) and not(self.arrivalAirport is None)
+        return self.getFlightType() == 'inbound'
 
 
     def isOutBound(self):
-        return not(self.departureAirport is None) and (self.arrivalAirport is None)
+        return self.getFlightType() == 'outbound'
 
 
     def checkAnglesGreaterTo(self,

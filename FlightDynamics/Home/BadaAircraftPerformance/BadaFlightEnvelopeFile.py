@@ -113,7 +113,6 @@ class FlightEnvelope(AeroDynamics):
                                    departureAirportAltitudeMSLmeters):
 
         self.departureAirportAltitudeMSLmeters = departureAirportAltitudeMSLmeters
-        QNHhectoPascals =  1013.25  - (departureAirportAltitudeMSLmeters / 8.5344)
         ''' flight level is expressed in hundreds of feet '''
         assert RequestedFlightLevel >= 15.0 and RequestedFlightLevel <= 450.0
         self.targetCruiseFlightLevel = RequestedFlightLevel
@@ -123,7 +122,7 @@ class FlightEnvelope(AeroDynamics):
         self.targetCruiseAltitudeMslMeters = flight_level_to_msl_meters(
             RequestedFlightLevel, departureAirportAltitudeMSLmeters
         )
-        print(self.className + ': set Cruise FL= {0} - QNH= {1:.2f} hecto Pascals - computed Altitude MSL=  {2:.2f} meters'.format(RequestedFlightLevel , QNHhectoPascals, self.targetCruiseAltitudeMslMeters))
+        print(self.className + ': set Cruise FL= {0} - pressure altitude= {1:.2f} meters'.format(RequestedFlightLevel, self.targetCruiseAltitudeMslMeters))
 
 
     def getTargetCruiseFlightLevelMeters(self):
@@ -217,7 +216,8 @@ class FlightEnvelope(AeroDynamics):
                                   thrustNewtons                 ,
                                   dragNewtons                   ,
                                   liftNewtons                   ,
-                                  endOfSimulation):
+                                  endOfSimulation              ,
+                                  bankAngleDegrees=0.0):
 
         self.StateVector.updateAircraftStateVector(elapsedTimeSeconds           ,
                                                    trueAirSpeedMetersPerSecond  ,
@@ -229,7 +229,8 @@ class FlightEnvelope(AeroDynamics):
                                                    thrustNewtons                 ,
                                                    dragNewtons                   ,
                                                    liftNewtons                   ,
-                                                   endOfSimulation)
+                                                   endOfSimulation              ,
+                                                   bankAngleDegrees)
 
         calibratedAirSpeedKnots = self.atmosphere.tas2cas(tas = trueAirSpeedMetersPerSecond ,
                                                   altitude = altitudeMeanSeaLevelMeters,

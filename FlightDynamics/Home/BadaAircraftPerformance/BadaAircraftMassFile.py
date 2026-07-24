@@ -23,6 +23,7 @@
         You should have received a copy of the GNU General Public License
         along with this program.  If not, see <http://www.gnu.org/licenses/>.
 '''
+import math
 import unittest
 from Home.BadaAircraftPerformance.BadaAircraftPerformanceFile import AircraftPerformance
 from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BadaAircraftDatabase
@@ -104,15 +105,19 @@ class AircraftMass(object):
 
 
     def updateAircraftMassKilograms(self, fuelFlowKilograms):
+        """Atomically consume fuel, leaving mass unchanged on failure."""
+        if not isinstance(fuelFlowKilograms, (int, float)) or not math.isfinite(fuelFlowKilograms):
+            raise ValueError(self.className + ': fuel flow must be finite')
+        if fuelFlowKilograms < 0.0:
+            raise ValueError(self.className + ': fuel flow must not be negative')
 
-        self.currentMassKilograms = self.currentMassKilograms - fuelFlowKilograms
+        updatedMassKilograms = self.currentMassKilograms - fuelFlowKilograms
+        if updatedMassKilograms > self.maximumMassKilograms:
+            raise ValueError(self.className + ': current mass greater than maximum mass')
+        if updatedMassKilograms < self.minimumMassKilograms:
+            raise ValueError(self.className + ': insufficient usable fuel')
 
-        if self.currentMassKilograms > self.maximumMassKilograms:
-            raise ValueError (self.className + ': current mass greater to Maximum Mass')
-
-        if self.currentMassKilograms < self.minimumMassKilograms:
-            raise ValueError (self.className + ': no more fuel !!!')
-
+        self.currentMassKilograms = updatedMassKilograms
         return self.currentMassKilograms
 
 

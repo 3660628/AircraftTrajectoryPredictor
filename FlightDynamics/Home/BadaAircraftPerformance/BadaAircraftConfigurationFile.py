@@ -35,6 +35,7 @@ from Home.BadaAircraftPerformance.BadaAircraftMassFile import AircraftMass
 from Home.BadaAircraftPerformance.BadaGroundMovementFile import GroundMovement
 from Home.BadaAircraftPerformance.BadaTransitionAltitudeFile import TransitionAltitude
 from Home.BadaAircraftPerformance.BadaPhysicsFile import (
+    compute_airborne_lift_newtons,
     compute_energy_share_factor,
     mass_adjusted_stall_speed,
     meters_per_second_to_feet_per_minute,
@@ -319,7 +320,9 @@ class AircraftConfiguration(FlightEnvelope):
                            aircraftMassKilograms,
                            altitudeMeters,
                            TrueAirSpeedMetersSecond,
-                           latitudeDegrees):
+                           latitudeDegrees,
+                           bankAngleDegrees=0.0,
+                           flightPathAngleDegrees=0.0):
         '''
         In the landing configuration (as defined in Section 3.5) a different flap setting is used,
         and formula 3.6-4 should be applied:
@@ -331,10 +334,12 @@ class AircraftConfiguration(FlightEnvelope):
         '''
 
         #print 'to be fixed... aircraft mass ... depends upon flight path range in Kilometers + reserve'
-        liftCoeff = self.computeLiftCoeff(  aircraftMassKilograms,
-                                            altitudeMeters,
-                                            TrueAirSpeedMetersSecond,
-                                            latitudeDegrees)
+        liftCoeff = self.computeLiftCoeff(aircraftMassKilograms,
+                                          altitudeMeters,
+                                          TrueAirSpeedMetersSecond,
+                                          latitudeDegrees,
+                                          bankAngleDegrees,
+                                          flightPathAngleDegrees)
         #print liftCoeff
         if self.isDepartureGroundRun() or self.isTakeOff():
             CD0 , CD2 = self.getDragCoeff('TO')
@@ -382,15 +387,19 @@ class AircraftConfiguration(FlightEnvelope):
                            aircraftMassKilograms,
                            altitudeMeanSeaLevelMeters,
                            TrueAirSpeedMetersSecond,
-                           latitudeDegrees):
+                           latitudeDegrees,
+                           bankAngleDegrees=0.0,
+                           flightPathAngleDegrees=0.0):
         '''  Qinf = 0.5 * rho * (aircraftSpeed ** 2) '''
         '''  Lift = Qinf * aircraft.WingPlanformAreaSquareMeters * CL '''
         ''' @todo '''
         #print 'to be fixed... aircraft mass ... depends upon flight path range in Kilometers + reserve'
-        liftCoeff = self.computeLiftCoeff(  aircraftMassKilograms,
-                                                       altitudeMeanSeaLevelMeters,
-                                                       TrueAirSpeedMetersSecond,
-                                                       latitudeDegrees)
+        liftCoeff = self.computeLiftCoeff(aircraftMassKilograms,
+                                          altitudeMeanSeaLevelMeters,
+                                          TrueAirSpeedMetersSecond,
+                                          latitudeDegrees,
+                                          bankAngleDegrees,
+                                          flightPathAngleDegrees)
         liftNewtons = 0.5 * self.atmosphere.getAirDensityKilogramsPerCubicMeters(altitudeMeanSeaLevelMeters)
         liftNewtons = liftNewtons * TrueAirSpeedMetersSecond * TrueAirSpeedMetersSecond
         liftNewtons = liftNewtons * self.WingAreaSurfaceSquareMeters * liftCoeff
@@ -497,7 +506,9 @@ class AircraftConfiguration(FlightEnvelope):
                          aircraftMassKilograms,
                          altitudeMeters,
                          TrueAirSpeedMetersSecond,
-                         latitudeDegrees):
+                         latitudeDegrees,
+                         bankAngleDegrees=0.0,
+                         flightPathAngleDegrees=0.0):
         '''
         lift coeff = ( 2 * aircraft-mass * gravity ) / ( rho * TAS * TAS * WingSurface )
         '''
@@ -508,10 +519,16 @@ class AircraftConfiguration(FlightEnvelope):
             #print self.className + ': gravity= ' + str(gravityCenter) + ' meters / square seconds'
             airDensity = self.atmosphere.getAirDensityKilogramsPerCubicMeters(altitudeMeters)
             #print self.className + ': air density= ' + str(airDensity) + ' kg / cubic meters'
-            liftCoeff = 2 * aircraftMassKilograms * gravityCenter
+            requiredLiftNewtons = compute_airborne_lift_newtons(
+                aircraftMassKilograms,
+                gravityCenter,
+                flightPathAngleDegrees,
+                bankAngleDegrees,
+            )
+            liftCoeff = 2 * requiredLiftNewtons
             if TrueAirSpeedMetersSecond > 0.0:
                 wingAreaSurfaceSquareMeters = self.getWingAreaSurfaceSquareMeters()
-                liftCoeff = liftCoeff / ( airDensity * TrueAirSpeedMetersSecond * TrueAirSpeedMetersSecond * wingAreaSurfaceSquareMeters)
+                liftCoeff = liftCoeff / (airDensity * TrueAirSpeedMetersSecond * TrueAirSpeedMetersSecond * wingAreaSurfaceSquareMeters)
             else:
                 liftCoeff = 0.0
         return liftCoeff
@@ -651,12 +668,14 @@ class AircraftConfiguration(FlightEnvelope):
         Hmax, AP Maximum altitude threshold for approach 8,000 feet
         Hmax, LD Maximum altitude threshold for landing 3,000 feet
         '''
-        if (lastAltitudeMeanSeaLevelMeters * Meter2Feet <= 400.0) and (altitudeMeanSeaLevelMeters * Meter2Feet > 400.0):
+        lastAltitudeAglMeters = lastAltitudeMeanSeaLevelMeters - self.departureAirportAltitudeMSLmeters
+        altitudeAglMeters = altitudeMeanSeaLevelMeters - self.departureAirportAltitudeMSLmeters
+        if (lastAltitudeAglMeters * Meter2Feet <= 400.0) and (altitudeAglMeters * Meter2Feet > 400.0):
                 if self.TakeOffMaxAltitudeThresholdReached == False:
                     print(self.className + ': Take-Off max altitude threshold reached')
                     self.TakeOffMaxAltitudeThresholdReached = True
 
-        if (lastAltitudeMeanSeaLevelMeters * Meter2Feet <= 2000) and (altitudeMeanSeaLevelMeters * Meter2Feet > 400.0):
+        if (lastAltitudeAglMeters * Meter2Feet <= 2000.0) and (altitudeAglMeters * Meter2Feet > 2000.0):
                 if self.InitialClimbMaxAltitudeThresholdReached == False:
                     print(self.className + ': Initial-Climb max altitude threshold reached')
                     self.InitialClimbMaxAltitudeThresholdReached = True
@@ -751,8 +770,9 @@ class AircraftConfiguration(FlightEnvelope):
             deltaTimeSeconds,
             aircraftMassKilograms,
             distanceStillToFlyMeters,
-            currentPosition ,
-            distanceToLastFixMeters ):
+            currentPosition,
+            distanceToLastFixMeters,
+            bankAngleDegrees=0.0):
 
         endOfSimulation = False
         '''
@@ -763,16 +783,26 @@ class AircraftConfiguration(FlightEnvelope):
         trueAirSpeedMetersSecond = self.getCurrentTrueAirSpeedMetersSecond()
         currentDistanceFlownMeters = self.getCurrentDistanceFlownMeters()
         flightPathAngleDegrees = self.getFlightPathAngleDegrees()
+        phaseAtStepStart = self.aircraftCurrentConfiguration
 
         thrustNewtons = self.computeThrustNewtons(altitudeMeanSeaLevelMeters * Meter2Feet)
         dragNewtons = self.computeDragNewtons(aircraftMassKilograms,
                                               altitudeMeanSeaLevelMeters,
                                               trueAirSpeedMetersSecond,
-                                              latitudeDegrees )
+                                              latitudeDegrees,
+                                              bankAngleDegrees,
+                                              flightPathAngleDegrees)
         #print self.className + ': elapsed time= {0} seconds ... thrust= {1} newtons ... drag= {2} newtons'.format(elapsedTimeSeconds, thrustNewtons, dragNewtons)
         gravityCenter = self.earth.gravity(self.earth.getRadiusMeters()+altitudeMeanSeaLevelMeters,
                                            math.radians(latitudeDegrees))[0]
-        liftNewtons = 0.0
+        liftNewtons = self.computeLiftNewtons(
+            aircraftMassKilograms,
+            altitudeMeanSeaLevelMeters,
+            trueAirSpeedMetersSecond,
+            latitudeDegrees,
+            bankAngleDegrees=bankAngleDegrees,
+            flightPathAngleDegrees=flightPathAngleDegrees,
+        )
         if self.isDepartureGroundRun():
             '''
             Rate of climb is null => all energy is used to increase True Air Speed
@@ -783,10 +813,6 @@ class AircraftConfiguration(FlightEnvelope):
                         temp='std', speed_units = 'm/s', alt_units = 'm') * MeterSecond2Knots
 
             #print self.className + ': elapsed time= {0} seconds ... true airspeed= {1} meters/seconds ... CAS= {2} knots'.format(elapsedTimeSeconds, trueAirSpeedMetersSecond, casKnots)
-            liftNewtons = self.computeLiftNewtons(aircraftMassKilograms,
-                           altitudeMeanSeaLevelMeters,
-                           trueAirSpeedMetersSecond,
-                           latitudeDegrees)
             aircraftAcceleration = thrustNewtons - dragNewtons - self.rollingFrictionCoefficient * ( aircraftMassKilograms * gravityCenter - liftNewtons)
             aircraftAcceleration = aircraftAcceleration / aircraftMassKilograms
             trueAirSpeedMetersSecond += aircraftAcceleration * deltaTimeSeconds
@@ -1101,14 +1127,24 @@ class AircraftConfiguration(FlightEnvelope):
             raise ValueError('not yet implemented')
 
         ''' aircraft mass decreases according to fuel flow '''
-        fuelFlowKilograms = self.engine.computeNominalFuelFlowKilograms(trueAirSpeedMetersSecond,
-                                                                    thrustNewtons,
-                                                                        deltaTimeSeconds)
+        if self.isCruise():
+            fuelFlowPhase = 'cruise'
+        elif self.isDescent() or self.isApproach() or self.isLanding():
+            fuelFlowPhase = 'descent'
+        else:
+            fuelFlowPhase = 'nominal'
+        fuelFlowKilograms = self.engine.computeFuelFlowKilograms(
+            trueAirSpeedMetersSecond,
+            thrustNewtons,
+            deltaTimeSeconds,
+            fuelFlowPhase,
+            altitudeMeanSeaLevelMeters * Meter2Feet,
+        )
 
         try:
             aircraftMassKilograms = self.aircraftMass.updateAircraftMassKilograms(fuelFlowKilograms)
-        except:
-            print(self.className + ': no more fuel !!!!')
+        except ValueError as exception:
+            print(self.className + ': fuel termination: {0}'.format(exception))
             endOfSimulation = True
 
         ''' store updated speed '''
@@ -1128,7 +1164,8 @@ class AircraftConfiguration(FlightEnvelope):
                                                       thrustNewtons                 ,
                                                       dragNewtons                   ,
                                                       liftNewtons                   ,
-                                                      endOfSimulation)
+                                                      endOfSimulation              ,
+                                                      bankAngleDegrees)
 
         ''' return delta distance and altitude changes '''
         return endOfSimulation, deltaDistanceMeters, altitudeMeanSeaLevelMeters

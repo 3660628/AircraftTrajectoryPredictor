@@ -25,13 +25,35 @@ def meters_per_second_to_feet_per_minute(vertical_speed_meters_second):
     return vertical_speed_meters_second * METER_TO_FEET * 60.0
 
 
-def compute_load_factor(lift_newtons, aircraft_mass_kilograms):
-    return lift_newtons / (aircraft_mass_kilograms * STANDARD_GRAVITY_METERS_PER_SQUARE_SECOND)
+def compute_load_factor(lift_newtons, aircraft_mass_kilograms, gravity_meters_per_square_second=STANDARD_GRAVITY_METERS_PER_SQUARE_SECOND):
+    if aircraft_mass_kilograms <= 0.0:
+        raise ValueError("aircraft mass must be positive")
+    return lift_newtons / (aircraft_mass_kilograms * gravity_meters_per_square_second)
 
 
-def flight_level_to_msl_meters(requested_flight_level, departure_airport_altitude_msl_meters):
-    qnh_hectopascals = 1013.25 - departure_airport_altitude_msl_meters / 8.5344
-    return requested_flight_level * 100.0 * 0.3048 + (1013.25 - qnh_hectopascals) * 8.5344
+def compute_airborne_lift_newtons(aircraft_mass_kilograms,
+                                   gravity_meters_per_square_second,
+                                   flight_path_angle_degrees=0.0,
+                                   bank_angle_degrees=0.0):
+    """Return lift required normal to the flight path for a coordinated bank."""
+    cosine_bank = math.cos(math.radians(bank_angle_degrees))
+    if cosine_bank <= 0.0:
+        raise ValueError("bank angle must remain between -90 and 90 degrees")
+    return (aircraft_mass_kilograms * gravity_meters_per_square_second
+            * math.cos(math.radians(flight_path_angle_degrees)) / cosine_bank)
+
+
+def flight_level_to_msl_meters(requested_flight_level, departure_airport_altitude_msl_meters=None):
+    """Convert a pressure flight level to standard-datum metres.
+
+    The optional departure elevation is retained for call compatibility, but a
+    flight level is not AGL and therefore must not be offset by airport height.
+    """
+    return requested_flight_level * 100.0 * 0.3048
+
+
+def msl_to_agl_meters(altitude_msl_meters, terrain_elevation_msl_meters):
+    return altitude_msl_meters - terrain_elevation_msl_meters
 
 
 def mass_adjusted_stall_speed(vstall_kcas, current_mass_kilograms, reference_mass_kilograms):

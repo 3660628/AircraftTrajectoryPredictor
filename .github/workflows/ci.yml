@@ -24,6 +24,33 @@ jobs:
       - name: Install package and development tools
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
       - name: Compile Python sources
-        run: python -m compileall -q FlightDynamics/Home
+        run: python -m compileall -q FlightDynamics/Home tests scripts
+      - name: Lint maintained release surfaces
+        run: ruff check FlightDynamics/Home/cli.py FlightDynamics/Home/OutputFiles scripts
       - name: Run tests
         run: python -m pytest
+
+  distribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install build tools
+        run: python -m pip install --upgrade pip build
+      - name: Build wheel and source distribution
+        run: python -m build
+      - name: Validate distribution manifests
+        run: python scripts/check_distribution.py dist/*.whl dist/*.tar.gz
+      - name: Install wheel from a random working directory
+        shell: bash
+        run: |
+          smoke_dir="$(mktemp -d)"
+          python -m venv "$smoke_dir/venv"
+          "$smoke_dir/venv/bin/python" -m pip install dist/*.whl
+          cd "$smoke_dir"
+          "$smoke_dir/venv/bin/aircraft-trajectory" --help
+          "$smoke_dir/venv/bin/aircraft-trajectory" --version
+          "$smoke_dir/venv/bin/python" -c "from Home.Environment.Atmosphere import Atmosphere; assert Atmosphere()"

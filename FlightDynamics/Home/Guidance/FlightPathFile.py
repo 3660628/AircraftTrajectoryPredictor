@@ -48,6 +48,11 @@ from Home.Guidance.TurnLegFile import TurnLeg
 from Home.Guidance.GreatCircleRouteFile import GreatCircleRoute
 from Home.Guidance.DescentGlideSlopeFile import DescentGlideSlope
 from Home.Guidance.WayPointFile import Airport
+from Home.Guidance.SimulationResultFile import SimulationResult, TrajectorySample
+from Home.Environment.GroundSpeedWind import GroundSpeed, StillAirWindField
+from Home.Guidance.ConstraintsFile import (
+    ConstraintController, ConstraintUnreachableError, enforceConstraints,
+)
 
 from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BadaAircraftDatabase
 from Home.BadaAircraftPerformance.BadaAircraftFile import BadaAircraft
@@ -67,15 +72,24 @@ class FlightPath(FlightPlan):
                  aircraftICAOcode = 'A320',
                  RequestedFlightLevel = 330.0,
                  cruiseMach = 0.8,
-                 takeOffMassKilograms = 62000.0):
+                 takeOffMassKilograms = 62000.0,
+                 windField = None,
+                 bada_dir = None,
+                 initialAltitudeMeters = None,
+                 initialTrueAirSpeedMetersSecond = None):
 
         self.className = self.__class__.__name__
+        self.windField = windField or StillAirWindField()
+        self.constraintController = ConstraintController()
+        self.initialAltitudeMeters = initialAltitudeMeters
+        self.initialTrueAirSpeedMetersSecond = initialTrueAirSpeedMetersSecond
         FlightPlan.__init__(self, route)
         ''' first bad and incomplete flight length '''
         ''' missing last turn and glide slope '''
         self.flightLengthMeters = self.computeLengthMeters()
 
         self.aircraftICAOcode = aircraftICAOcode
+        self.bada_dir = bada_dir
 
         self.aircraft = None
         self.getAircraft()
@@ -84,7 +98,8 @@ class FlightPath(FlightPlan):
 
         assert RequestedFlightLevel >= 15.0 and RequestedFlightLevel <= 450.0
         self.aircraft.setTargetCruiseFlightLevel(RequestedFlightLevel = RequestedFlightLevel,
-                                                 departureAirportAltitudeMSLmeters = self.getDepartureAirport().getFieldElevationAboveSeaLevelMeters())
+                                                 departureAirportAltitudeMSLmeters = (self.getDepartureAirport().getFieldElevationAboveSeaLevelMeters()
+                                                                                     if self.getDepartureAirport() is not None else 0.0))
         self.aircraft.setTargetCruiseMach(cruiseMachNumber = cruiseMach)
 
         self.arrivalAirport = self.getArrivalAirport()
@@ -93,7 +108,8 @@ class FlightPath(FlightPlan):
         #assert isinstance(self.arrivalAirport, Airport) and not(self.arrivalAirport is None)
 
         self.departureAirport = self.getDepartureAirport()
-        assert isinstance(self.departureAirport, Airport) and not(self.departureAirport is None)
+        if self.departureAirport is not None and not isinstance(self.departureAirport, Airport):
+            raise TypeError("departure airport must be an Airport")
 
 
     def getAircraft(self):
@@ -101,7 +117,7 @@ class FlightPath(FlightPlan):
         print(self.className + ': ================ get aircraft =================')
         atmosphere = Atmosphere()
         earth = Earth()
-        acBd = BadaAircraftDatabase()
+        acBd = BadaAircraftDatabase(bada_dir=self.bada_dir)
         assert acBd.read()
 
         if ( acBd.aircraftExists(self.aircraftICAOcode) and
@@ -153,7 +169,8 @@ class FlightPath(FlightPlan):
                                 finalWayPoint    = headWayPoint,
                                 initialHeadingDegrees = initialHeadingDegrees,
                                 aircraft = self.aircraft,
-                                reverse = False)
+                                reverse = False,
+                                windField = self.windField)
 
         distanceToLastFixMeters = self.computeDistanceToLastFixMeters(currentPosition = tailWayPoint,
                                                                       fixListIndex = headWayPointIndex)
@@ -205,7 +222,8 @@ class FlightPath(FlightPlan):
             print(' ==================== great circle ======================== ')
             greatCircle = GreatCircleRoute( initialWayPoint = endOfTurnLegWayPoint,
                                             finalWayPoint = headWayPoint,
-                                            aircraft = self.aircraft)
+                                            aircraft = self.aircraft,
+                                            windField = self.windField)
 
             distanceToLastFixMeters = self.computeDistanceToLastFixMeters(currentPosition = endOfTurnLegWayPoint,
                                                                           fixListIndex = headWayPointIndex)
@@ -266,6 +284,12 @@ class FlightPath(FlightPlan):
             if (self.flightListIndex + 1) < len(self.fixList):
                 ''' next way point is still in the fix list => not yet the arrival airport '''
                 headWayPoint = self.wayPointsDict[self.fixList[self.flightListIndex+1]]
+                constraint = next((item for item in self.constraintsList
+                                   if item["fixName"] == headWayPoint.getName()), None)
+                if constraint is not None:
+                    self.constraintController.prepareLeg(
+                        self.aircraft, constraint,
+                        tailWayPoint.getDistanceMetersTo(headWayPoint))
 
                 ''' turn and fly '''
                 endOfSimulation, initialHeadingDegrees , elapsedTimeSeconds , anticipatedTurnWayPoint = self.turnAndFly(
@@ -273,6 +297,8 @@ class FlightPath(FlightPlan):
                                                                             headWayPoint = headWayPoint,
                                                                             initialHeadingDegrees = initialHeadingDegrees,
                                                                             headWayPointIndex =  self.flightListIndex)
+                if constraint is not None and hasattr(self.aircraft, "clearConstraintTargets"):
+                    self.aircraft.clearConstraintTargets()
             ''' prepare for next loop '''
             self.flightListIndex += 1
 
@@ -288,7 +314,8 @@ class FlightPath(FlightPlan):
         print(self.className + ' ============== build the departure ground run =========== ')
         self.finalRoute = GroundRunLeg(runway = self.departureRunway,
                                  aircraft = self.aircraft,
-                                 airport = self.departureAirport)
+                                 airport = self.departureAirport,
+                                 windField = self.windField)
 
         distanceToLastFixMeters = self.computeDistanceToLastFixMeters(currentPosition = self.departureAirport,
                                                                       fixListIndex = 0)
@@ -309,7 +336,8 @@ class FlightPath(FlightPlan):
         climbRamp = ClimbRamp(  initialWayPoint = initialWayPoint,
                                     runway = self.departureRunway,
                                     aircraft = self.aircraft,
-                                    departureAirport = self.departureAirport)
+                                    departureAirport = self.departureAirport,
+                                    windField = self.windField)
         ''' climb ramp of 5.0 nautics is not possible is first fix in between '''
         climbRampLengthNautics = min(distanceToFirstFixNautics / 2.0 , 5.0)
         climbRamp.buildClimbRamp(deltaTimeSeconds = self.deltaTimeSeconds,
@@ -338,7 +366,8 @@ class FlightPath(FlightPlan):
         print(self.className + '=========== add final turn, descent and ground run ===================')
         arrivalGroundRun = GroundRunLeg( runway   = self.arrivalRunway,
                                          aircraft = self.aircraft,
-                                         airport  = self.arrivalAirport )
+                                         airport  = self.arrivalAirport,
+                                         windField = self.windField)
         self.touchDownWayPoint = arrivalGroundRun.computeTouchDownWayPoint()
         print(self.touchDownWayPoint)
         ''' distance from last fix to touch down '''
@@ -348,7 +377,8 @@ class FlightPath(FlightPlan):
         descentGlideSlope = DescentGlideSlope( runway   = self.arrivalRunway,
                                                aircraft = self.aircraft,
                                                arrivalAirport = self.arrivalAirport,
-                                               descentGlideSlopeDegrees = 3.0)
+                                               descentGlideSlopeDegrees = 3.0,
+                                               windField = self.windField)
         ''' if there is a fix nearer to 5 nautics of the touch-down then limit size of simulated glide slope '''
         descentGlideSlopeSizeNautics = min(distanceToLastFixNautics / 2.0 , 5.0)
         ''' build simulated glide slope '''
@@ -409,7 +439,8 @@ class FlightPath(FlightPlan):
                                     finalWayPoint    = self.touchDownWayPoint,
                                     initialHeadingDegrees = initialHeadingDegrees,
                                     aircraft = self.aircraft,
-                                    reverse = False)
+                                    reverse = False,
+                                    windField = self.windField)
 
             distanceStillToFlyMeters = self.flightLengthMeters - self.finalRoute.getLengthMeters()
             distanceToLastFixMeters = self.computeDistanceToLastFixMeters(currentPosition = endOfLastGreatCircleWayPoint,
@@ -417,7 +448,7 @@ class FlightPath(FlightPlan):
             distanceToLastFixMeters = distanceStillToFlyMeters
             ''' for the last turn => final heading towards the runway orientation '''
             deltaTimeSeconds = 0.1
-            turnLeg.buildTurnLeg(deltaTimeSeconds = deltaTimeSeconds,
+            endOfSimulation = turnLeg.buildTurnLeg(deltaTimeSeconds = deltaTimeSeconds,
                                  elapsedTimeSeconds = endOfLastGreatCircleWayPoint.getElapsedTimeSeconds(),
                                  distanceStillToFlyMeters = distanceStillToFlyMeters,
                                  distanceToLastFixMeters = distanceToLastFixMeters,
@@ -425,6 +456,8 @@ class FlightPath(FlightPlan):
                                  lastTurn = True,
                                  bankAngleDegrees = 5.0)
             self.finalRoute.addGraph(turnLeg)
+            if endOfSimulation:
+                return False, "aircraft-terminated-during-arrival-turn"
 
             endOfTurnLegWayPoint = self.finalRoute.getLastVertex().getWeight()
             ''' ============= use touch-down way-point to compute distance to fly ============='''
@@ -435,7 +468,8 @@ class FlightPath(FlightPlan):
             descentGlideSlope = DescentGlideSlope( runway   = self.arrivalRunway,
                                                         aircraft = self.aircraft,
                                                         arrivalAirport = self.arrivalAirport,
-                                                        descentGlideSlopeDegrees = 3.0)
+                                                        descentGlideSlopeDegrees = 3.0,
+                                                        windField = self.windField)
 
             flownDistanceMeters = self.finalRoute.getLengthMeters()
             distanceStillToFlyMeters = self.flightLengthMeters - self.finalRoute.getLengthMeters()
@@ -443,25 +477,34 @@ class FlightPath(FlightPlan):
                                                                           fixListIndex = self.flightListIndex)
             distanceToLastFixMeters = distanceStillToFlyMeters
 
-            descentGlideSlope.buildGlideSlope(deltaTimeSeconds = self.deltaTimeSeconds,
+            endOfSimulation = descentGlideSlope.buildGlideSlope(deltaTimeSeconds = self.deltaTimeSeconds,
                                               elapsedTimeSeconds = endOfTurnLegWayPoint.getElapsedTimeSeconds(),
                                                initialWayPoint = endOfTurnLegWayPoint,
                                                flownDistanceMeters = flownDistanceMeters,
                                                distanceStillToFlyMeters= distanceStillToFlyMeters ,
                                                distanceToLastFixMeters = distanceToLastFixMeters)
             self.finalRoute.addGraph(descentGlideSlope)
+            if endOfSimulation and not self.aircraft.isArrivalGroundRun():
+                return False, "aircraft-terminated-during-glide-slope"
             endOfDescentGlideSlope = self.finalRoute.getLastVertex().getWeight()
 
             #print '================= add arrival ground run ================'
             arrivalGroundRun = GroundRunLeg( runway   = self.arrivalRunway,
                                           aircraft = self.aircraft,
-                                          airport  = self.arrivalAirport )
-            arrivalGroundRun.buildArrivalGroundRun(deltaTimeSeconds = self.deltaTimeSeconds,
-                                                   elapsedTimeSeconds = endOfDescentGlideSlope.getElapsedTimeSeconds(),
-                                                    initialWayPoint = endOfDescentGlideSlope)
+                                          airport  = self.arrivalAirport,
+                                          windField = self.windField)
+            _, completedTargetEvent = arrivalGroundRun.buildArrivalGroundRun(
+                deltaTimeSeconds=self.deltaTimeSeconds,
+                elapsedTimeSeconds=endOfDescentGlideSlope.getElapsedTimeSeconds(),
+                initialWayPoint=endOfDescentGlideSlope)
             self.finalRoute.addGraph(arrivalGroundRun)
+            return (completedTargetEvent,
+                    "completed" if completedTargetEvent
+                    else "aircraft-terminated-during-arrival-ground-run")
 
 
+
+        return False, "arrival-not-applicable"
 
     def computeFlight(self, deltaTimeSeconds):
         '''
@@ -469,15 +512,38 @@ class FlightPath(FlightPlan):
         '''
         self.deltaTimeSeconds = deltaTimeSeconds
 
-        assert not( self.aircraft is None)
-        assert not( self.departureRunway is None)
-        assert not( self.departureAirport is None)
+        if self.aircraft is None:
+            raise ValueError("aircraft is required")
 
         if self.isDomestic() or self.isOutBound():
-            initialHeadingDegrees , initialWayPoint = self.buildDeparturePhase()
+            if self.departureAirport is None or self.departureRunway is None:
+                raise ValueError("departure flight requires an airport and runway")
+            initialHeadingDegrees, initialWayPoint = self.buildDeparturePhase()
+        else:
+            from Home.Guidance.GraphFile import Graph
+            if not self.fixList:
+                raise ValueError("inbound/overflight requires at least one waypoint")
+            initialWayPoint = self.getFirstWayPoint()
+            initialWayPoint.setElapsedTimeSeconds(0.0)
+            initialHeadingDegrees = (initialWayPoint.getBearingDegreesTo(
+                self.wayPointsDict[self.fixList[1]]) if len(self.fixList) > 1
+                else initialWayPoint.getBearingDegreesTo(self.arrivalAirport))
+            self.finalRoute = Graph()
+            self.finalRoute.addVertex(initialWayPoint)
+            if (getattr(self, "initialAltitudeMeters", None) is None or
+                    getattr(self, "initialTrueAirSpeedMetersSecond", None) is None):
+                raise ValueError(
+                    "inbound/overflight requires explicit initial altitude and true airspeed")
+            initialWayPoint.setAltitudeMeanSeaLevelMeters(self.initialAltitudeMeters)
+            if not getattr(self.aircraft, "StateVector", None) or not getattr(
+                    self.aircraft.StateVector, "aircraftStateHistory", []):
+                self.aircraft.initializeAirborneState(
+                    0.0, self.initialTrueAirSpeedMetersSecond,
+                    self.initialAltitudeMeters, configuration="descent")
 
         if self.isDomestic() or self.isInBound():
-            assert not(self.arrivalAirport is None)
+            if self.arrivalAirport is None or self.arrivalRunway is None:
+                raise ValueError("arrival flight requires an airport and runway")
             self.buildSimulatedArrivalPhase()
 
         #print '==================== Loop over the fix list ==================== '
@@ -485,9 +551,13 @@ class FlightPath(FlightPlan):
         endOfSimulation, initialHeadingDegrees = self.loopThroughFixList(initialHeadingDegrees = initialHeadingDegrees,
                                                         elapsedTimeSeconds = initialWayPoint.getElapsedTimeSeconds())
 
-        if (endOfSimulation == False):
-            #print '=========== build arrival phase =============='
-            self.buildArrivalPhase(initialHeadingDegrees)
+        completedTargetEvent = False
+        terminationReason = "aircraft-terminated" if endOfSimulation else "route-complete"
+        if not endOfSimulation and (self.isDomestic() or self.isInBound()):
+            completedTargetEvent, terminationReason = self.buildArrivalPhase(initialHeadingDegrees)
+        elif not endOfSimulation:
+            completedTargetEvent = True
+            terminationReason = "completed"
 
         print(self.className + ' ========== delta mass status ==============')
         print(self.className + ': initial mass= {0:.2f} kilograms = {1:.2f} pounds'.format(self.aircraft.getAircraftInitialMassKilograms(),
@@ -497,6 +567,65 @@ class FlightPath(FlightPlan):
         print(self.className + ': diff mass= {0:.2f} kilograms = {1:.2f} pounds'.format(self.aircraft.getAircraftInitialMassKilograms()-self.aircraft.getAircraftCurrentMassKilograms(),
                                                                                         (self.aircraft.getAircraftInitialMassKilograms()-self.aircraft.getAircraftCurrentMassKilograms())*Kilogram2Pounds))
         print(self.className + ' ========== delta mass status ==============')
+
+
+        result = self._buildSimulationResult(completedTargetEvent, terminationReason)
+        self.simulationResult = result
+        return result
+
+    def _buildSimulationResult(self, completed, terminationReason=None):
+        samples = []
+        observations = {}
+        stateByTime = {}
+        for state in self.aircraft.StateVector.aircraftStateHistory:
+            elapsed, values = next(iter(state.items()))
+            stateByTime[elapsed] = values
+        if hasattr(self, 'finalRoute'):
+            previous = None
+            for vertex in self.finalRoute.getVertices():
+                waypoint = vertex.getWeight()
+                elapsed = waypoint.getElapsedTimeSeconds()
+                values = stateByTime.get(elapsed)
+                tas = values[1] if values else None
+                groundSpeed = groundTrack = None
+                if previous is not None and tas is not None:
+                    heading = previous.getBearingDegreesTo(waypoint)
+                    wind = self.windField.windAt(
+                        waypoint.getAltitudeMeanSeaLevelMeters(),
+                        waypoint.getLatitudeDegrees(), waypoint.getLongitudeDegrees(), elapsed)
+                    triangle = GroundSpeed(wind).solveForTrack(tas, heading)
+                    groundSpeed = triangle.groundSpeedMetersPerSecond
+                    groundTrack = triangle.groundTrackDegrees
+                samples.append(TrajectorySample(
+                    waypoint.getName(), elapsed, waypoint.getLatitudeDegrees(),
+                    waypoint.getLongitudeDegrees(), waypoint.getAltitudeMeanSeaLevelMeters(),
+                    tas, groundSpeed, groundTrack))
+                if waypoint.getName() in {item['fixName'] for item in self.constraintsList}:
+                    observation = {
+                        'altitudeMeters': waypoint.getAltitudeMeanSeaLevelMeters(),
+                        'pressureAltitudeMeters': waypoint.getAltitudeMeanSeaLevelMeters(),
+                    }
+                    if tas is not None:
+                        observation['speedKnots'] = tas * 1.94384449
+                        observation['mach'] = self.aircraft.atmosphere.tas2mach(
+                            tas=tas, altitude=waypoint.getAltitudeMeanSeaLevelMeters(),
+                            speed_units='m/s', alt_units='m')
+                    observations[waypoint.getName()] = observation
+                previous = waypoint
+        evaluations = ()
+        if self.constraintsList:
+            evaluations = tuple(enforceConstraints(self.constraintsList, observations))
+        elapsed = samples[-1].elapsedTimeSeconds if samples else 0.0
+        return SimulationResult(
+            completed=completed, flightType=self.getFlightType(),
+            elapsedTimeSeconds=elapsed,
+            distanceMeters=self.finalRoute.getLengthMeters() if hasattr(self, 'finalRoute') else 0.0,
+            initialMassKilograms=self.aircraft.getAircraftInitialMassKilograms(),
+            finalMassKilograms=self.aircraft.getAircraftCurrentMassKilograms(),
+            samples=tuple(samples), constraintEvaluations=evaluations,
+            terminationReason=(terminationReason or
+                               ("completed" if completed else "aircraft-terminated")),
+            artifacts=tuple(getattr(self, "artifacts", ())))
 
 
 

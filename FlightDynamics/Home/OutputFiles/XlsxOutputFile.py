@@ -31,6 +31,7 @@ from __future__ import absolute_import, print_function
 
 import unittest
 from datetime import datetime
+from pathlib import Path
 
 import xlsxwriter
 
@@ -54,7 +55,7 @@ class XlsxOutput():
         self.RowIndex = 0
 
         timestamped_name = '{0}-{1}.xlsx'.format(
-            fileName, datetime.now().strftime("%d-%b-%Y-%Hh%Mm%S")
+            fileName, datetime.now().strftime("%d-%b-%Y-%Hh%Mm%S-%f")
         )
         output_path = resolve_output_path(timestamped_name, output_dir)
         self.FilesFolder = str(output_path.parent)
@@ -71,7 +72,7 @@ class XlsxOutput():
         self.RowIndex = 0
         ColumnIndex = 0
         for header in Headers:
-            self.worksheet.write(self.RowIndex, ColumnIndex, header)
+            self.worksheet.write_string(self.RowIndex, ColumnIndex, str(header))
             ColumnIndex = ColumnIndex + 1
 
         self.RowIndex += 1
@@ -295,6 +296,7 @@ class XlsxOutput():
 
     def close(self):
         self.workbook.close()
+        return Path(self.filePath)
 
 
 class Test_XlsxOutputFile(unittest.TestCase):

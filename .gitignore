@@ -110,3 +110,7 @@ venv/
 
 # Generated trajectory outputs
 FlightDynamics/Home/ResultsFiles/*.xlsx
+
+# Licensed EUROCONTROL BADA data must remain external
+FlightDynamics/Home/Bada381DataFiles/
+FlightDynamics/Home/BadaAircraftPerformance/SYNONYM.NEW

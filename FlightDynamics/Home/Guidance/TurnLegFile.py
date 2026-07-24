@@ -51,6 +51,7 @@ from Home.aerocalc.airspeed import cas2tas
 
 from Home.Environment.Atmosphere import Atmosphere
 from Home.Environment.Earth import Earth
+from Home.Environment.GroundSpeedWind import StillAirWindField
 
 from Home.Guidance.GraphFile import Graph
 
@@ -92,7 +93,8 @@ class TurnLeg(Graph):
                  finalWayPoint,
                  initialHeadingDegrees,
                  aircraft,
-                 reverse=False):
+                 reverse=False,
+                 windField=None):
         '''
         initial way point is the end of the previous great circle
         initial Heading is the last heading of the previous great circle
@@ -138,8 +140,10 @@ class TurnLeg(Graph):
         assert (self.finalHeadingDegrees <= 360.0)
 
         ''' sanity check aircraft '''''''''''
-        assert (isinstance(aircraft, BadaAircraft))
+        if not hasattr(aircraft, "fly"):
+            raise TypeError("aircraft must provide fly()")
         self.aircraft = aircraft
+        self.windField = windField or StillAirWindField()
 
         ''' compute angle difference '''
         #print self.className + ': turn from= {0:.2f} degrees to {1:.2f} degrees'.format(self.initialHeadingDegrees, self.finalHeadingDegrees)
@@ -189,7 +193,8 @@ class TurnLeg(Graph):
         radiusOfTurnMeters = (tasMetersPerSecond * tasMetersPerSecond) / (9.81 * math.tan(math.radians(bankAngleDegrees)))
         if ((2*radiusOfTurnMeters) > self.initialWayPoint.getDistanceMetersTo(self.finalWayPoint)):
             ''' increase bank angle to 25 degrees and decrease turn radius '''
-            radiusOfTurnMeters = (tasMetersPerSecond * tasMetersPerSecond) / (9.81 * math.tan(math.radians(25.0)))
+            bankAngleDegrees = 25.0
+            radiusOfTurnMeters = (tasMetersPerSecond * tasMetersPerSecond) / (9.81 * math.tan(math.radians(bankAngleDegrees)))
         ''' case of last turn '''
         if lastTurn == True:
             tasMetersPerSecond = cas2tas(cas = self.aircraft.computeLandingStallSpeedCasKnots(),
@@ -231,12 +236,18 @@ class TurnLeg(Graph):
                 intermediateWayPoint = self.initialWayPoint
 
             ''' aircraft fly '''
+            wind = self.windField.windAt(
+                altitudeMeanSeaLevelMeters, intermediateWayPoint.getLatitudeDegrees(),
+                intermediateWayPoint.getLongitudeDegrees(), elapsedTimeSeconds)
             endOfSimulation, deltaDistanceMeters , altitudeMeanSeaLevelMeters = self.aircraft.fly(
                                                                     elapsedTimeSeconds = elapsedTimeSeconds,
                                                                     deltaTimeSeconds = deltaTimeSeconds ,
                                                                      distanceStillToFlyMeters = distanceStillToFlyMeters,
                                                                      currentPosition = intermediateWayPoint,
-                                                                     distanceToLastFixMeters = distanceToLastFixMeters)
+                                                                     distanceToLastFixMeters = distanceToLastFixMeters,
+                                                                     bankAngleDegrees = bankAngleDegrees,
+                                                                     wind = wind,
+                                                                     targetTrackDegrees = currentHeadingDegrees)
             ''' update elapsed time seconds '''
             elapsedTimeSeconds += deltaTimeSeconds
             ''' update distance to fly '''
