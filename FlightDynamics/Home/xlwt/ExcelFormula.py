@@ -1,5 +1,6 @@
 # -*- coding: windows-1252 -*-
 
+from __future__ import absolute_import
 from . import ExcelFormulaParser, ExcelFormulaLexer
 import struct
 from .antlr import ANTLRException

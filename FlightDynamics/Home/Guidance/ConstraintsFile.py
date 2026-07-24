@@ -5,22 +5,22 @@ Created on 2 juin 2015
 @author: PASTOR Robert
 
         Written By:
-                Robert PASTOR 
+                Robert PASTOR
                 @Email: < robert [--DOT--] pastor0691 (--AT--) orange [--DOT--] fr >
 
-        @http://trajectoire-predict.monsite-orange.fr/ 
-        @copyright: Copyright 2015 Robert PASTOR 
+        @http://trajectoire-predict.monsite-orange.fr/
+        @copyright: Copyright 2015 Robert PASTOR
 
         This program is free software; you can redistribute it and/or modify
         it under the terms of the GNU General Public License as published by
         the Free Software Foundation; either version 3 of the License, or
         (at your option) any later version.
- 
+
         This program is distributed in the hope that it will be useful,
         but WITHOUT ANY WARRANTY; without even the implied warranty of
         MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
         GNU General Public License for more details.
- 
+
         You should have received a copy of the GNU General Public License
         along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
@@ -36,14 +36,14 @@ M suivi de 3 chiffres pour une vitesse exprimée en nombre de Mach (exemple : M0
 
 1.3.6.2 − Niveau
 
-Insérer le niveau de croisière prévu pour la première partie ou la totalité de la route à 
+Insérer le niveau de croisière prévu pour la première partie ou la totalité de la route à
 parcourir sous l’une des formes suivantes :
 F suivi de 3 chiffres : niveau de vol (exemple : F080),
 A suivi de 3 chiffres : altitude en centaines de pieds (exemple : A100 pour 10 000 ft),
 S suivi de 4 chiffres : niveau métrique standard en dizaines de mètres !!!! NOT IMPLEMENTED !!!!
 (lorsque les autorités ATS compétentes le prescrivent, exemple : S1130),
 M suivi de 4 chiffres : altitude en dizaines de mètres (lorsque les autorités ATS compétentes le prescrivent, exemple : M0710),
-VFR pour un vol VFR sans niveau de croisière déterminé à l’avance. 
+VFR pour un vol VFR sans niveau de croisière déterminé à l’avance.
 
 '''
 
@@ -58,12 +58,12 @@ def mayBeKnotsSpeedConstraint(fixIndex, fix):
     speedKnots = str(fix[1:])
     if str(speedKnots).isdigit():
         ''' if rest of the string is digit then it is a speed constraint without any level constraint '''
-        print 'Constraints: speed constraint expressed as Knots= {0}'.format(speedKnots)
-        speedConstraint = SpeedConstraint ( fixIndex = fixIndex , 
+        print('Constraints: speed constraint expressed as Knots= {0}'.format(speedKnots))
+        speedConstraint = SpeedConstraint ( fixIndex = fixIndex ,
                                                     speed = speedKnots ,
                                                     units = 'knots')
         constraintFound = True
-                        
+
     else:
         ''' rest of the string is not composed only of digits '''
         subString = str(fix[1:])
@@ -73,13 +73,13 @@ def mayBeKnotsSpeedConstraint(fixIndex, fix):
             ''' there is level constraint '''
             speedKnots = str(subString[0:indexOfLevelConstraint])
             if str(speedKnots).isdigit():
-                print 'Constraints: speed constraint= {0} knots'.format(speedKnots)
-                speedConstraint = SpeedConstraint(fixIndex = fixIndex , 
+                print('Constraints: speed constraint= {0} knots'.format(speedKnots))
+                speedConstraint = SpeedConstraint(fixIndex = fixIndex ,
                                                           speed = speedKnots ,
                                                           units = 'knots')
                 constraintFound = True
                 levelFlightLevel = str(subString[indexOfLevelConstraint:])
-                print 'Constraints: level constraint= {0}'.format(levelFlightLevel)
+                print('Constraints: level constraint= {0}'.format(levelFlightLevel))
                 levelConstraint = LevelConstraint ( fixIndex = fixIndex,
                                                             level = str(levelFlightLevel[1:]),
                                                             units = 'FL')
@@ -87,7 +87,7 @@ def mayBeKnotsSpeedConstraint(fixIndex, fix):
             else:
                 ''' did found an N ... and a F => but in the middle there are not digits '''
                 constraintFound = False
-                        
+
         else:
             ''' did found an N but no F .. now searching for A '''
             indexOfLevelConstraint = str(subString).find('A')
@@ -95,18 +95,18 @@ def mayBeKnotsSpeedConstraint(fixIndex, fix):
                 ''' there is probably a level constraint '''
                 speedKnots = str(subString[1:indexOfLevelConstraint])
                 if str(speedKnots).isdigit():
-                    print 'Constraints: speed constraint= {0} knots'.format(speedKnots)
-                    speedConstraint = SpeedConstraint(fixIndex = fixIndex , 
+                    print('Constraints: speed constraint= {0} knots'.format(speedKnots))
+                    speedConstraint = SpeedConstraint(fixIndex = fixIndex ,
                                                               speed = speedKnots ,
                                                               units = 'knots')
                     constraintFound = True
 
                     levelAltitudeFeet = str(subString[indexOfLevelConstraint:])
-                    print 'Constraints: level constraint= {0}'.format(levelAltitudeFeet)
+                    print('Constraints: level constraint= {0}'.format(levelAltitudeFeet))
                 else:
                     ''' found an N, rest of the string are not digits but do not found neither a F nor a A => not a constraint '''
                     constraintFound = False
-                        
+
     return constraintFound, levelConstraint, speedConstraint
 
 
@@ -117,12 +117,12 @@ def mayBeMachSpeedConstraint(fixIndex, fix):
     speedMach = str(fix[1:])
     if str(speedMach).isdigit():
         ''' the rest of the string is composed only of digits => no other constraints '''
-        print 'Constraints: speed constraint expressed as Mach= {0}'.format(speedMach)
+        print('Constraints: speed constraint expressed as Mach= {0}'.format(speedMach))
         speedConstraint = SpeedConstraint ( fixIndex = fixIndex,
                                                     speed = speedMach,
                                                     units = 'mach')
         constraintFound = True
-                
+
     else:
         ''' rest of the fix after M is not composed only of digits '''
         subString = str(fix[1:])
@@ -132,18 +132,18 @@ def mayBeMachSpeedConstraint(fixIndex, fix):
             ''' there is level constraint '''
             speedKnots = str(subString[1:indexOfLevelConstraint])
             if str(speedKnots).isdigit():
-                print 'Constraints: speed constraint= {0} knots'.format(speedKnots)
+                print('Constraints: speed constraint= {0} knots'.format(speedKnots))
                 speedConstraint = SpeedConstraint ( fixIndex = fixIndex,
                                                             speed = speedKnots,
                                                             units = 'knots')
-                        
+
                 levelFlightLevel = str(subString[indexOfLevelConstraint:])
-                print 'Constraints: level constraint= {0}'.format(levelFlightLevel)
+                print('Constraints: level constraint= {0}'.format(levelFlightLevel))
                 levelConstraint = LevelConstraint( fixIndex = fixIndex,
                                                            level = levelFlightLevel,
                                                            units = 'FL')
                 constraintFound = True
- 
+
         else:
             indexOfLevelConstraint = str(subString).find('A')
             if indexOfLevelConstraint >= 0:
@@ -154,19 +154,19 @@ def mayBeMachSpeedConstraint(fixIndex, fix):
                     speedConstraint = SpeedConstraint ( fixIndex = fixIndex,
                                                             speed = speedMach,
                                                             units = 'mach')
-                    print 'Constraints : level constraint= {0}'.format(levelAltitudeFeet)
+                    print('Constraints : level constraint= {0}'.format(levelAltitudeFeet))
                     levelConstraint = LevelConstraint ( fixIndex = fixIndex ,
                                                                 level = levelAltitudeFeet,
                                                                 units = 'feet')
                     constraintFound = True
                 else:
                     constraintFound = False
-    
+
     return constraintFound, levelConstraint, speedConstraint
-                    
+
 
 def analyseConstraint(fixIndex , fix):
-        
+
     '''
         N suivi de 4 chiffres pour la vitesse propre (TAS) en noeuds (exemple : N0450),
         M suivi de 3 chiffres pour une vitesse exprimée en nombre de Mach (exemple : M078).
@@ -181,11 +181,11 @@ def analyseConstraint(fixIndex , fix):
     if str(fix).startswith('N'):
         ''' may be a speed constraint starting with N => hence expressed in knots '''
         return mayBeKnotsSpeedConstraint(fixIndex, fix)
-                        
+
     elif str(fix).startswith('M'):
         ''' may be a Mach Speed Constraint '''
         return mayBeMachSpeedConstraint(fixIndex, fix)
-                        
+
     return constraintFound, levelConstraint, speedConstraint
 
 
@@ -200,21 +200,21 @@ class ConstraintsApplicability(object):
 
 
 class Constraints(object):
-    ''' 
-    the constraints class defines when a constraint becomes applicable 
     '''
-    
+    the constraints class defines when a constraint becomes applicable
+    '''
+
     def __init__(self, fixIndex ):
         self.className = self.__class__.__name__
-        
+
         assert isinstance(fixIndex, int)
         self.fixIndex = fixIndex
         ''' after a fix => this fix cannot be suppressed or if suppressed then report the constraint to the previous fix'''
-        
+
         ''' after take-off '''
         if fixIndex == 0:
-            print self.className + ' constraint is applicable after Take Off or first fix'
-    
+            print(self.className + ' constraint is applicable after Take Off or first fix')
+
 class SpeedConstraint(Constraints):
     '''
     the speed constraints defines the target value to achieve
@@ -223,46 +223,46 @@ class SpeedConstraint(Constraints):
     or finally it may be to stay at the current speed if the difference is less than an epsilon
     '''
     def __init__(self, fixIndex, speed , units ):
-        
+
         Constraints.__init__(self, fixIndex)
 
         assert units in ['knots' , 'mach']
         self.units = units
-        
+
         assert str(speed).isdigit()
         self.targetSpeed = float(speed)
-        
+
         self.targetSpeedMach = 0.0
         if units == 'mach':
             self.targetSpeedMach = float( speed ) / 100.0
-            print self.className + ': speed constraints after fixIndex= {0} - speed= {1} - units= {2}'.format(self.fixIndex,
+            print(self.className + ': speed constraints after fixIndex= {0} - speed= {1} - units= {2}'.format(self.fixIndex,
                                                                                                          self.targetSpeedMach,
-                                                                                                         units)
-            
+                                                                                                         units))
+
         elif units == 'knots':
             self.targetSpeedKnots = float(speed)
-            print self.className + ': speed constraints after fixIndex= {0} - speed= {1} - units= {2}'.format(self.fixIndex,
+            print(self.className + ': speed constraints after fixIndex= {0} - speed= {1} - units= {2}'.format(self.fixIndex,
                                                                                                          self.targetSpeedKnots,
-                                                                                                         units)
-            
-        
+                                                                                                         units))
+
+
 
 class LevelConstraint(Constraints):
-    
+
     def __init__(self, fixIndex, level , units ):
-        
+
         Constraints.__init__(self, fixIndex)
-        
+
         assert units in ['FL', 'feet']
         self.units = units
-        
+
         self.targetLevelMeters = 0.0
         if units == 'feet':
             self.targetLevelMeters = float(level) * 100.0 * feet2Meters
         elif units == 'FL':
             self.targetLevelMeters = float(level) * 100.0 * feet2Meters
 
-        print self.className + ': level constraints after fixIndex= {0} - level= {1} meters - level= {2} feet'.format(self.fixIndex,
+        print(self.className + ': level constraints after fixIndex= {0} - level= {1} meters - level= {2} feet'.format(self.fixIndex,
                                                                                                          self.targetLevelMeters,
-                                                                                                         self.targetLevelMeters * Meters2Feet)
+                                                                                                         self.targetLevelMeters * Meters2Feet))
 

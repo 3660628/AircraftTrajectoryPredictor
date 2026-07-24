@@ -9,11 +9,15 @@
 
 # 2007-04-22 SJM Remove experimental "trimming" facility.
 
+from __future__ import absolute_import
+from __future__ import print_function
+import six
+from six.moves import range
 DEBUG = 0
 
 from struct import unpack
 import sys
-from timemachine import *
+from .timemachine import *
 
 class XLRDError(Exception):
     pass
@@ -35,10 +39,10 @@ class BaseObject(object):
     def dump(self, f=None, header=None, footer=None, indent=0):
         if f is None:
             f = sys.stderr
-        alist = self.__dict__.items()
+        alist = list(self.__dict__.items())
         alist.sort()
         pad = " " * indent
-        if header is not None: print >> f, header
+        if header is not None: print(header, file=f)
         list_type = type([])
         dict_type = type({})
         for attr, value in alist:
@@ -49,12 +53,12 @@ class BaseObject(object):
             elif attr not in self._repr_these and (
                 isinstance(value, list_type) or isinstance(value, dict_type)
                 ):
-                print >> f, "%s%s: %s, len = %d" % (pad, attr, type(value), len(value))
+                print("%s%s: %s, len = %d" % (pad, attr, type(value), len(value)), file=f)
             else:
-                print >> f, "%s%s: %r" % (pad, attr, value)
-        if footer is not None: print >> f, footer
+                print("%s%s: %r" % (pad, attr, value), file=f)
+        if footer is not None: print(footer, file=f)
 
-FUN, FDT, FNU, FGE, FTX = range(5) # unknown, date, number, general, text
+FUN, FDT, FNU, FGE, FTX = list(range(5)) # unknown, date, number, general, text
 DATEFORMAT = FDT
 NUMBERFORMAT = FNU
 
@@ -66,7 +70,7 @@ NUMBERFORMAT = FNU
     XL_CELL_BOOLEAN,
     XL_CELL_ERROR,
     XL_CELL_BLANK, # for use in debugging, gathering stats, etc
-) = range(7)
+) = list(range(7))
 
 biff_text_from_num = {
     20: "2",
@@ -207,9 +211,9 @@ is_cell_opcode = _cell_opcode_dict.has_key
 
 def fprintf(f, fmt, *vargs):
     if fmt.endswith('\n'):
-        print >> f, fmt[:-1] % vargs
+        print(fmt[:-1] % vargs, file=f)
     else:
-        print >> f, fmt % vargs,
+        print(fmt % vargs, end=' ', file=f)
 
 def upkbits(tgt_obj, src, manifest, local_setattr=setattr):
     for n, mask, attr in manifest:
@@ -222,7 +226,7 @@ def upkbitsL(tgt_obj, src, manifest, local_setattr=setattr, local_int=int):
 def unpack_string(data, pos, encoding, lenlen=1):
     nchars = unpack('<' + 'BH'[lenlen-1], data[pos:pos+lenlen])[0]
     pos += lenlen
-    return unicode(data[pos:pos+nchars], encoding)
+    return six.text_type(data[pos:pos+nchars], encoding)
 
 def unpack_string_update_pos(data, pos, encoding, lenlen=1, known_len=None):
     if known_len is not None:
@@ -232,7 +236,7 @@ def unpack_string_update_pos(data, pos, encoding, lenlen=1, known_len=None):
         nchars = unpack('<' + 'BH'[lenlen-1], data[pos:pos+lenlen])[0]
         pos += lenlen
     newpos = pos + nchars
-    return (unicode(data[pos:newpos], encoding), newpos)
+    return (six.text_type(data[pos:newpos], encoding), newpos)
 
 def unpack_unicode(data, pos, lenlen=2):
     "Return unicode_strg"
@@ -252,7 +256,7 @@ def unpack_unicode(data, pos, lenlen=2):
         # Uncompressed UTF-16-LE
         rawstrg = data[pos:pos+2*nchars]
         # if DEBUG: print "nchars=%d pos=%d rawstrg=%r" % (nchars, pos, rawstrg)
-        strg = unicode(rawstrg, 'utf_16_le')
+        strg = six.text_type(rawstrg, 'utf_16_le')
         # pos += 2*nchars
     else:
         # Note: this is COMPRESSED (not ASCII!) encoding!!!
@@ -260,7 +264,7 @@ def unpack_unicode(data, pos, lenlen=2):
         # if the local codepage was cp1252 -- however this would rapidly go pear-shaped
         # for other codepages so we grit our Anglocentric teeth and return Unicode :-)
 
-        strg = unicode(data[pos:pos+nchars], "latin_1")
+        strg = six.text_type(data[pos:pos+nchars], "latin_1")
         # pos += nchars
     # if richtext:
     #     pos += 4 * rt
@@ -289,11 +293,11 @@ def unpack_unicode_update_pos(data, pos, lenlen=2, known_len=None):
         pos += 4
     if options & 0x01:
         # Uncompressed UTF-16-LE
-        strg = unicode(data[pos:pos+2*nchars], 'utf_16_le')
+        strg = six.text_type(data[pos:pos+2*nchars], 'utf_16_le')
         pos += 2*nchars
     else:
         # Note: this is COMPRESSED (not ASCII!) encoding!!!
-        strg = unicode(data[pos:pos+nchars], "latin_1")
+        strg = six.text_type(data[pos:pos+nchars], "latin_1")
         pos += nchars
     if richtext:
         pos += 4 * rt
@@ -315,7 +319,7 @@ def unpack_cell_range_address_list_update_pos(
             fmt = "<HHBB"
         else:
             fmt = "<HHHH"
-        for _unused in xrange(n):
+        for _unused in range(n):
             ra, rb, ca, cb = unpack(fmt, data[pos:pos+addr_size])
             output_list.append((ra, rb+1, ca, cb+1))
             pos += addr_size
@@ -492,8 +496,8 @@ def hex_char_dump(strg, ofs, dlen, base=0, fout=sys.stdout):
         substrg = strg[pos:endsub]
         lensub = endsub - pos
         if lensub <= 0 or lensub != len(substrg):
-            print '??? hex_char_dump: ofs=%d dlen=%d base=%d -> endpos=%d pos=%d endsub=%d substrg=%r' \
-                % (ofs, dlen, base, endpos, pos, endsub, substrg)
+            print('??? hex_char_dump: ofs=%d dlen=%d base=%d -> endpos=%d pos=%d endsub=%d substrg=%r' \
+                % (ofs, dlen, base, endpos, pos, endsub, substrg))
             break
         hexd = ''.join(["%02x " % ord(c) for c in substrg])
         chard = ''
@@ -503,7 +507,7 @@ def hex_char_dump(strg, ofs, dlen, base=0, fout=sys.stdout):
             elif not (' ' <= c <= '~'):
                 c = '?'
             chard += c
-        print >> fout, "%5d:      %-48s %s" % (base+pos-ofs, hexd, chard)
+        print("%5d:      %-48s %s" % (base+pos-ofs, hexd, chard), file=fout)
         pos = endsub
 
 def biff_dump(mem, stream_offset, stream_len, base=0, fout=sys.stdout):
@@ -527,20 +531,20 @@ def biff_dump(mem, stream_offset, stream_len, base=0, fout=sys.stdout):
             pos += 4
         else:
             if dummies:
-                print >> fout, "%5d: ---- %d zero bytes skipped ----" % (adj+savpos, dummies)
+                print("%5d: ---- %d zero bytes skipped ----" % (adj+savpos, dummies), file=fout)
                 dummies = 0
             recname = biff_rec_name_dict.get(rc, '<UNKNOWN>')
-            print >> fout, "%5d: %04x %s len = %04x (%d)" % (adj+pos, rc, recname, length, length)
+            print("%5d: %04x %s len = %04x (%d)" % (adj+pos, rc, recname, length, length), file=fout)
             pos += 4
             hex_char_dump(mem, pos, length, adj+pos, fout)
             pos += length
     if dummies:
-        print >> fout, "%5d: ---- %d zero bytes skipped ----" % (adj+savpos, dummies, )
+        print("%5d: ---- %d zero bytes skipped ----" % (adj+savpos, dummies, ), file=fout)
     if pos < stream_end:
-        print >> fout, "%5d: ---- Misc bytes at end ----"  % (adj + pos,)
+        print("%5d: ---- Misc bytes at end ----"  % (adj + pos,), file=fout)
         hex_char_dump(mem, pos, stream_end-pos, adj + pos, fout)
     elif pos > stream_end:
-        print >> fout, "Last dumped record has length (%d) that is too large" % length
+        print("Last dumped record has length (%d) that is too large" % length, file=fout)
 
 def biff_count_records(mem, stream_offset, stream_len, fout=sys.stdout):
     pos = stream_offset
@@ -556,15 +560,15 @@ def biff_count_records(mem, stream_offset, stream_len, fout=sys.stdout):
             recname = biff_rec_name_dict.get(rc, None)
             if recname is None:
                 recname = "Unknown_0x%04X" % rc
-        if tally.has_key(recname):
+        if recname in tally:
             tally[recname] += 1
         else:
             tally[recname] = 1
         pos += length + 4
-    slist = tally.items()
+    slist = list(tally.items())
     slist.sort()
     for recname, count in slist:
-        print >> fout, "%8d %s" % (count, recname)
+        print("%8d %s" % (count, recname), file=fout)
 
 encoding_from_codepage = {
     1200 : 'utf_16_le',

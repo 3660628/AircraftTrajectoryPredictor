@@ -32,13 +32,17 @@
 #             RANGEPROTECTION (BIFF8X only)
 #             EOF
 
+from __future__ import absolute_import
 from . import BIFFRecords
 from . import Bitmap
 from . import Style
 from .Row import Row
 from .Column import Column
-from .compat import unicode, itervalues
+from .compat import itervalues
 import tempfile
+from six.moves import map
+import six
+from six.moves import range
 
 class Worksheet(object):
     """
@@ -52,7 +56,7 @@ class Worksheet(object):
     """
     # a safe default value, 3 is always valid!
     active_pane = 3
-    
+
     #################################################################
     ## Constructor
     #################################################################
@@ -725,7 +729,7 @@ class Worksheet(object):
 
     def set_header_str(self, value):
         if isinstance(value, str):
-            value = unicode(value, self.__parent.encoding)
+            value = six.text_type(value, self.__parent.encoding)
         self.__header_str = value
 
     def get_header_str(self):
@@ -737,7 +741,7 @@ class Worksheet(object):
 
     def set_footer_str(self, value):
         if isinstance(value, str):
-            value = unicode(value, self.__parent.encoding)
+            value = six.text_type(value, self.__parent.encoding)
         self.__footer_str = value
 
     def get_footer_str(self):
@@ -1289,13 +1293,13 @@ class Worksheet(object):
             # when split, the active pain can be set as required:
             active_pane = self.active_pane
 
-        result = BIFFRecords.PanesRecord(*map(int, (
+        result = BIFFRecords.PanesRecord(*list(map(int, (
             self.__vert_split_pos,
             self.__horz_split_pos,
             self.__horz_split_first_visible,
             self.__vert_split_first_visible,
             active_pane
-            ))).get()
+            )))).get()
 
         return result
 

@@ -1,7 +1,10 @@
 # -*- coding: cp1252 -*-
+from __future__ import absolute_import
 from struct import pack
 from .UnicodeUtils import upack1, upack2, upack2rt
-from .compat import basestring, unicode, unicode_type, xrange, iteritems
+from .compat import unicode_type, xrange, iteritems
+import six
+from six.moves import range
 
 class SharedStringTable(object):
     _SST_ID = 0x00FC
@@ -22,7 +25,7 @@ class SharedStringTable(object):
 
     def add_str(self, s):
         if self.encoding != 'ascii' and not isinstance(s, unicode_type):
-            s = unicode(s, self.encoding)
+            s = six.text_type(s, self.encoding)
         self._add_calls += 1
         if s not in self._str_indexes:
             idx = len(self._str_indexes) + len(self._rt_indexes)
@@ -32,12 +35,12 @@ class SharedStringTable(object):
             idx = self._str_indexes[s]
             self._tally[idx] += 1
         return idx
-	
+
     def add_rt(self, rt):
         rtList = []
         for s, xf in rt:
             if self.encoding != 'ascii' and not isinstance(s, unicode_type):
-                s = unicode(s, self.encoding)
+                s = six.text_type(s, self.encoding)
             rtList.append((s, xf))
         rt = tuple(rtList)
         self._add_calls += 1
@@ -73,7 +76,7 @@ class SharedStringTable(object):
         for idx, s in data:
             if self._tally[idx] == 0:
                 s = u''
-            if isinstance(s, basestring):
+            if isinstance(s, six.string_types):
                 self._add_to_sst(s)
             else:
                 self._add_rt_to_sst(s)
@@ -103,7 +106,7 @@ class SharedStringTable(object):
 
         self._save_atom(u_str[0:atom_len])
         self._save_splitted(u_str[atom_len:], is_unicode_str)
-	
+
     def _add_rt_to_sst(self, rt):
         rt_str, rt_fr = upack2rt(rt, self.encoding)
         is_unicode_str = rt_str[2] == b'\x09'
@@ -1365,7 +1368,7 @@ class PanesRecord(BiffRecord):
     ------------|-------------      ------------|-------------
     """
     _REC_ID = 0x0041
-    
+
     valid_active_pane = {
         # entries are of the form:
         # (int(px > 0),int(px>0)) -> allowed values
@@ -1374,7 +1377,7 @@ class PanesRecord(BiffRecord):
         (1,0):(1,3),
         (1,1):(0,1,2,3),
         }
-    
+
     def __init__(self, px, py, first_row_bottom, first_col_right, active_pane):
         allowed = self.valid_active_pane.get(
             (int(px > 0),int(py > 0))
@@ -2374,7 +2377,7 @@ class ExternSheetRecord(BiffRecord):
     def get(self):
         res = []
         nrefs = len(self.refs)
-        for idx in xrange(0, nrefs, _maxRefPerRecord):
+        for idx in range(0, nrefs, _maxRefPerRecord):
             chunk = self.refs[idx:idx+_maxRefPerRecord]
             krefs = len(chunk)
             if idx: # CONTINUE record

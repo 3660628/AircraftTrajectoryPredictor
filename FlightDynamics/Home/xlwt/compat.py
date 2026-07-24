@@ -1,11 +1,13 @@
+from __future__ import absolute_import
 import sys
+import six
 
 PY3 = sys.version_info[0] >= 3
 
 if PY3:
-    unicode = bytes.decode
+    six.text_type = bytes.decode
     unicode_type = str
-    basestring = str
+    six.string_types = str
     xrange = range
     int_types = (int,)
     long = int
@@ -16,13 +18,13 @@ if PY3:
         return iter(d.values())
 else:
     # Python 2
-    unicode = unicode_type = unicode
-    basestring = basestring
+    six.text_type = unicode_type = six.text_type
+    six.string_types = six.string_types
     xrange = xrange
-    int_types = (int, long)
-    long = long
+    int_types = six.integer_types
+    long = int
 
     def iteritems(d):
-        return d.iteritems()
+        return six.iteritems(d)
     def itervalues(d):
-        return d.itervalues()
+        return six.itervalues(d)

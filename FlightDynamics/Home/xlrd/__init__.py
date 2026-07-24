@@ -1,12 +1,16 @@
 # -*- coding: cp1252 -*-
 
+from __future__ import absolute_import
+from __future__ import print_function
+import six
+from six.moves import range
 __VERSION__ = "0.6.1" # 2007-06-10
 
 # <p>Copyright © 2005-2007 Stephen John Machin, Lingfo Pty Ltd</p>
 # <p>This module is part of the xlrd package, which is released under a
 # BSD-style licence.</p>
 
-import licences
+from . import licences
 
 ##
 # <p><b>A Python module for extracting data from MS Excel ™ spreadsheet files.
@@ -52,7 +56,7 @@ import licences
 # <small>
 # <p>If the CODEPAGE record is missing (possible if the file was created
 # by third-party software), xlrd will assume that the encoding is ascii, and keep going.
-# If the actual encoding is not ascii, a UnicodeDecodeError exception will be raised and 
+# If the actual encoding is not ascii, a UnicodeDecodeError exception will be raised and
 # you will need to determine the encoding yourself, and tell xlrd:
 # <pre>
 #     book = xlrd.open_workbook(..., encoding_override="cp1252")
@@ -134,7 +138,7 @@ import licences
 # <p>For further information, please refer to the documentation for the xldate_* functions.</p>
 #
 # <h3> Named references, constants, formulas, and macros</h3>
-#  
+#
 # <p>
 # A name is used to refer to a cell, a group of cells, a constant
 # value, a formula, or a macro. Usually the scope of a name is global
@@ -253,15 +257,15 @@ import licences
 # 2007-04-22 SJM Removed antique undocumented Book.get_name_dict method.
 # 2007-05-21 SJM If no CODEPAGE record in pre-8.0 file, assume ascii and keep going.
 
-from timemachine import *
-from biffh import *
+from .timemachine import *
+from .biffh import *
 import time
-import sheet
-import compdoc
+from . import sheet
+from . import compdoc
 from Home.xlrd.xldate import xldate_as_tuple
 from Home.xlrd.xldate import XLDateError
-from formula import *
-import formatting
+from .formula import *
+from . import formatting
 if sys.version.startswith("IronPython"):
     # print >> sys.stderr, "...importing encodings"
     import encodings
@@ -353,7 +357,7 @@ def open_workbook(filename=None,
     encoding_override=None,
     formatting_info=False,
     ):
-    t0 = time.clock()
+    t0 = time.perf_counter()
     if TOGGLE_GC:
         orig_gc_enabled = gc.isenabled()
         if orig_gc_enabled:
@@ -364,7 +368,7 @@ def open_workbook(filename=None,
         encoding_override=encoding_override,
         formatting_info=formatting_info,
         )
-    t1 = time.clock()
+    t1 = time.perf_counter()
     bk.load_time_stage_1 = t1 - t0
     biff_version = bk.getbof(XL_WORKBOOK_GLOBALS)
     if not biff_version:
@@ -395,7 +399,7 @@ def open_workbook(filename=None,
     if TOGGLE_GC:
         if orig_gc_enabled:
             gc.enable()
-    t2 = time.clock()
+    t2 = time.perf_counter()
     bk.load_time_stage_2 = t2 - t1
     return bk
 
@@ -777,7 +781,7 @@ class Book(BaseObject):
                 del filestr
         self._position = self.base
         if DEBUG:
-            print >> self.logfile, "mem: %s, base: %d, len: %d" % (type(self.mem), self.base, self.stream_len)
+            print("mem: %s, base: %d, len: %d" % (type(self.mem), self.base, self.stream_len), file=self.logfile)
 
     def initialise_format_info(self):
         # needs to be done once per sheet for BIFF 4W :-(
@@ -840,9 +844,9 @@ class Book(BaseObject):
 
     def get_sheets(self):
         # DEBUG = 0
-        if DEBUG: print >> self.logfile, "GET_SHEETS:", self._sheet_names, self._sh_abs_posn
-        for sheetno in xrange(len(self._sheet_names)):
-            if DEBUG: print >> self.logfile, "GET_SHEETS: sheetno =", sheetno, self._sheet_names, self._sh_abs_posn
+        if DEBUG: print("GET_SHEETS:", self._sheet_names, self._sh_abs_posn, file=self.logfile)
+        for sheetno in range(len(self._sheet_names)):
+            if DEBUG: print("GET_SHEETS: sheetno =", sheetno, self._sheet_names, self._sh_abs_posn, file=self.logfile)
             newposn = self._sh_abs_posn[sheetno]
             self.position(newposn)
             sht = self.get_sheet(sheetno)
@@ -927,7 +931,7 @@ class Book(BaseObject):
                     fprintf(self.logfile, "*** No CODEPAGE record; assuming 1200 (utf_16_le)\n")
         else:
             codepage = self.codepage
-            if encoding_from_codepage.has_key(codepage):
+            if codepage in encoding_from_codepage:
                 encoding = encoding_from_codepage[codepage]
             elif 300 <= codepage <= 1999:
                 encoding = 'cp' + str(codepage)
@@ -940,7 +944,7 @@ class Book(BaseObject):
             # If we don't have a codec that can decode ASCII into Unicode,
             # we're well & truly stuffed -- let the punter know ASAP.
             try:
-                _unused = unicode('trial', self.encoding)
+                _unused = six.text_type('trial', self.encoding)
             except:
                 ei = sys.exc_info()[:2]
                 fprintf(self.logfile,
@@ -963,7 +967,7 @@ class Book(BaseObject):
 
     def handle_country(self, data):
         countries = unpack('<HH', data[0:4])
-        if self.verbosity: print >> self.logfile, "Countries:", countries
+        if self.verbosity: print("Countries:", countries, file=self.logfile)
         # Note: in BIFF7 and earlier, country record was put (redundantly?) in each worksheet.
         assert self.countries == (0, 0) or self.countries == countries
         self.countries = countries
@@ -981,7 +985,7 @@ class Book(BaseObject):
         if self.biff_version >= 80:
             num_refs = unpack("<H", data[0:2])[0]
             pos = 2
-            for k in xrange(num_refs):
+            for k in range(num_refs):
                 info = unpack("<HHH", data[pos:pos+6])
                 ref_recordx, ref_first_sheetx, ref_last_sheetx = info
                 self._externsheet_info.append(info)
@@ -995,7 +999,7 @@ class Book(BaseObject):
         else:
             nc, ty = unpack("<BB", data[:2])
             if blah:
-                print "EXTERNSHEET(b7-):"
+                print("EXTERNSHEET(b7-):")
                 hex_char_dump(data, 0, len(data))
                 msg = {
                     1: "Encoded URL",
@@ -1003,11 +1007,11 @@ class Book(BaseObject):
                     3: "Specific sheet in own doc't",
                     4: "Nonspecific sheet in own doc't!!",
                     }.get(ty, "Not encoded")
-                print "   %3d chars, type is %d (%s)" % (nc, ty, msg)
+                print("   %3d chars, type is %d (%s)" % (nc, ty, msg))
             if ty == 3:
-                sheet_name = unicode(data[2:nc+2], self.encoding)
+                sheet_name = six.text_type(data[2:nc+2], self.encoding)
                 self._extnsht_name_from_num[self._extnsht_count] = sheet_name
-                if blah: print self._extnsht_name_from_num
+                if blah: print(self._extnsht_name_from_num)
             if not (1 <= ty <= 4):
                 ty = 0
             self._externsheet_type_b57.append(ty)
@@ -1053,13 +1057,13 @@ class Book(BaseObject):
         nobj.excel_sheet_index = sheet_index
         nobj.scope = None # patched up in the names_epilogue() method
         if blah:
-            print "NAME[%d]:%s oflags=%d, name_len=%d, fmla_len=%d, extsht_index=%d, sheet_index=%d, name=%r" \
+            print("NAME[%d]:%s oflags=%d, name_len=%d, fmla_len=%d, extsht_index=%d, sheet_index=%d, name=%r" \
                 % (name_index, macro_flag, option_flags, name_len,
-                fmla_len, extsht_index, sheet_index, internal_name)
+                fmla_len, extsht_index, sheet_index, internal_name))
         name = internal_name
         if nobj.builtin:
             name = builtin_name_from_code.get(name, "??Unknown??")
-            if blah: print "    builtin: %s" % name
+            if blah: print("    builtin: %s" % name)
         nobj.name = name
         nobj.raw_formula = data[pos:]
         nobj.basic_formula_len = fmla_len
@@ -1075,10 +1079,10 @@ class Book(BaseObject):
         blah = self.verbosity >= 2
         f = self.logfile
         if blah:
-            print >> f, "+++++ names_epilogue +++++"
-            print >> f, "_all_sheets_map", self._all_sheets_map
-            print >> f, "_extnsht_name_from_num", self._extnsht_name_from_num
-            print >> f, "_sheet_num_from_name", self._sheet_num_from_name
+            print("+++++ names_epilogue +++++", file=f)
+            print("_all_sheets_map", self._all_sheets_map, file=f)
+            print("_extnsht_name_from_num", self._extnsht_name_from_num, file=f)
+            print("_sheet_num_from_name", self._sheet_num_from_name, file=f)
         num_names = len(self.name_obj_list)
         for namex in range(num_names):
             nobj = self.name_obj_list[namex]
@@ -1114,11 +1118,11 @@ class Book(BaseObject):
             evaluate_name_formula(self, nobj, namex, blah=blah)
 
         if self.verbosity >= 2:
-            print >> f, "---------- name object dump ----------"
+            print("---------- name object dump ----------", file=f)
             for namex in range(num_names):
                 nobj = self.name_obj_list[namex]
                 nobj.dump(f, header="--- name[%d] ---" % namex)
-            print >> f, "--------------------------------------"
+            print("--------------------------------------", file=f)
         #
         # Build some dicts for access to the name objects
         #
@@ -1128,11 +1132,11 @@ class Book(BaseObject):
             nobj = self.name_obj_list[namex]
             name_lcase = nobj.name.lower()
             key = (name_lcase, nobj.scope)
-            if name_and_scope_map.has_key(key):
+            if key in name_and_scope_map:
                 raise XLRDError(
                     'Duplicate entry %r in name_and_scope_map' % (key, ))
             name_and_scope_map[key] = nobj
-            if name_map.has_key(name_lcase):
+            if name_lcase in name_map:
                 name_map[name_lcase].append((nobj.scope, nobj))
             else:
                 name_map[name_lcase] = [(nobj.scope, nobj)]
@@ -1153,7 +1157,7 @@ class Book(BaseObject):
     def handle_supbook(self, data):
         blah = DEBUG or self.verbosity >= 2
         if 0:
-            print "SUPBOOK:"
+            print("SUPBOOK:")
             hex_char_dump(data, 0, len(data))
         num_sheets = unpack("<H", data[0:2])[0]
         sbn = self._supbook_count
@@ -1161,22 +1165,22 @@ class Book(BaseObject):
         if data[2:4] == "\x01\x04":
             self._supbook_locals_inx = self._supbook_count - 1
             if blah:
-                print "SUPBOOK[%d]: internal 3D refs; %d sheets" % (sbn, num_sheets)
-                print "    _all_sheets_map", self._all_sheets_map
+                print("SUPBOOK[%d]: internal 3D refs; %d sheets" % (sbn, num_sheets))
+                print("    _all_sheets_map", self._all_sheets_map)
             return
         if data[0:4] == "\x01\x00\x01\x3A":
-            if blah: print "SUPBOOK[%d]: add-in functions" % sbn
+            if blah: print("SUPBOOK[%d]: add-in functions" % sbn)
             return
         url, pos = unpack_unicode_update_pos(data, 2, lenlen=2)
         if num_sheets == 0:
-            if blah: print "SUPBOOK[%d]: DDE/OLE document = %r" % (sbn, url)
+            if blah: print("SUPBOOK[%d]: DDE/OLE document = %r" % (sbn, url))
             return
-        if blah: print "SUPBOOK[%d]: url = %r" % (sbn, url)
+        if blah: print("SUPBOOK[%d]: url = %r" % (sbn, url))
         sheet_names = []
         for x in range(num_sheets):
             shname, pos = unpack_unicode_update_pos(data, pos, lenlen=2)
             sheet_names.append(shname)
-            if blah: print "    sheet %d: %r" % (x, shname)
+            if blah: print("    sheet %d: %r" % (x, shname))
 
     def handle_sheethdr(self, data):
         # This a BIFF 4W special.
@@ -1190,23 +1194,23 @@ class Book(BaseObject):
         self._sheethdr_count += 1
         BOF_posn = self._position
         posn = BOF_posn - 4 - len(data)
-        if DEBUG: print >> self.logfile, 'SHEETHDR %d at posn %d: len=%d name=%r' % (sheetno, posn, sheet_len, sheet_name)
+        if DEBUG: print('SHEETHDR %d at posn %d: len=%d name=%r' % (sheetno, posn, sheet_len, sheet_name), file=self.logfile)
         self.initialise_format_info()
         sht = self.get_sheet(sheetno)
-        if DEBUG: print >> self.logfile, 'SHEETHDR: posn after get_sheet() =', self._position
+        if DEBUG: print('SHEETHDR: posn after get_sheet() =', self._position, file=self.logfile)
         self.position(BOF_posn + sheet_len)
         self._sheet_list.append(sht)
 
     def handle_sheetsoffset(self, data):
         # DEBUG = 0
         posn = unpack('<i', data)[0]
-        if DEBUG: print >> self.logfile, 'SHEETSOFFSET:', posn
+        if DEBUG: print('SHEETSOFFSET:', posn, file=self.logfile)
         self._sheetsoffset = posn
 
     def handle_sst(self, data):
         # DEBUG = 1
         if DEBUG:
-            print >> self.logfile, "SST Processing"
+            print("SST Processing", file=self.logfile)
             t0 = time.time()
         nbt = len(data)
         strlist = [data]
@@ -1224,7 +1228,7 @@ class Book(BaseObject):
         self._sharedstrings = unpack_SST_table(strlist, uniquestrings)
         if DEBUG:
             t1 = time.time()
-            print >> self.logfile, "SST processing took %.2f seconds" % (t1 - t0, )
+            print("SST processing took %.2f seconds" % (t1 - t0, ), file=self.logfile)
 
     def handle_writeaccess(self, data):
         # DEBUG = 0
@@ -1236,7 +1240,7 @@ class Book(BaseObject):
             strg = unpack_string(data, 0, self.encoding, lenlen=1)
         else:
             strg = unpack_unicode(data, 0, lenlen=2)
-        if DEBUG: print >> self.logfile, "WRITEACCESS: %d bytes; raw=%d %r" % (len(data), self.raw_user_name, strg)
+        if DEBUG: print("WRITEACCESS: %d bytes; raw=%d %r" % (len(data), self.raw_user_name, strg), file=self.logfile)
         strg = strg.rstrip()
         self.user_name = strg
 
@@ -1246,7 +1250,7 @@ class Book(BaseObject):
         formatting.initialise_book(self)
         while 1:
             rc, length, data = self.get_record_parts()
-            if DEBUG: print "parse_globals: record code is 0x%04x" % rc
+            if DEBUG: print("parse_globals: record code is 0x%04x" % rc)
             if rc == XL_SST:
                 self.handle_sst(data)
             elif rc == XL_FONT or rc == XL_FONT_B3B4:
@@ -1282,8 +1286,8 @@ class Book(BaseObject):
             elif rc == XL_STYLE:
                 self.handle_style(data)
             elif rc & 0xff == 9:
-                print >> self.logfile, "*** Unexpected BOF at posn %d: 0x%04x len=%d data=%r" \
-                    % (self._position - length - 4, rc, length, data)
+                print("*** Unexpected BOF at posn %d: 0x%04x len=%d data=%r" \
+                    % (self._position - length - 4, rc, length, data), file=self.logfile)
             elif rc ==  XL_EOF:
                 self.xf_epilogue()
                 self.names_epilogue()
@@ -1292,7 +1296,7 @@ class Book(BaseObject):
                     self.derive_encoding()
                 if self.biff_version == 45:
                     # DEBUG = 0
-                    if DEBUG: print "global EOF: position", self._position
+                    if DEBUG: print("global EOF: position", self._position)
                     # if DEBUG:
                     #     pos = self._position - 4
                     #     print repr(self.mem[pos:pos+40])
@@ -1313,7 +1317,7 @@ class Book(BaseObject):
     def getbof(self, rqd_stream):
         # DEBUG = 1
         # if DEBUG: print >> self.logfile, "getbof(): position", self._position
-        if DEBUG: print >> self.logfile, "reqd: 0x%04x" % rqd_stream
+        if DEBUG: print("reqd: 0x%04x" % rqd_stream, file=self.logfile)
         savpos = self._position
         opcode = self.get2bytes()
         if opcode == MY_EOF:
@@ -1328,18 +1332,18 @@ class Book(BaseObject):
                 'Invalid length (%d) for BOF record type 0x%04x'
                 % (length, opcode))
         data = self.read(self._position, length);
-        if DEBUG: print >> self.logfile, "\ngetbof(): data=%r" % data
+        if DEBUG: print("\ngetbof(): data=%r" % data, file=self.logfile)
         if len(data) < length:
             raise XLRDError('Incomplete BOF record[2]; met end of file')
         version1 = opcode >> 8
         version2, streamtype = unpack('<HH', data[0:4])
         if DEBUG:
-            print >> self.logfile, "getbof(): op=0x%04x version2=0x%04x streamtype=0x%04x" \
-                % (opcode, version2, streamtype)
+            print("getbof(): op=0x%04x version2=0x%04x streamtype=0x%04x" \
+                % (opcode, version2, streamtype), file=self.logfile)
         bof_offset = self._position - 4 - length
         if DEBUG:
-            print >> self.logfile, "getbof(): BOF found at offset %d; savpos=%d" \
-                % (bof_offset, savpos)
+            print("getbof(): BOF found at offset %d; savpos=%d" \
+                % (bof_offset, savpos), file=self.logfile)
         version = build = year = 0
         if version1 == 0x08:
             build, year = unpack('<HH', data[4:8])
@@ -1366,9 +1370,8 @@ class Book(BaseObject):
             version = 45 # i.e. 4W
 
         if DEBUG or self.verbosity >= 2:
-            print >> self.logfile, \
-                "BOF: op=0x%04x vers=0x%04x stream=0x%04x buildid=%d buildyr=%d -> BIFF%d" \
-                % (opcode, version2, streamtype, build, year, version)
+            print("BOF: op=0x%04x vers=0x%04x stream=0x%04x buildid=%d buildyr=%d -> BIFF%d" \
+                % (opcode, version2, streamtype, build, year, version), file=self.logfile)
         got_globals = streamtype == XL_WORKBOOK_GLOBALS or (
             version == 45 and streamtype == XL_WORKBOOK_GLOBALS_4W)
         if (rqd_stream == XL_WORKBOOK_GLOBALS and got_globals) or streamtype == rqd_stream:
@@ -1434,7 +1437,7 @@ def unpack_SST_table(datatab, nstrings):
     local_min = min
     local_ord = ord
     latin_1 = "latin_1"
-    for _unused_i in xrange(nstrings):
+    for _unused_i in range(nstrings):
         nchars = local_unpack('<H', data[pos:pos+2])[0]
         pos += 2
         options = local_ord(data[pos])
@@ -1456,7 +1459,7 @@ def unpack_SST_table(datatab, nstrings):
                 rawstrg = data[pos:pos+2*charsavail]
                 # if DEBUG: print "SST U16: nchars=%d pos=%d rawstrg=%r" % (nchars, pos, rawstrg)
                 try:
-                    accstrg += unicode(rawstrg, "utf_16_le")
+                    accstrg += six.text_type(rawstrg, "utf_16_le")
                 except:
                     # print "SST U16: nchars=%d pos=%d rawstrg=%r" % (nchars, pos, rawstrg)
                     # Probable cause: dodgy data e.g. unfinished surrogate pair.
@@ -1470,7 +1473,7 @@ def unpack_SST_table(datatab, nstrings):
                 charsavail = local_min(datalen - pos, charsneed)
                 rawstrg = data[pos:pos+charsavail]
                 # if DEBUG: print "SST CMPRSD: nchars=%d pos=%d rawstrg=%r" % (nchars, pos, rawstrg)
-                accstrg += unicode(rawstrg, latin_1)
+                accstrg += six.text_type(rawstrg, latin_1)
                 pos += charsavail
             charsgot += charsavail
             if charsgot == nchars:

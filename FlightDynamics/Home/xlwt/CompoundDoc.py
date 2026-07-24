@@ -1,11 +1,14 @@
 # -*- coding: windows-1252 -*-
 
+from __future__ import absolute_import
 import struct
 from .compat import xrange
-        
+from six.moves import range
+from six.moves import zip
+
 # This implementation writes only 'Root Entry', 'Workbook' streams
 # and 2 empty streams for aligning directory stream on sector boundary
-# 
+#
 # LAYOUT:
 # 0         header
 # 76                MSAT (1st part: 109 SID)
@@ -60,7 +63,7 @@ class XlsDoc:
            dentry_name_sz,
            dentry_type,
            dentry_colour,
-           dentry_did_left, 
+           dentry_did_left,
            dentry_did_right,
            dentry_did_root,
            0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -77,7 +80,7 @@ class XlsDoc:
         dentry_did_left  = -1
         dentry_did_right = -1
         dentry_did_root  = -1
-        dentry_start_sid = 0     
+        dentry_start_sid = 0
         dentry_stream_sz = self.book_stream_len
 
         self.dir_stream += struct.pack('<64s H 2B 3l 9L l L L',
@@ -85,15 +88,15 @@ class XlsDoc:
            dentry_name_sz,
            dentry_type,
            dentry_colour,
-           dentry_did_left, 
+           dentry_did_left,
            dentry_did_right,
            dentry_did_root,
-           0, 0, 0, 0, 0, 0, 0, 0, 0, 
+           0, 0, 0, 0, 0, 0, 0, 0, 0,
            dentry_start_sid,
            dentry_stream_sz,
            0
         )
-        
+
         # padding
         dentry_name      = b''
         dentry_name_sz   = len(dentry_name)
@@ -111,7 +114,7 @@ class XlsDoc:
            dentry_name_sz,
            dentry_type,
            dentry_colour,
-           dentry_did_left, 
+           dentry_did_left,
            dentry_did_right,
            dentry_did_root,
            0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -119,12 +122,12 @@ class XlsDoc:
            dentry_stream_sz,
            0
         ) * 2
-    
+
     def _build_sat(self):
         # Build SAT
         book_sect_count = self.book_stream_len >> 9
         dir_sect_count  = len(self.dir_stream) >> 9
-        
+
         total_sect_count     = book_sect_count + dir_sect_count
         SAT_sect_count       = 0
         MSAT_sect_count      = 0
@@ -155,7 +158,7 @@ class XlsDoc:
             sect += 1
 
         while sect < book_sect_count + MSAT_sect_count + SAT_sect_count:
-            self.SAT_sect.append(sect)            
+            self.SAT_sect.append(sect)
             SAT[sect] = self.SID_USED_BY_SAT
             sect += 1
 
@@ -170,7 +173,7 @@ class XlsDoc:
         self.packed_SAT = struct.pack('<%dl' % (SAT_sect_count*128), *SAT)
 
         MSAT_1st = [self.SID_FREE_SECTOR]*109
-        for i, SAT_sect_num in zip(range(0, 109), self.SAT_sect):
+        for i, SAT_sect_num in zip(list(range(0, 109)), self.SAT_sect):
             MSAT_1st[i] = SAT_sect_num
         self.packed_MSAT_1st = struct.pack('<109l', *MSAT_1st)
 
@@ -245,7 +248,7 @@ class XlsDoc:
                                         msat_start_sid,
                                         total_msat_sectors
                                     ])
-                                        
+
 
     def save(self, file_name_or_filelike_obj, stream):
         # 1. Align stream on 0x1000 boundary (and therefore on sector boundary)
@@ -255,7 +258,7 @@ class XlsDoc:
         self._build_directory()
         self._build_sat()
         self._build_header()
-        
+
         f = file_name_or_filelike_obj
         we_own_it = not hasattr(f, 'write')
         if we_own_it:
@@ -273,7 +276,7 @@ class XlsDoc:
             if e.errno != 22: # "Invalid argument" i.e. 'stream' is too big
                 raise # some other problem
             chunk_size = 4 * 1024 * 1024
-            for offset in xrange(0, len(stream), chunk_size):
+            for offset in range(0, len(stream), chunk_size):
                 f.write(buffer(stream, offset, chunk_size))
         f.write(padding)
         f.write(self.packed_MSAT_2nd)

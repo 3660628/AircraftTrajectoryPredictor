@@ -13,9 +13,13 @@
 # 2007-04-22 SJM Missing "<" in a struct.unpack call => can't open files on bigendian platforms.
 # 2007-05-07 SJM Meaningful exception instead of IndexError if a SAT (sector allocation table) is corrupted.
 
+from __future__ import absolute_import
+from __future__ import print_function
 import sys
 from struct import unpack
-from timemachine import int_floor_div
+from .timemachine import int_floor_div
+import six
+from six.moves import range
 
 ##
 # Magic cookie that should appear in the first 8 bytes of the file.
@@ -47,7 +51,7 @@ class DirNode(object):
         if cbufsize == 0:
             self.name = u''
         else:
-            self.name = unicode(dent[0:cbufsize-2], 'utf_16_le') # omit the trailing U+0000
+            self.name = six.text_type(dent[0:cbufsize-2], 'utf_16_le') # omit the trailing U+0000
         self.children = [] # filled in later
         self.parent = -1 # indicates orphan; fixed up later
         self.tsinfo = unpack('<IIII', dent[100:116])
@@ -55,12 +59,12 @@ class DirNode(object):
             self.dump(DEBUG)
 
     def dump(self, DEBUG=1):
-        print "DID=%d name=%r etype=%d DIDs(left=%d right=%d root=%d parent=%d kids=%r) first_SID=%d tot_size=%d" \
+        print("DID=%d name=%r etype=%d DIDs(left=%d right=%d root=%d parent=%d kids=%r) first_SID=%d tot_size=%d" \
             % (self.DID, self.name, self.etype, self.left_DID,
-            self.right_DID, self.root_DID, self.parent, self.children, self.first_SID, self.tot_size)
+            self.right_DID, self.root_DID, self.parent, self.children, self.first_SID, self.tot_size))
         if DEBUG == 2:
             # cre_lo, cre_hi, mod_lo, mod_hi = tsinfo
-            print "timestamp info", self.tsinfo
+            print("timestamp info", self.tsinfo)
 
 def _build_family_tree(dirlist, parent_DID, child_DID):
     if child_DID < 0: return
@@ -86,7 +90,7 @@ class CompDoc(object):
             raise CompDocError('Expected "little-endian" marker, found %r' % mem[28:30])
         revision, version = unpack('<HH', mem[24:28])
         if DEBUG:
-            print >> logfile, "\nCompDoc format: version=0x%04x revision=0x%04x" % (version, revision)
+            print("\nCompDoc format: version=0x%04x revision=0x%04x" % (version, revision), file=logfile)
         self.mem = mem
         ssz, sssz = unpack('<HH', mem[30:34])
         self.sec_size = sec_size = 1 << ssz
@@ -101,16 +105,15 @@ class CompDoc(object):
         mem_data_secs, left_over = divmod(mem_data_len, sec_size)
         if left_over:
             #### raise CompDocError("Not a whole number of sectors")
-            print >> logfile, \
-                "WARNING *** file size (%d) not 512 + multiple of sector size (%d)" \
-                % (len(mem), sec_size)
+            print("WARNING *** file size (%d) not 512 + multiple of sector size (%d)" \
+                % (len(mem), sec_size), file=logfile)
         if DEBUG:
-            print >> logfile, 'sec sizes', ssz, sssz, sec_size, self.short_sec_size
-            print >> logfile, "mem data: %d bytes == %d sectors" % (mem_data_len, mem_data_secs)
-            print >> logfile, "SAT_tot_secs=%d, dir_first_sec_sid=%d, min_size_std_stream=%d" \
-                % (SAT_tot_secs, self.dir_first_sec_sid, self.min_size_std_stream,)
-            print >> logfile, "SSAT_first_sec_sid=%d, SSAT_tot_secs=%d" % (SSAT_first_sec_sid, SSAT_tot_secs,)
-            print >> logfile, "MSAT_first_sec_sid=%d, MSAT_tot_secs=%d" % (MSAT_first_sec_sid, MSAT_tot_secs,)
+            print('sec sizes', ssz, sssz, sec_size, self.short_sec_size, file=logfile)
+            print("mem data: %d bytes == %d sectors" % (mem_data_len, mem_data_secs), file=logfile)
+            print("SAT_tot_secs=%d, dir_first_sec_sid=%d, min_size_std_stream=%d" \
+                % (SAT_tot_secs, self.dir_first_sec_sid, self.min_size_std_stream,), file=logfile)
+            print("SSAT_first_sec_sid=%d, SSAT_tot_secs=%d" % (SSAT_first_sec_sid, SSAT_tot_secs,), file=logfile)
+            print("MSAT_first_sec_sid=%d, MSAT_tot_secs=%d" % (MSAT_first_sec_sid, MSAT_tot_secs,), file=logfile)
         nent = int_floor_div(sec_size, 4) # number of SID entries in a sector
         fmt = "<%di" % nent
         trunc_warned = 0
@@ -129,8 +132,8 @@ class CompDoc(object):
             sid = news.pop()
             MSAT.extend(news)
         if DEBUG:
-            print >> logfile, "MSAT: len =", len(MSAT)
-            print >> logfile, MSAT
+            print("MSAT: len =", len(MSAT), file=logfile)
+            print(MSAT, file=logfile)
         #
         # === build the SAT ===
         #
@@ -139,22 +142,21 @@ class CompDoc(object):
             if msid == FREESID: continue
             if msid >= mem_data_secs:
                 if not trunc_warned:
-                    print >> logfile, "WARNING *** File is truncated, or OLE2 MSAT is corrupt!!"
-                    print >> logfile, \
-                        "INFO: Trying to access sector %d but only %d available" \
-                        % (msid, mem_data_secs)
+                    print("WARNING *** File is truncated, or OLE2 MSAT is corrupt!!", file=logfile)
+                    print("INFO: Trying to access sector %d but only %d available" \
+                        % (msid, mem_data_secs), file=logfile)
                     trunc_warned = 1
                 continue
             offset = 512 + sec_size * msid
             news = list(unpack(fmt, mem[offset:offset+sec_size]))
             self.SAT.extend(news)
         if DEBUG:
-            print >> logfile, "SAT", self.SAT
+            print("SAT", self.SAT, file=logfile)
             # print >> logfile, "SAT ",
             # for i, s in enumerate(self.SAT):
                 # print >> logfile, "entry: %4d offset: %6d, next entry: %4d" % (i, 512 + sec_size * i, s)
                 # print >> logfile, "%d:%d " % (i, s),
-            print
+            print()
 
         # === build the directory ===
         #
@@ -163,7 +165,7 @@ class CompDoc(object):
             name="directory")
         dirlist = []
         did = -1
-        for pos in xrange(0, len(dbytes), 128):
+        for pos in range(0, len(dbytes), 128):
             did += 1
             dirlist.append(DirNode(did, dbytes[pos:pos+128], 0))
         self.dirlist = dirlist
@@ -185,8 +187,7 @@ class CompDoc(object):
         #
         self.SSAT = []
         if SSAT_tot_secs > 0 and sscs_dir.tot_size == 0:
-            print >> logfile, \
-                "WARNING *** OLE2 inconsistency: SSCS size is 0 but SSAT size is non-zero"
+            print("WARNING *** OLE2 inconsistency: SSCS size is 0 but SSAT size is non-zero", file=logfile)
         if sscs_dir.tot_size > 0:
             sid = SSAT_first_sec_sid
             nsecs = SSAT_tot_secs
@@ -197,9 +198,9 @@ class CompDoc(object):
                 self.SSAT.extend(news)
                 sid = self.SAT[sid]
             # assert SSAT_tot_secs == 0 or sid == EOCSID
-            if DEBUG: print >> logfile, "SSAT last sid %d; remaining sectors %d" % (sid, nsecs)
+            if DEBUG: print("SSAT last sid %d; remaining sectors %d" % (sid, nsecs), file=logfile)
             assert nsecs == 0 and sid == EOCSID
-        if DEBUG: print >> logfile, "SSAT", self.SSAT
+        if DEBUG: print("SSAT", self.SSAT, file=logfile)
 
     def _get_stream(self, mem, base, sat, sec_size, start_sid, size=None, name=''):
         # print >> self.logfile, "_get_stream", base, sec_size, start_sid, size
@@ -236,9 +237,8 @@ class CompDoc(object):
                         )
             assert s == EOCSID
             if todo != 0:
-                print >> self.logfile, \
-                    "WARNING *** OLE2 stream %r: expected size %d, actual size %d" \
-                    % (name, size, size - todo)
+                print("WARNING *** OLE2 stream %r: expected size %d, actual size %d" \
+                    % (name, size, size - todo), file=self.logfile)
         return ''.join(sectors)
 
     def _dir_search(self, path, storage_DID=0):

@@ -1,5 +1,6 @@
 # -*- coding: windows-1252 -*-
 
+from __future__ import absolute_import
 from . import BIFFRecords
 from . import Style
 from .Cell import StrCell, BlankCell, NumberCell, FormulaCell, MulBlankCell, BooleanCell, ErrorCell, \
@@ -7,7 +8,9 @@ from .Cell import StrCell, BlankCell, NumberCell, FormulaCell, MulBlankCell, Boo
 from . import ExcelFormula
 import datetime as dt
 from .Formatting import Font
-from .compat import basestring, xrange, int_types, iteritems
+from .compat import xrange, int_types, iteritems
+import six
+from six.moves import range
 
 try:
     from decimal import Decimal
@@ -87,7 +90,7 @@ class Row(object):
             if iarg > sheet.last_used_col:
                 sheet.last_used_col = iarg
 
-    def __excel_date_dt(self, date): 
+    def __excel_date_dt(self, date):
         adj = False
         if isinstance(date, dt.date):
             if self.__parent_wb.dates_1904:
@@ -103,11 +106,11 @@ class Row(object):
             date = dt.datetime.combine(dt.datetime(1900, 1, 1), date)
             epoch = dt.datetime(1900, 1, 1)
         delta = date - epoch
-        xldate = delta.days + delta.seconds / 86400.0                      
+        xldate = delta.days + delta.seconds / 86400.0
         # Add a day for Excel's missing leap day in 1900
         if adj and xldate > 59:
             xldate += 1
-        return xldate    
+        return xldate
 
     def get_height_in_pixels(self):
         return self.__height_in_pixels
@@ -166,7 +169,7 @@ class Row(object):
 
     def insert_mulcells(self, colx1, colx2, cell_obj):
         self.insert_cell(colx1, cell_obj)
-        for col_index in xrange(colx1+1, colx2+1):
+        for col_index in range(colx1+1, colx2+1):
             self.insert_cell(col_index, None)
 
     def get_cells_biff_data(self):
@@ -235,7 +238,7 @@ class Row(object):
         self.__adjust_height(style)
         self.__adjust_bound_col_idx(col)
         style_index = self.__parent_wb.add_style(style)
-        if isinstance(label, basestring):
+        if isinstance(label, six.string_types):
             if len(label) > 0:
                 self.insert_cell(col,
                     StrCell(self.__idx, col, style_index, self.__parent_wb.add_str(label))
@@ -269,14 +272,14 @@ class Row(object):
     def __rich_text_helper(self, col, rich_text_list, style, style_index=None):
         if style_index is None:
             style_index = self.__parent_wb.add_style(style)
-        default_font = None    
+        default_font = None
         rt = []
         for data in rich_text_list:
-            if isinstance(data, basestring):
+            if isinstance(data, six.string_types):
                 s = data
                 font = default_font
             elif isinstance(data, (list, tuple)):
-                if not isinstance(data[0], basestring) or not isinstance(data[1], Font):
+                if not isinstance(data[0], six.string_types) or not isinstance(data[1], Font):
                     raise Exception ("Unexpected data type %r, %r" % (type(data[0]), type(data[1])))
                 s = data[0]
                 font = self.__parent_wb.add_font(data[1])

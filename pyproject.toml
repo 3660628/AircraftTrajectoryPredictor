@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aircraft-trajectory-predictor"
+version = "0.1.0"
+description = "基于 EUROCONTROL BADA 数据的喷气式飞机轨迹预测器"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "GPL-3.0-or-later"
+authors = [{ name = "Robert PASTOR" }]
+dependencies = [
+    "numpy",
+    "six",
+    "xlsxwriter",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[project.scripts]
+aircraft-trajectory = "Home.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "FlightDynamics" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["FlightDynamics"]
+include = ["Home*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+Home = [
+    "Environment/*.csv",
+    "BadaAircraftPerformance/SYNONYM.NEW",
+    "Bada381DataFiles/*",
+]
+
+[tool.pytest.ini_options]
+testpaths = [
+    "FlightDynamics/Home/aerocalc/test",
+    "FlightDynamics/Home/Tests",
+    "tests",
+]
+python_files = ["test_*.py"]
+pythonpath = ["FlightDynamics"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

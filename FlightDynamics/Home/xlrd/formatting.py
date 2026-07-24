@@ -10,9 +10,13 @@
 
 # No part of the content of this file was derived from the works of David Giffin.
 
+from __future__ import absolute_import
+from __future__ import print_function
+from six.moves import range
+from six.moves import zip
 DEBUG = 0
 
-from biffh import BaseObject, unpack_unicode, unpack_string, \
+from .biffh import BaseObject, unpack_unicode, unpack_string, \
     upkbits, upkbitsL, fprintf, \
     FUN, FDT, FNU, FGE, FTX, XL_CELL_NUMBER, XL_CELL_DATE, XLRDError
 from struct import unpack
@@ -109,12 +113,12 @@ def initialise_colour_map(book):
     book.colour_map = {}
     book.colour_indexes_used = {}
     # Add the 8 invariant colours
-    for i in xrange(8):
+    for i in range(8):
         book.colour_map[i] = excel_default_palette_b8[i]
     # Add the default palette depending on the version
     dpal = default_palette[book.biff_version]
     ndpal = len(dpal)
-    for i in xrange(ndpal):
+    for i in range(ndpal):
         book.colour_map[i+8] = dpal[i]
     # Add the specials -- None means the RGB value is not known
     # System window text colour for border lines
@@ -126,7 +130,7 @@ def initialise_colour_map(book):
         0x7FFF, # 32767, system window text colour for fonts
         ):
         book.colour_map[ci] = None
-        
+
 def nearest_colour_index(colour_map, rgb, debug=0):
     # General purpose function. Uses Euclidean distance.
     # So far used only for pre-BIFF8 WINDOW2 record.
@@ -146,8 +150,8 @@ def nearest_colour_index(colour_map, rgb, debug=0):
             if metric == 0:
                 break
     if debug:
-        print "nearest_colour_index for %r is %r -> %r; best_metric is %d" \
-            % (rgb, best_colourx, colour_map[best_colourx], best_metric)
+        print("nearest_colour_index for %r is %r -> %r; best_metric is %d" \
+            % (rgb, best_colourx, colour_map[best_colourx], best_metric))
     return best_colourx
 
 ##
@@ -380,7 +384,7 @@ fmt_code_ranges = [ # both-inclusive ranges of "standard" format codes
 
 std_format_code_types = {}
 for lo, hi, ty in fmt_code_ranges:
-    for x in xrange(lo, hi+1):
+    for x in range(lo, hi+1):
         std_format_code_types[x] = ty
 del lo, hi, ty, x
 
@@ -431,7 +435,7 @@ def is_date_format_string(book, fmt):
         if state == 0:
             if c == u'"':
                 state = 1
-            elif c in ur"\_*":
+            elif c in r"\_*":
                 state = 2
             elif ignorable(c):
                 pass
@@ -446,7 +450,7 @@ def is_date_format_string(book, fmt):
         assert 0 <= state <= 2
     # if book.verbosity >= 3:
         # print "is_date_format_string: reduced format is %r" % s
-    if non_date_formats.has_key(s):
+    if s in non_date_formats:
         return False
     state = 0
     separator = ";"
@@ -456,9 +460,9 @@ def is_date_format_string(book, fmt):
         if state == 0:
             if c == u'[':
                 state = 2
-            elif date_char_dict.has_key(c):
+            elif c in date_char_dict:
                 date_count += date_char_dict[c]
-            elif num_char_dict.has_key(c):
+            elif c in num_char_dict:
                 num_count += num_char_dict[c]
             elif c == separator:
                 got_sep = 1
@@ -552,7 +556,7 @@ def handle_palette(book, data):
     assert book.palette_record == [] # There should be only 1 PALETTE record
     # a colour will be 0xbbggrr
     # IOW, red is at the little end
-    for i in xrange(n_colours):
+    for i in range(n_colours):
         c = colours[i]
         red   =  c        & 0xff
         green = (c >>  8) & 0xff
@@ -563,7 +567,7 @@ def handle_palette(book, data):
         book.colour_map[8+i] = new_rgb
         if blah:
             if new_rgb != old_rgb:
-                print >> book.logfile, "%2d: %r -> %r" % (i, old_rgb, new_rgb)
+                print("%2d: %r -> %r" % (i, old_rgb, new_rgb), file=book.logfile)
 
 def palette_epilogue(book):
     # Check colour indexes in fonts etc.
@@ -575,17 +579,16 @@ def palette_epilogue(book):
         cx = font.colour_index
         if cx == 0x7fff: # system window text colour
             continue
-        if book.colour_map.has_key(cx):
+        if cx in book.colour_map:
             book.colour_indexes_used[cx] = 1
         else:
-            print "Size of colour table:", len(book.colour_map)
-            print >> book.logfile, \
-                "*** Font #%d (%r): colour index 0x%04x is unknown" \
-                % (font.font_index, font.name, cx)
+            print("Size of colour table:", len(book.colour_map))
+            print("*** Font #%d (%r): colour index 0x%04x is unknown" \
+                % (font.font_index, font.name, cx), file=book.logfile)
     if book.verbosity >= 1:
-        used = book.colour_indexes_used.keys()
+        used = list(book.colour_indexes_used.keys())
         used.sort()
-        print >> book.logfile, "\nColour indexes used:\n%r\n" % used
+        print("\nColour indexes used:\n%r\n" % used, file=book.logfile)
 
 def handle_style(book, data):
     blah = DEBUG or book.verbosity >= 2
@@ -609,24 +612,22 @@ def handle_style(book, data):
         level = 0
     book.style_name_map[name] = (built_in, xf_index)
     if blah:
-        print >> book.logfile, \
-            "STYLE: built_in=%d xf_index=%d built_in_id=%d level=%d name=%r" \
-            % (built_in, xf_index, built_in_id, level, name)
+        print("STYLE: built_in=%d xf_index=%d built_in_id=%d level=%d name=%r" \
+            % (built_in, xf_index, built_in_id, level, name), file=book.logfile)
 
 def check_colour_indexes_in_obj(book, obj, orig_index):
-    alist = obj.__dict__.items()
+    alist = list(obj.__dict__.items())
     alist.sort()
     for attr, nobj in alist:
         if hasattr(nobj, 'dump'):
             check_colour_indexes_in_obj(book, nobj, orig_index)
         elif attr.find('colour_index') >= 0:
-            if book.colour_map.has_key(nobj):
+            if nobj in book.colour_map:
                 book.colour_indexes_used[nobj] = 1
                 continue
             oname = obj.__class__.__name__
-            print >> book.logfile, \
-                "*** xf #%d : %s.%s =  0x%04x (unknown)" \
-                % (orig_index, oname, attr, nobj)
+            print("*** xf #%d : %s.%s =  0x%04x (unknown)" \
+                % (orig_index, oname, attr, nobj), file=book.logfile)
 
 def handle_xf(self, data):
     ### self is a Book instance
@@ -649,7 +650,7 @@ def handle_xf(self, data):
     if bv >= 50 and not self.xfcount:
         # i.e. do this once before we process the first XF record
         for x in std_format_code_types.keys():
-            if not self.format_map.has_key(x):
+            if x not in self.format_map:
                 ty = std_format_code_types[x]
                 fmt_str = std_format_strings[x]
                 fmtobj = Format(x, ty, fmt_str)
@@ -696,7 +697,7 @@ def handle_xf(self, data):
             (16, 0x007f0000,  'left_colour_index'),
             (23, 0x3f800000,  'right_colour_index'),
             (30, 0x40000000,  'diag_down'),
-            (31, 0x80000000L, 'diag_up'),
+            (31, 0x80000000, 'diag_up'),
             ))
         upkbits(xf.border, pkd_brdbkg2, (
             (0,  0x0000007F, 'top_colour_index'),
@@ -705,7 +706,7 @@ def handle_xf(self, data):
             (21, 0x01E00000, 'diag_line_style'),
             ))
         upkbitsL(xf.background, pkd_brdbkg2, (
-            (26, 0xFC000000L, 'fill_pattern'),
+            (26, 0xFC000000, 'fill_pattern'),
             ))
         upkbits(xf.background, pkd_brdbkg3, (
             (0, 0x007F, 'pattern_colour_index'),
@@ -746,7 +747,7 @@ def handle_xf(self, data):
             ))
         upkbitsL(xf.border, pkd_brdbkg1, (
             (22, 0x01C00000,  'bottom_line_style'),
-            (25, 0xFE000000L, 'bottom_colour_index'),
+            (25, 0xFE000000, 'bottom_colour_index'),
             ))
         upkbits(xf.border, pkd_brdbkg2, (
             ( 0, 0x00000007, 'top_line_style'),
@@ -797,7 +798,7 @@ def handle_xf(self, data):
             (16, 0x00070000,  'bottom_line_style'),
             (19, 0x00F80000,  'bottom_colour_index'),
             (24, 0x07000000,  'right_line_style'),
-            (27, 0xF8000000L, 'right_colour_index'),
+            (27, 0xF8000000, 'right_colour_index'),
             ))
     elif bv == 30:
         unpack_fmt = '<BBBBHHI'
@@ -839,7 +840,7 @@ def handle_xf(self, data):
             (16, 0x00070000,  'bottom_line_style'),
             (19, 0x00F80000,  'bottom_colour_index'),
             (24, 0x07000000,  'right_line_style'),
-            (27, 0xF8000000L, 'right_colour_index'),
+            (27, 0xF8000000, 'right_colour_index'),
             ))
         xf.alignment.vert_align = 2 # bottom
         xf.alignment.rotation = 0
@@ -859,7 +860,7 @@ def handle_xf(self, data):
     if xf.is_style:
         assert xf.parent_style_index == 0x0FFF
     check_colour_indexes_in_obj(self, xf, xf.xf_index)
-    if not self.format_map.has_key(xf.format_key):
+    if xf.format_key not in self.format_map:
         msg = "WARNING *** XF[%d] unknown (raw) format key (%d, 0x%04x)\n"
         fprintf(self.logfile, msg,
                 xf.xf_index, xf.format_key, xf.format_key)
@@ -871,16 +872,16 @@ def xf_epilogue(self):
     num_xfs = len(self.xf_list)
     blah = DEBUG or self.verbosity >= 3
     blah1 = DEBUG or self.verbosity >= 1
-    
+
     def check_same(book_arg, xf_arg, parent_arg, attr):
         # the _arg caper is to avoid a Warning msg from Python 2.1 :-(
         if getattr(xf_arg, attr) != getattr(parent_arg, attr):
             fprintf(book_arg.logfile,
                 "NOTE !!! XF[%d] parent[%d] %s different\n",
                 xf_arg.xf_index, parent_arg.xf_index, attr)
-                
+
     for xf in self.xf_list:
-        if not self.format_map.has_key(xf.format_key):
+        if xf.format_key not in self.format_map:
             msg = "ERROR *** XF[%d] unknown format key (%d, 0x%04x)\n"
             fprintf(self.logfile, msg,
                     xf.xf_index, xf.format_key, xf.format_key)
@@ -952,7 +953,7 @@ def initialise_book(book):
 # <p> An explanations of "colour index" is given in the Formatting
 # section at the start of this document.
 # There are five line style attributes; possible values and the
-# associated meanings are: 
+# associated meanings are:
 # 0&nbsp;=&nbsp;No line,
 # 1&nbsp;=&nbsp;Thin,
 # 2&nbsp;=&nbsp;Medium,

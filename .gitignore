@@ -99,3 +99,14 @@ $RECYCLE.BIN/
 
 # Windows shortcuts
 *.lnk
+
+# Modern Python tooling
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Generated trajectory outputs
+FlightDynamics/Home/ResultsFiles/*.xlsx

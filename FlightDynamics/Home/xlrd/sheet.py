@@ -7,31 +7,34 @@
 
 # 2007-04-22 SJM Remove experimental "trimming" facility.
 
+from __future__ import absolute_import
+from __future__ import print_function
 import time
 
 from struct import unpack
 
-from formula import dump_formula
-from formula import  decompile_formula
-from formula import rangename2d
-from formatting import nearest_colour_index
+from .formula import dump_formula
+from .formula import  decompile_formula
+from .formula import rangename2d
+from .formatting import nearest_colour_index
 
-from biffh import XL_CELL_EMPTY , XL_FORMULA, XL_SHRFMLA, XL_STRING, XL_CELL_TEXT, XL_ARRAY, XL_BLANK
-from biffh import XL_OBJ , XL_MULBLANK, XL_CF, XL_EOF, XL_COUNTRY, BIFF_FIRST_UNICODE
-from biffh import XL_NUMBER, XL_CELL_BOOLEAN, XL_CELL_BLANK, XL_TABLEOP, XL_ROW
-from biffh import XL_CELL_NUMBER, XL_CELL_ERROR, XL_CONDFMT, XL_BOOLERR, XL_TABLEOP2, XL_ARRAY2, XL_TABLEOP_B2
-from biffh import XL_COLINFO, XL_DEFAULTROWHEIGHT, XLRDError, XL_WINDOW2, XL_RK, XL_MULRK
-from biffh import FNU, FUN,FGE, FDT, FTX
-from biffh import XL_LABELSST , XL_LABEL , XL_RSTRING, XL_FORMAT, XL_CELL_DATE
-from biffh import XL_DEFCOLWIDTH , XL_GCW, XL_STANDARDWIDTH , XL_DIMENSION, XL_DIMENSION2
-from biffh import XL_LABELRANGES, XL_MERGEDCELLS, XL_FONT, XL_FONT_B3B4, XL_STYLE, XL_PALETTE
-from biffh import XL_FORMAT2, XL_BUILTINFMTCOUNT, XL_XF4, XL_XF3, XL_DATEMODE, XL_CODEPAGE
-from biffh import XL_FILEPASS , XL_WRITEACCESS
+from .biffh import XL_CELL_EMPTY , XL_FORMULA, XL_SHRFMLA, XL_STRING, XL_CELL_TEXT, XL_ARRAY, XL_BLANK
+from .biffh import XL_OBJ , XL_MULBLANK, XL_CF, XL_EOF, XL_COUNTRY, BIFF_FIRST_UNICODE
+from .biffh import XL_NUMBER, XL_CELL_BOOLEAN, XL_CELL_BLANK, XL_TABLEOP, XL_ROW
+from .biffh import XL_CELL_NUMBER, XL_CELL_ERROR, XL_CONDFMT, XL_BOOLERR, XL_TABLEOP2, XL_ARRAY2, XL_TABLEOP_B2
+from .biffh import XL_COLINFO, XL_DEFAULTROWHEIGHT, XLRDError, XL_WINDOW2, XL_RK, XL_MULRK
+from .biffh import FNU, FUN,FGE, FDT, FTX
+from .biffh import XL_LABELSST , XL_LABEL , XL_RSTRING, XL_FORMAT, XL_CELL_DATE
+from .biffh import XL_DEFCOLWIDTH , XL_GCW, XL_STANDARDWIDTH , XL_DIMENSION, XL_DIMENSION2
+from .biffh import XL_LABELRANGES, XL_MERGEDCELLS, XL_FONT, XL_FONT_B3B4, XL_STYLE, XL_PALETTE
+from .biffh import XL_FORMAT2, XL_BUILTINFMTCOUNT, XL_XF4, XL_XF3, XL_DATEMODE, XL_CODEPAGE
+from .biffh import XL_FILEPASS , XL_WRITEACCESS
 
-from biffh import fprintf, BaseObject, unpack_cell_range_address_list_update_pos, unpack_string
-from biffh import upkbits, int_floor_div, unpack_unicode, bofcodes
+from .biffh import fprintf, BaseObject, unpack_cell_range_address_list_update_pos, unpack_string
+from .biffh import upkbits, int_floor_div, unpack_unicode, bofcodes
 
-from timemachine import array_array, CAN_PICKLE_ARRAY
+from .timemachine import array_array, CAN_PICKLE_ARRAY
+from six.moves import range
 
 DEBUG = 0
 
@@ -50,7 +53,7 @@ _WINDOW2_options = (
     ("sheet_selected", 0),
     # "sheet_visible" appears to be merely a clone of "sheet_selected".
     # The real thing is the visibility attribute from the BOUNDSHEET record.
-    ("sheet_visible", 0), 
+    ("sheet_visible", 0),
     ("show_in_page_break_preview", 0),
     )
 
@@ -66,7 +69,7 @@ _WINDOW2_options = (
 # <p>WARNING: You don't call this class yourself. You access Sheet objects via the Book object that
 # was returned when you called xlrd.open_workbook("myfile.xls").</p>
 
-    
+
 class Sheet(BaseObject):
     ##
     # Name of sheet.
@@ -187,13 +190,13 @@ class Sheet(BaseObject):
     # no ROW record for that row.
     # From the <i>optional</i> DEFAULTROWHEIGHT record.
     default_additional_space_below = None
-    
+
     ##
     # Visibility of the sheet. 0 = visible, 1 = hidden (can be unhidden
     # by user -- Format/Sheet/Unhide), 2 = "very hidden" (can be unhidden
     # only by VBA macro).
     visibility = 0
-    
+
     ##
     # A 256-element tuple corresponding to the contents of the GCW record for this sheet.
     # If no such record, treat as all bits zero.
@@ -244,10 +247,10 @@ class Sheet(BaseObject):
         self.gridline_colour_rgb = None # pre-BIFF8
         self.cached_page_break_preview_mag_factor = 0
         self.cached_normal_view_mag_factor = 0
-        
+
         #### Don't initialise this here, use class attribute initialisation.
-        #### self.gcw = (0, ) * 256 #### 
-        
+        #### self.gcw = (0, ) * 256 ####
+
         if self.biff_version >= 80:
             self.utter_max_rows = 65536
         else:
@@ -311,7 +314,7 @@ class Sheet(BaseObject):
     def row(self, rowx):
         return [
             self.cell(rowx, colx)
-            for colx in xrange(self.ncols)
+            for colx in range(self.ncols)
             ]
 
     ##
@@ -344,7 +347,7 @@ class Sheet(BaseObject):
             end_colx += nc
         return [
             self.cell(rowx, colx)
-            for colx in xrange(start_colx, end_colx)
+            for colx in range(start_colx, end_colx)
             ]
 
     ##
@@ -361,7 +364,7 @@ class Sheet(BaseObject):
             end_rowx += nr
         return [
             self.cell(rowx, colx)
-            for rowx in xrange(start_rowx, end_rowx)
+            for rowx in range(start_rowx, end_rowx)
             ]
 
     ##
@@ -378,7 +381,7 @@ class Sheet(BaseObject):
             end_rowx += nr
         return [
             self._cell_values[rowx][colx]
-            for rowx in xrange(start_rowx, end_rowx)
+            for rowx in range(start_rowx, end_rowx)
             ]
 
     ##
@@ -395,7 +398,7 @@ class Sheet(BaseObject):
             end_rowx += nr
         return [
             self._cell_types[rowx][colx]
-            for rowx in xrange(start_rowx, end_rowx)
+            for rowx in range(start_rowx, end_rowx)
             ]
 
     ##
@@ -444,14 +447,14 @@ class Sheet(BaseObject):
             xce = XL_CELL_EMPTY
             nc = self.ncols
             if self.dont_use_array:
-                for _unused in xrange(self.nrows, nr):
+                for _unused in range(self.nrows, nr):
                     scta([xce] * nc)
                     scva([''] * nc)
                     if fmt_info:
                         scxa([-1] * nc)
             else:
                 aa = array_array
-                for _unused in xrange(self.nrows, nr):
+                for _unused in range(self.nrows, nr):
                     scta(aa('B', [xce]) * nc)
                     scva([''] * nc)
                     if fmt_info:
@@ -469,7 +472,7 @@ class Sheet(BaseObject):
         s_dont_use_array = self.dont_use_array
         s_fmt_info = self.formatting_info
         totrowlen = 0
-        for rowx in xrange(self.nrows):
+        for rowx in range(self.nrows):
             trow = s_cell_types[rowx]
             rlen = len(trow)
             totrowlen += rlen
@@ -487,9 +490,8 @@ class Sheet(BaseObject):
         self._fix_ragged_rows_time = time.time() - t0
         if 0 and self.nrows:
             avgrowlen = float(totrowlen) / self.nrows
-            print >> self.logfile, \
-                "sheet %d: avg row len %.1f; max row len %d" \
-                % (self.number, avgrowlen, self.ncols)
+            print("sheet %d: avg row len %.1f; max row len %d" \
+                % (self.number, avgrowlen, self.ncols), file=self.logfile)
 
     def tidy_dimensions(self):
         if self.verbosity >= 3:
@@ -539,10 +541,10 @@ class Sheet(BaseObject):
                 if self.formatting_info:
                     self._cell_xf_indexes[rowx][colx] = xf_index
             except:
-                print >> self.logfile, "put_cell", rowx, colx
+                print("put_cell", rowx, colx, file=self.logfile)
                 raise
         except:
-            print >> self.logfile, "put_cell", rowx, colx
+            print("put_cell", rowx, colx, file=self.logfile)
             raise
 
     def put_blank_cell(self, rowx, colx, xf_index):
@@ -561,10 +563,10 @@ class Sheet(BaseObject):
                 self._cell_values[rowx][colx] = value
                 self._cell_xf_indexes[rowx][colx] = xf_index
             except:
-                print >> self.logfile, "put_cell", rowx, colx
+                print("put_cell", rowx, colx, file=self.logfile)
                 raise
         except:
-            print >> self.logfile, "put_cell", rowx, colx
+            print("put_cell", rowx, colx, file=self.logfile)
             raise
 
     def put_number_cell(self, rowx, colx, value, xf_index):
@@ -583,10 +585,10 @@ class Sheet(BaseObject):
                 if self.formatting_info:
                     self._cell_xf_indexes[rowx][colx] = xf_index
             except:
-                print >> self.logfile, "put_number_cell", rowx, colx
+                print("put_number_cell", rowx, colx, file=self.logfile)
                 raise
         except:
-            print >> self.logfile, "put_number_cell", rowx, colx
+            print("put_number_cell", rowx, colx, file=self.logfile)
             raise
 
     # === Methods after this line neither know nor care about how cells are stored.
@@ -645,7 +647,7 @@ class Sheet(BaseObject):
                 mulrk_row, mulrk_first = local_unpack('<HH', data[0:4])
                 mulrk_last, = local_unpack('<H', data[-2:])
                 pos = 4
-                for colx in xrange(mulrk_first, mulrk_last+1):
+                for colx in range(mulrk_first, mulrk_last+1):
                     xf_index, = local_unpack('<H', data[pos:pos+2])
                     d = unpack_RK(data[pos+2:pos+6])
                     pos += 6
@@ -656,10 +658,9 @@ class Sheet(BaseObject):
                 if not fmt_info: continue
                 rowx, bits1, bits2 = local_unpack('<H4xH4xi', data[0:16])
                 if not(0 <= rowx < self.utter_max_rows):
-                    print >> self.logfile, \
-                        "*** NOTE: ROW record has row index %d; " \
+                    print("*** NOTE: ROW record has row index %d; " \
                         "should have 0 <= rowx < %d -- record ignored!" \
-                        % (rowx, self.utter_max_rows)
+                        % (rowx, self.utter_max_rows), file=self.logfile)
                     continue
                 r = Rowinfo()
                 # Using upkbits() is far too slow on a file
@@ -697,7 +698,7 @@ class Sheet(BaseObject):
                         "**ROW %d %d %d\n",
                         self.number, rowx, r.xf_index)
                 if blah_rows:
-                    print >> self.logfile, 'ROW', rowx, bits1, bits2
+                    print('ROW', rowx, bits1, bits2, file=self.logfile)
                     r.dump(self.logfile,
                         header="--- sh #%d, rowx=%d ---" % (self.number, rowx))
             elif rc & 0xff == XL_FORMULA: # 06, 0206, 0406
@@ -777,15 +778,14 @@ class Sheet(BaseObject):
                 c = Colinfo()
                 first_colx, last_colx, c.width, c.xf_index, flags \
                     = local_unpack("<HHHHH", data[:10])
-                #### Colinfo.width is denominated in 256ths of a character, 
-                #### *not* in characters. 
+                #### Colinfo.width is denominated in 256ths of a character,
+                #### *not* in characters.
                 if not(0 <= first_colx <= last_colx <= 256):
                     # Note: 256 instead of 255 is a common mistake.
                     # We silently ignore the non-existing 257th column in that case.
-                    print >> self.logfile, \
-                        "*** NOTE: COLINFO record has first col index %d, last %d; " \
+                    print("*** NOTE: COLINFO record has first col index %d, last %d; " \
                         "should have 0 <= first <= last <= 255 -- record ignored!" \
-                        % (first_colx, last_colx)
+                        % (first_colx, last_colx), file=self.logfile)
                     del c
                     continue
                 upkbits(c, flags, (
@@ -796,7 +796,7 @@ class Sheet(BaseObject):
                     ( 8, 0x0700, 'outline_level'),
                     (12, 0x1000, 'collapsed'),
                     ))
-                for colx in xrange(first_colx, last_colx+1):
+                for colx in range(first_colx, last_colx+1):
                     if colx > 255: break # Excel does 0 to 256 inclusive
                     self.colinfo_map[colx] = c
                     if 0:
@@ -812,12 +812,12 @@ class Sheet(BaseObject):
                     c.dump(self.logfile, header='===')
             elif rc == XL_DEFCOLWIDTH:
                 self.defcolwidth, = local_unpack("<H", data[:2])
-                if 0: print >> self.logfile, 'DEFCOLWIDTH', self.defcolwidth
+                if 0: print('DEFCOLWIDTH', self.defcolwidth, file=self.logfile)
             elif rc == XL_STANDARDWIDTH:
                 if data_len != 2:
-                    print >> self.logfile, '*** ERROR *** STANDARDWIDTH', data_len, repr(data)
+                    print('*** ERROR *** STANDARDWIDTH', data_len, repr(data), file=self.logfile)
                 self.standardwidth, = local_unpack("<H", data[:2])
-                if 0: print >> self.logfile, 'STANDARDWIDTH', self.standardwidth
+                if 0: print('STANDARDWIDTH', self.standardwidth, file=self.logfile)
             elif rc == XL_GCW:
                 if not fmt_info: continue # useless w/o COLINFO
                 assert data_len == 34
@@ -825,26 +825,26 @@ class Sheet(BaseObject):
                 iguff = unpack("<8i", data[2:34])
                 gcw = []
                 for bits in iguff:
-                    for j in xrange(32):
+                    for j in range(32):
                         gcw.append(bits & 1)
                         bits >>= 1
                 self.gcw = tuple(gcw)
                 if 0:
-                    showgcw = "".join(map(lambda x: "F "[x], gcw)).rstrip().replace(' ', '.')
-                    print "GCW:", showgcw
+                    showgcw = "".join(["F "[x] for x in gcw]).rstrip().replace(' ', '.')
+                    print("GCW:", showgcw)
             elif rc == XL_BLANK:
                 if not fmt_info: continue
                 rowx, colx, xf_index = local_unpack('<HHH', data[:6])
-                if 0: print >> self.logfile, "BLANK", rowx, colx, xf_index
+                if 0: print("BLANK", rowx, colx, xf_index, file=self.logfile)
                 self_put_blank_cell(rowx, colx, xf_index)
             elif rc == XL_MULBLANK: # 00BE
                 if not fmt_info: continue
                 mul_row, mul_first = local_unpack('<HH', data[0:4])
                 mul_last, = local_unpack('<H', data[-2:])
                 if 0:
-                    print >> self.logfile, "MULBLANK", mul_row, mul_first, mul_last
+                    print("MULBLANK", mul_row, mul_first, mul_last, file=self.logfile)
                 pos = 4
-                for colx in xrange(mul_first, mul_last+1):
+                for colx in range(mul_first, mul_last+1):
                     xf_index, = local_unpack('<H', data[pos:pos+2])
                     pos += 2
                     self_put_blank_cell(mul_row, colx, xf_index)
@@ -868,7 +868,7 @@ class Sheet(BaseObject):
                         )
             elif rc == XL_EOF:
                 DEBUG = 0
-                if DEBUG: print >> self.logfile, "SHEET.READ: EOF"
+                if DEBUG: print("SHEET.READ: EOF", file=self.logfile)
                 eof_found = 1
                 break
             elif rc == XL_OBJ:
@@ -876,14 +876,13 @@ class Sheet(BaseObject):
             elif rc in bofcodes: ##### EMBEDDED BOF #####
                 version, boftype = local_unpack('<HH', data[0:4])
                 if boftype != 0x20: # embedded chart
-                    print >> self.logfile, \
-                        "*** Unexpected embedded BOF (0x%04x) at offset %d: version=0x%04x type=0x%04x" \
-                        % (rc, bk._position - data_len - 4, version, boftype)
+                    print("*** Unexpected embedded BOF (0x%04x) at offset %d: version=0x%04x type=0x%04x" \
+                        % (rc, bk._position - data_len - 4, version, boftype), file=self.logfile)
                 while 1:
                     code, data_len, data = bk.get_record_parts()
                     if code == XL_EOF:
                         break
-                if DEBUG: print >> self.logfile, "---> found EOF"
+                if DEBUG: print("---> found EOF", file=self.logfile)
             elif rc == XL_COUNTRY:
                 bk.handle_country(data)
             elif rc == XL_LABELRANGES:
@@ -899,13 +898,13 @@ class Sheet(BaseObject):
                 row1x, rownx, col1x, colnx, array_flags, tokslen = \
                     local_unpack("<HHBBBxxxxxH", data[:14])
                 if blah_formulas:
-                    print "ARRAY:", row1x, rownx, col1x, colnx, array_flags
+                    print("ARRAY:", row1x, rownx, col1x, colnx, array_flags)
                     dump_formula(bk, data[14:], tokslen, bv, reldelta=0, blah=1)
             elif rc == XL_SHRFMLA:
                 row1x, rownx, col1x, colnx, nfmlas, tokslen = \
                     local_unpack("<HHBBxBH", data[:10])
                 if blah_formulas:
-                    print "SHRFMLA (main):", row1x, rownx, col1x, colnx, nfmlas
+                    print("SHRFMLA (main):", row1x, rownx, col1x, colnx, nfmlas)
                     decompile_formula(bk, data[10:], tokslen, reldelta=0, blah=1)
             elif rc == XL_CONDFMT:
                 if not fmt_info: continue
@@ -1046,7 +1045,7 @@ class Sheet(BaseObject):
                 # 9 0200H 0 = Sheet not selected 1 = Sheet selected (BIFF5-BIFF8)
                 # 10 0400H 0 = Sheet not visible 1 = Sheet visible (BIFF5-BIFF8)
                 # 11 0800H 0 = Show in normal view 1 = Show in page break preview (BIFF8)
-                # The freeze flag specifies, if a following PANE record (6.71) describes unfrozen or frozen panes.                    
+                # The freeze flag specifies, if a following PANE record (6.71) describes unfrozen or frozen panes.
                 for attr, _unused_defval in _WINDOW2_options:
                     setattr(self, attr, options & 1)
                     options >>= 1
@@ -1096,9 +1095,9 @@ class Sheet(BaseObject):
     # Note that it is possible to find out the width that will be used to display
     # columns with no cell information e.g. column IV (colx=255).
     # @return The column width that will be used for displaying
-    # the given column by Excel, in units of 1/256th of the width of a 
+    # the given column by Excel, in units of 1/256th of the width of a
     # standard character (the digit zero in the first font).
-    
+
     def computed_column_width(self, colx):
         self.req_fmt_info()
         if self.biff_version >= 80:
@@ -1123,8 +1122,8 @@ class Sheet(BaseObject):
         if self.defcolwidth is not None:
             return self.defcolwidth * 256
         return 8 * 256 # 8 is what Excel puts in a DEFCOLWIDTH record
-                
-                
+
+
 
 # === helpers ===
 

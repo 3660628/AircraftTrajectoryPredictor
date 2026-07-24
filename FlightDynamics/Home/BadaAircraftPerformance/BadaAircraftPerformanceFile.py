@@ -4,25 +4,25 @@
 @author: PASTOR Robert
 
         Written By:
-                Robert PASTOR 
+                Robert PASTOR
                 @Email: < robert [--DOT--] pastor0691 (--AT--) orange [--DOT--] fr >
 
-        http://trajectoire-predict.monsite-orange.fr/ 
-        Copyright 2015 Robert PASTOR 
+        http://trajectoire-predict.monsite-orange.fr/
+        Copyright 2015 Robert PASTOR
 
         This program is free software; you can redistribute it and/or modify
         it under the terms of the GNU General Public License as published by
         the Free Software Foundation; either version 3 of the License, or
         (at your option) any later version.
- 
+
         This program is distributed in the hope that it will be useful,
         but WITHOUT ANY WARRANTY; without even the implied warranty of
         MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
         GNU General Public License for more details.
- 
+
         You should have received a copy of the GNU General Public License
         along with this program.  If not, see <http://www.gnu.org/licenses/>.
-        
+
 '''
 
 
@@ -37,22 +37,22 @@ L - light
 '''
 wakeTurbulenceCategoryTypes = ['H','M','L']
 
-re_f_float_neg = re.compile('(-?[0-9.]*)(-\d\d\d)')
+re_f_float_neg = re.compile(r'(-?[0-9.]*)(-\d\d\d)')
 def fortran_float(input_string):
     """
     Return a float of the input string, just like `float(input_string)`,
-    but allowing for Fortran's string formatting to screw it up when 
+    but allowing for Fortran's string formatting to screw it up when
     you have very small numbers (like 0.31674-103 instead of 0.31674E-103 )
     """
     try:
         fl = float(input_string)
-    except ValueError,e:
+    except ValueError as e:
         match = re_f_float_neg.match(input_string.strip())
         if match:
             processed_string = match.group(1)+'E'+match.group(2)
             fl = float(processed_string)
         else:
-            print "Trying to find number from ",input_string
+            print("Trying to find number from ",input_string)
             raise e
     return fl
 
@@ -68,17 +68,18 @@ class AircraftPerformance(object):
     EngineLine = 15
     FuelConsumptionLine = 18
     GroundMovementLine = 21
-    
+
     filePath = ''
     dataLines = {}
-    
+
     def __init__(self, aircraftPerformanceFilePath):
         self.className = self.__class__.__name__
 
         self.filePath = aircraftPerformanceFilePath
+        self.dataLines = {}
         if self.exists():
             self.read()
-            
+
     def exists(self):
         if os.path.isfile(self.filePath):
             #print self.className + ' : Performance file= ' + self.filePath + " exists"
@@ -86,8 +87,8 @@ class AircraftPerformance(object):
         else:
             raise ValueError(self.className +": BADA Performance File not found: "+self.filePath)
         return False
-    
-    
+
+
     def read(self):
         try:
             dataLineIndex = 0
@@ -102,7 +103,7 @@ class AircraftPerformance(object):
             f.close()
         except:
             raise ValueError(self.className + ': error while reading file = ' + self.filePath)
-        
+
     def getNumberOfEngines(self):
         try:
             if len(self.dataLines)>0:
@@ -119,11 +120,11 @@ class AircraftPerformance(object):
                 engineType = str(self.dataLines[self.AircraftTypeLine]).split()[4]
             # check that engine type is known
             return engineType
-            
+
         except:
             raise ValueError("BadaPerformanceFile: error while reading engine type")
         return engineType
-    
+
     def getWakeTurbulenceCategory(self):
         wakeTurbulenceCategory = ''
         try:
@@ -135,8 +136,8 @@ class AircraftPerformance(object):
                 raise ValueError('Bada PerformanceFile: unkown wake turbulence category'+wakeTurbulenceCategory)
         except:
             raise ValueError('BadaPerformanceFile: error while reading wake turbulence category')
-        return wakeTurbulenceCategory      
-    
+        return wakeTurbulenceCategory
+
     def getReferenceMassTons(self):
         try:
             if len(self.dataLines)>0:
@@ -145,7 +146,7 @@ class AircraftPerformance(object):
         except:
             raise ValueError("BadaPerformanceFile: error while reading reference mass in Tons")
         return 0.0
-    
+
     def getMinimumMassTons(self):
         try:
             if len(self.dataLines)>0:
@@ -154,7 +155,7 @@ class AircraftPerformance(object):
         except:
             raise ValueError("BadaPerformanceFile: error while reading minimum mass in Tons")
         return 0.0
-    
+
     def getMaximumMassTons(self):
         try:
             if len(self.dataLines)>0:
@@ -163,7 +164,7 @@ class AircraftPerformance(object):
         except:
             raise ValueError("BadaPerformanceFile: error while reading Maximum mass in Tons")
         return 0.
-    
+
     def getMaximumPayLoadMassKilograms(self):
         try:
             if len(self.dataLines)>0:
@@ -172,9 +173,9 @@ class AircraftPerformance(object):
         except:
             raise ValueError("BadaPerformanceFile: error while reading Max PayLoad mass in Tons")
         return 0.
-    
+
     '''==============================Envelope ============================================='''
-   
+
     def getVmoCasKnots(self):
         try:
             if len(self.dataLines)>0:
@@ -183,7 +184,7 @@ class AircraftPerformance(object):
         except:
             raise ValueError("BadaPerformanceFile: error while reading Vmo Cas Knots")
         return 0.0
-    
+
     def getMaxOpMachNumber(self):
         try:
             if len(self.dataLines)>0:
@@ -201,9 +202,9 @@ class AircraftPerformance(object):
         except:
             raise ValueError("BadaPerformanceFile: error while reading Max Operational Altitude in Feet")
         return 0.0
-            
+
     '''=============== Aero Dynamics ==================='''
-   
+
     def getWingAreaSurfaceSquareMeters(self):
         try:
             if len(self.dataLines)>0:
@@ -211,7 +212,7 @@ class AircraftPerformance(object):
         except:
             raise ValueError("BadaPerformanceFile: error while reading Wing Area Surface Square Meters")
         return 0.
-            
+
     ''' =================================== '''
     def getTakeOffLengthMeters(self):
         assert(not(self.GroundMovementLine is None)) and (self.GroundMovementLine>0)
@@ -224,7 +225,7 @@ class AircraftPerformance(object):
         except Exception as e:
             raise ValueError("BadaPerformanceFile: error while reading Ground Movement Take Off Length {0}".format(e))
         return 0.0
-                
+
     def getLandingLengthMeters(self):
         '''
         Ground Movement Block
@@ -249,9 +250,9 @@ class AircraftPerformance(object):
         except Exception as e:
             raise ValueError("BadaPerformanceFile: error while reading Ground Movement Landing Length {0}".format(e))
         return 0.0
-    
+
     '''======== Configuration Characteristics ===================='''
-   
+
     def getVstallKcasKnots(self):
         VstallKcasKnots = {}
         #print self.className + ': get Cruise Vstall KCAS'
@@ -266,9 +267,9 @@ class AircraftPerformance(object):
         except Exception as e:
             raise ValueError('BadaPerformanceFile: error while reading V Stall Speeds {0}'.format(e))
         return VstallKcasKnots
-    
+
     def getMaxClimbThrustCoeff(self, index):
-        
+
         assert (isinstance(index, int) and index >= 0 and index <= 5)
         assert(not(self.EngineLine is None)) and (self.EngineLine > 0)
 
@@ -279,10 +280,10 @@ class AircraftPerformance(object):
         except Exception as e:
             raise ValueError('BadaPerformanceFile: error while reading Max CLimb Thrust Coeff {0}'.format(e))
         return 0.0
-    
-    
+
+
     def getDescentThrustCoeff(self, index):
-        
+
         assert (isinstance(index, int) and index >= 0 and index <= 5)
         assert(not(self.EngineLine is None)) and (self.EngineLine > 0)
 
@@ -293,13 +294,13 @@ class AircraftPerformance(object):
         except Exception as e:
             raise ValueError('BadaPerformanceFile: error while reading Max CLimb Thrust Coeff {0}'.format(e))
         return 0.0
-           
-           
+
+
     def getDragCoeff(self):
         '''
-        Specifically, five different configurations are specified with a stall speed 
+        Specifically, five different configurations are specified with a stall speed
         [(Vstall)i ] and configuration threshold altitude [Hmax, i ] given for each
-        
+
         CC n Phase  Name    Vstall(KCAS)    CD0          CD2        unused    /
         CD 1 CR   Clean     .13900E+03   .25954E-01   .25882E-01   .00000E+00 /
         CD 2 IC   1         .11300E+03   .28410E-01   .37646E-01   .00000E+00 /
@@ -325,7 +326,7 @@ class AircraftPerformance(object):
         DragCoeff['CD0'] = CD0
         DragCoeff['CD2'] = CD2
         return DragCoeff
-    
+
     def getLandingGearDragCoeff(self):
         '''
         CC       Gear                                                             /
@@ -335,12 +336,12 @@ class AircraftPerformance(object):
         try:
             if len(self.dataLines)>0:
                 line = self.ConfigurationCharacteristicsLine + 8
-                
+
                 return fortran_float(str(self.dataLines[line]).split()[3])
                     #print VstallKcas[key]
         except Exception as e:
             raise ValueError('BadaPerformanceFile: error while reading landing gear drag coeff {0}'.format(e))
-        
+
         return 0.0
 
     def getFuelConsumptionCoeff(self):
@@ -361,5 +362,5 @@ class AircraftPerformance(object):
                     #print VstallKcas[key]
         except Exception as e:
             raise ValueError('BadaPerformanceFile: error while reading fuel consumption coeff {0}'.format(e))
-        
+
         return FuelConsumptionCoeff

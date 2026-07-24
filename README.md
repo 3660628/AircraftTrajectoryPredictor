@@ -1,40 +1,64 @@
 # AircraftTrajectoryPredictor
-<h2> Purpose </h2>
-To compute a Jet Aircraft trajectory prediction based upon BADA<br>
-https://www.eurocontrol.int/services/bada
 
-<h2> Langage </h2>
-This software is written in Python 2.7.<br>
-https://www.python.org/
+AircraftTrajectoryPredictor 是一个基于 EUROCONTROL BADA 性能数据的喷气式飞机轨迹预测项目，可生成 Google Earth KML、垂直剖面和地面航迹 XLSX 文件。当前代码已迁移到 Python 3，并以 Python 3.12–3.14 为支持范围；核心示例已在 Python 3.14 下完成端到端验证。
 
-<h2> Outputs </h2>
-It allows to compute aircraft (jet) trajectories. 
-Three kind of outputs are generated: 
-<br>1) a Google Earth KML file
-<br>2) and two xlsx containing the vertical flight profile and the lateral profile.
-<br>
+## 数据与许可边界
 
-<h2> Inputs - Data Inputs </h2>
-<br> 1) a Way Point database
-<br> 2) a Run Way database
-<br> 3) an Airport database
+- `RunWays.csv` 与 `WayPoints.csv` 来源于 [OurAirports](https://ourairports.com/data/)，以公共领域数据发布；`Airports.csv` 是历史 OpenFlights 数据，适用 ODbL。详细来源与限制见 `FlightDynamics/Home/Environment/DATA_LICENSE.md`。
+- BADA（Base of Aircraft Data）由 EUROCONTROL 提供。BADA 模型、性能文件及其衍生数据不因本项目代码的开源许可而自动获得再分发许可。使用者必须自行取得相应的 BADA 使用权，并遵守 [EUROCONTROL BADA](https://www.eurocontrol.int/model/bada) 的许可条款。
+- 项目源代码按 GPL-3.0-or-later 声明；第三方数据和内嵌第三方组件各自适用其原有许可。
 
-<h2> Pre Requesites </h2>
-This software needs :
-<br>1) Numpy (http://www.numpy.org/)
-<br>2) XlsxWriter (https://xlsxwriter.readthedocs.org/)
+## 安装
 
-<h2> Web Page </h2>
-See some explanations about this software (in french):<br>
-http://trajectoire-predict.monsite-orange.fr/
+需要 Python 3.12 或更新版本（已配置测试 3.12、3.13 和 3.14）：
 
-<h2> Restrictions and Limitations </h2>
-1) only flights with departure and arrival airports are managed, hence inbounds or outbounds are not yet implemented <br>
-2) the arrival and the departure airport needs to have each a runway defined in the runways database
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+```
 
-<h3> Flight Plan </h3>
-A typical flight plan reads as follows:<br>
-ADEP/LFST/23-POGOL-DANAR-RESPO-DIJON-PIBAT-MOULINS-KUKOR-LARON-GUERE-BEBIX-LIMOGES-ADES/LFBD/11<br>
-where ADEP is the departure airport and ADES the destination, 23 being the departure runway and 11 the arrival runway.
+运行依赖为 NumPy、XlsxWriter 和迁移兼容层 `six`；开发工具为 pytest 和 Ruff。
 
+## 运行
 
+安装后可在任意工作目录使用控制台命令：
+
+```bash
+aircraft-trajectory   'ADEP/LFBO/32R-TOU-ALIVA-FISTO-LMG-AMB-ADES/LFPO/02'   --aircraft A320   --flight-level 310   --cruise-mach 0.78   --mass-kg 62000   --output-dir ./results
+```
+
+也可从仓库根目录运行模块入口：
+
+```bash
+PYTHONPATH=FlightDynamics python -m Home.cli --help
+PYTHONPATH=FlightDynamics python -m Home.cli --output-dir ./results
+```
+
+若已执行可编辑安装，则不需要设置 `PYTHONPATH`：
+
+```bash
+python -m Home.cli --output-dir ./results
+```
+
+未指定飞行计划时，CLI 使用 Toulouse–Paris Orly 示例。默认输出目录固定为包内 `Home/ResultsFiles`，不会随当前工作目录变化；`--output-dir` 会覆盖默认位置，目录不存在时自动创建。
+
+飞行计划格式示例：
+
+```text
+ADEP/LFST/23-POGOL-DANAR-RESPO-DIJON-PIBAT-MOULINS-KUKOR-LARON-GUERE-BEBIX-LIMOGES-ADES/LFBD/11
+```
+
+其中 `ADEP`/`ADES` 分别表示起飞机场和目的机场，机场代码后的值为跑道。
+
+## 测试与检查
+
+```bash
+python -m compileall -q FlightDynamics/Home
+python -m pytest
+ruff check FlightDynamics/Home/cli.py FlightDynamics/Home/OutputFiles
+```
+
+## 已知限制
+
+当前只处理同时具有起飞和到达机场的航班；入境或出境单向场景尚未完整实现。起飞和到达机场均需在跑道数据库中存在对应跑道。项目源自较早的 Python 2 代码库；虽然核心示例已通过端到端验证，其他机型、极端输入和所有历史航路仍需进一步建立数值基线。

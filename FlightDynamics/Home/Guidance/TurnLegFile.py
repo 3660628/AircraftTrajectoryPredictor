@@ -5,22 +5,22 @@ Created on 17 December 2014
 @author: PASTOR Robert
 
         Written By:
-                Robert PASTOR 
+                Robert PASTOR
                 @Email: < robert [--DOT--] pastor0691 (--AT--) orange [--DOT--] fr >
 
-        @http://trajectoire-predict.monsite-orange.fr/ 
-        @copyright: Copyright 2015 Robert PASTOR 
+        @http://trajectoire-predict.monsite-orange.fr/
+        @copyright: Copyright 2015 Robert PASTOR
 
         This program is free software; you can redistribute it and/or modify
         it under the terms of the GNU General Public License as published by
         the Free Software Foundation; either version 3 of the License, or
         (at your option) any later version.
- 
+
         This program is distributed in the hope that it will be useful,
         but WITHOUT ANY WARRANTY; without even the implied warranty of
         MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
         GNU General Public License for more details.
- 
+
         You should have received a copy of the GNU General Public License
         along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
@@ -86,11 +86,11 @@ class TurnLeg(Graph):
     ''' reverse the graph -> used for the turn leg build from end of descent glide slope '''
     reverse = False
     listOfAngleDegrees = []
-    
-    def __init__(self, 
-                 initialWayPoint, 
+
+    def __init__(self,
+                 initialWayPoint,
                  finalWayPoint,
-                 initialHeadingDegrees, 
+                 initialHeadingDegrees,
                  aircraft,
                  reverse=False):
         '''
@@ -98,17 +98,18 @@ class TurnLeg(Graph):
         initial Heading is the last heading of the previous great circle
         final way point is the next fix
         '''
-        
+
         Graph.__init__(self)
         self.className = self.__class__.__name__
-        
+        self.listOfAngleDegrees = []
+
         ''' link between time step of one second and 3 degrees per second turn rate '''
         ''' 3 degrees per second * 120 seconds = 360 degrees in 2 minutes '''
         self.BaseStepDegrees = 3.0
-        
+
         assert (reverse == True) or (reverse == False)
         self.reverse = reverse
-                
+
         ''' sanity check initialWayPoint '''''''''''
         assert (isinstance(initialWayPoint, WayPoint))
         self.initialWayPoint = initialWayPoint
@@ -122,27 +123,27 @@ class TurnLeg(Graph):
         assert (initialHeadingDegrees >= 0.0)
         assert (initialHeadingDegrees <= 360.0)
         self.initialHeadingDegrees = initialHeadingDegrees
-        
+
         ''' sanity check final Heading Degrees '''
         if reverse == True:
-            ''' build a turn backwards from last glide slope point to last fix ''' 
+            ''' build a turn backwards from last glide slope point to last fix '''
             ''' initial is first glide slope point and final is the last fix of the route '''
             self.finalHeadingDegrees = self.finalWayPoint.getBearingDegreesTo(self.initialWayPoint)
             self.finalHeadingDegrees = math.fmod ( self.finalHeadingDegrees + 180.0 , 360.0 )
         else:
             self.finalHeadingDegrees = initialWayPoint.getBearingDegreesTo(finalWayPoint)
-            
+
         ''' sanity checks '''
-        assert (self.finalHeadingDegrees >= 0.0) 
+        assert (self.finalHeadingDegrees >= 0.0)
         assert (self.finalHeadingDegrees <= 360.0)
-        
+
         ''' sanity check aircraft '''''''''''
         assert (isinstance(aircraft, BadaAircraft))
         self.aircraft = aircraft
-                
+
         ''' compute angle difference '''
         #print self.className + ': turn from= {0:.2f} degrees to {1:.2f} degrees'.format(self.initialHeadingDegrees, self.finalHeadingDegrees)
-        
+
         ''' default value - for turn angle steps '''
         self.stepDegrees = self.BaseStepDegrees # degrees
 
@@ -154,15 +155,15 @@ class TurnLeg(Graph):
             self.stepDegrees = - self.BaseStepDegrees
         else:
             self.stepDegrees = + self.BaseStepDegrees
-        
+
         strMsg = ': turn from= {0:.2f} degrees '.format(self.initialHeadingDegrees)
         strMsg += ' to {0:.2f} degrees'.format(self.finalHeadingDegrees)
-        strMsg += ' - turn step is= {0:.2f} degrees'.format(self.stepDegrees) 
-                                                
-        print self.className + strMsg
+        strMsg += ' - turn step is= {0:.2f} degrees'.format(self.stepDegrees)
+
+        print(self.className + strMsg)
         self.previousDistanceToArrivalAxisMeters = 0.0
-        
-    def buildTurnLeg(self, 
+
+    def buildTurnLeg(self,
                      deltaTimeSeconds,
                      elapsedTimeSeconds,
                      distanceStillToFlyMeters,
@@ -170,20 +171,20 @@ class TurnLeg(Graph):
                      finalHeadingDegrees = 0.0,
                      lastTurn = False,
                      bankAngleDegrees = 15.0):
-        
+
         ''' start building a set of turning legs from initial heading to final heading '''
         ''' heading changes according to an aircraft speed => radius of turn '''
         ''' for the last turn => final heading is the heading of run-way '''
         if lastTurn == True:
             self.finalHeadingDegrees = finalHeadingDegrees
-        
+
         ''' initial altitude '''
         altitudeMeanSeaLevelMeters = self.aircraft.getCurrentAltitudeSeaLevelMeters()
-        
+
         ''' if it is the last turn then need to reach the final way point => top of glide slope '''
         tasMetersPerSecond = self.aircraft.getCurrentTrueAirSpeedMetersSecond()
         tasKnots = tasMetersPerSecond * MeterPerSecond2Knots
-        
+
         ''' Radius = (tas*tas) / (gravity * tan(bank angle = 15 degrees)) '''
         radiusOfTurnMeters = (tasMetersPerSecond * tasMetersPerSecond) / (9.81 * math.tan(math.radians(bankAngleDegrees)))
         if ((2*radiusOfTurnMeters) > self.initialWayPoint.getDistanceMetersTo(self.finalWayPoint)):
@@ -197,42 +198,42 @@ class TurnLeg(Graph):
                                                speed_units = 'kt',
                                                alt_units = 'm' ) * Knot2MetersPerSecond
             tasKnots = tasMetersPerSecond * MeterPerSecond2Knots
-        
+
             ''' Radius = (tas*tas) / (gravity * tan(bank angle = 15 degrees)) '''
             radiusOfTurnMeters = (tasMetersPerSecond * tasMetersPerSecond) / (9.81 * math.tan(math.radians(bankAngleDegrees)))
-        
-        print self.className + ': tas= {0:.2f} knots - radius of turn= {1:.2f} meters - radius of turn= {2:.2f} nautics'.format(tasKnots, radiusOfTurnMeters, radiusOfTurnMeters*Meter2NauticalMiles)            
-        ''' index used to initialise the loop '''        
+
+        print(self.className + ': tas= {0:.2f} knots - radius of turn= {1:.2f} meters - radius of turn= {2:.2f} nautics'.format(tasKnots, radiusOfTurnMeters, radiusOfTurnMeters*Meter2NauticalMiles))
+        ''' index used to initialise the loop '''
         index = 0
-            
+
         ''' build a list that can be reversed afterwards '''
         turnLegList = []
-        
+
         ''' initial time management '''
         ''' 1.0 seconds delta time means THREE degrees turn every second '''
         elapsedTimeSeconds = elapsedTimeSeconds
-        
+
         ''' loop from initial heading to final heading '''
         continueTurning = True
         currentHeadingDegrees = self.initialHeadingDegrees
-        print self.className + ': initial heading= {0:.2f} degrees'.format(self.initialHeadingDegrees)
+        print(self.className + ': initial heading= {0:.2f} degrees'.format(self.initialHeadingDegrees))
         passedThrough360 = False
         endOfSimulation = False
         while ( (endOfSimulation == False) and (continueTurning == True)):
             ''' initial index - loop initialisation '''
             #print 'altitude= ' + str(altitudeMeanSeaLevelMeters) + ' meters'
-            
+
             ''' init the loop '''
             if index == 0:
                 ''' set initial way Point altitude '''
-                self.initialWayPoint.setAltitudeAboveSeaLevelMeters(altitudeMeanSeaLevelMeters)             
+                self.initialWayPoint.setAltitudeAboveSeaLevelMeters(altitudeMeanSeaLevelMeters)
                 ''' prepare for the next round '''
                 intermediateWayPoint = self.initialWayPoint
-            
+
             ''' aircraft fly '''
             endOfSimulation, deltaDistanceMeters , altitudeMeanSeaLevelMeters = self.aircraft.fly(
                                                                     elapsedTimeSeconds = elapsedTimeSeconds,
-                                                                    deltaTimeSeconds = deltaTimeSeconds , 
+                                                                    deltaTimeSeconds = deltaTimeSeconds ,
                                                                      distanceStillToFlyMeters = distanceStillToFlyMeters,
                                                                      currentPosition = intermediateWayPoint,
                                                                      distanceToLastFixMeters = distanceToLastFixMeters)
@@ -261,7 +262,7 @@ class TurnLeg(Graph):
                     else:
                         currentHeadingDegrees = math.fmod(currentHeadingDegrees, 360.0)
                         continueTurning = (currentHeadingDegrees <= self.finalHeadingDegrees)
-                        
+
             else:
                 ''' turning anti clock-wise => angle decreases '''
                 currentHeadingDegrees -= deltaHeadingDegrees
@@ -279,7 +280,7 @@ class TurnLeg(Graph):
                     else:
                         currentHeadingDegrees = math.fmod(currentHeadingDegrees + 360.0, 360.0)
                         continueTurning = (currentHeadingDegrees >= self.finalHeadingDegrees)
-                
+
             ''' define the name of the new way-point '''
             name = 'turn-pt-{0}-{1:.2f}-degrees'.format(index, currentHeadingDegrees)
             ''' patch do not define a name as it slows opening the KML file in Google Earth '''
@@ -288,10 +289,10 @@ class TurnLeg(Graph):
             ''' convert heading into bearing '''
             bearingDegrees = math.fmod ( currentHeadingDegrees + 180.0 , 360.0 ) - 180.0
             newIntermediateWayPoint = intermediateWayPoint.getWayPointAtDistanceBearing(
-                                                                                        Name = name, 
-                                                                                  DistanceMeters = deltaDistanceMeters, 
+                                                                                        Name = name,
+                                                                                  DistanceMeters = deltaDistanceMeters,
                                                                                   BearingDegrees = bearingDegrees)
-            
+
 #             if lastTurn == True:
 #                 arrivalTouchDownWayPoint = self.aircraft.getArrivalRunwayTouchDownWayPoint()
 #                 distanceToArrivalTouchDownMeters = newIntermediateWayPoint.getDistanceMetersTo(arrivalTouchDownWayPoint)
@@ -302,9 +303,9 @@ class TurnLeg(Graph):
 #                 distanceToArrivalRunwayAxis = newIntermediateWayPoint.getDistanceMetersTo(pointAlongRunwayAxis)
 #                 print self.className + ': distance to arrival runway axis= {0:.2f} meters'.format(distanceToArrivalRunwayAxis)
 #                 if (self.previousDistanceToArrivalAxisMeters > 1.0) and (distanceToArrivalRunwayAxis > self.previousDistanceToArrivalAxisMeters):
-#                     continueTurning = False 
+#                     continueTurning = False
 #                 self.previousDistanceToArrivalAxisMeters = distanceToArrivalRunwayAxis
-                
+
             newIntermediateWayPoint.setAltitudeAboveSeaLevelMeters(altitudeMeanSeaLevelMeters)
             newIntermediateWayPoint.setElapsedTimeSeconds(elapsedTimeSeconds)
             '''  28 March 2015 - final angle needs to be updated as the aircraft turns '''
@@ -319,7 +320,7 @@ class TurnLeg(Graph):
             turnLegList.append(newIntermediateWayPoint)
             ''' copy the intermediate '''
             intermediateWayPoint = newIntermediateWayPoint
-            
+
         ''' set name of last point '''
         name = 'turn-pt-{0}-{1:.2f}-degrees'.format(index, currentHeadingDegrees)
         newIntermediateWayPoint.setName(name)
@@ -332,30 +333,30 @@ class TurnLeg(Graph):
             ''' do not reverse it '''
             for point in turnLegList:
                 self.addVertex(point)
-        
+
         '''' print final heading  '''
-        print self.className + ': final heading= {0:.2f} degrees'.format(currentHeadingDegrees)
+        print(self.className + ': final heading= {0:.2f} degrees'.format(currentHeadingDegrees))
         return endOfSimulation
 
 
-    def buildSimulatedArrivalTurnLeg(self, 
+    def buildSimulatedArrivalTurnLeg(self,
                                      deltaTimeSeconds,
-                                     elapsedTimeSeconds = 0.0, 
+                                     elapsedTimeSeconds = 0.0,
                                      distanceStillToFlyMeters = 0.0,
                                      simulatedAltitudeSeaLevelMeters = 0.0,
                                      flightPathAngleDegrees = 3.0 ):
-        
-        ''' the simulated arrival turn leg is built backwards 
+
+        ''' the simulated arrival turn leg is built backwards
         from the start of the descending glide slope backwards to a distance as top of glide slope '''
-        
+
         ''' use base class that returns a list of angles in degrees '''
         ''' WARNING = 3 degrees per second => if delta time = 1 second then step Degrees = 3 degrees '''
         baseTurnLeg = BaseTurnLeg(self.initialHeadingDegrees, self.finalHeadingDegrees, self.stepDegrees)
         self.listOfAngleDegrees = baseTurnLeg.build()
-        
-        ''' index used to initialise the loop '''        
+
+        ''' index used to initialise the loop '''
         index = 0
-            
+
         ''' build a list that can be reversed afterwards '''
         turnLegList = []
         ''' initial altitude '''
@@ -363,40 +364,40 @@ class TurnLeg(Graph):
         ''' initial time management '''
         ''' 1.0 seconds delta time means THREE degrees turn every second '''
         elapsedTimeSeconds = elapsedTimeSeconds
-        
+
         ''' loop through the list of angles '''
         for angleDegrees in self.listOfAngleDegrees:
             ''' initial index - loop initialisation '''
             #print 'altitude= ' + str(altitudeMeanSeaLevelMeters) + ' meters'
-            
+
             ''' init the loop '''
             if index == 0:
                 ''' set initial way Point altitude '''
-                self.initialWayPoint.setAltitudeAboveSeaLevelMeters(altitudeMeanSeaLevelMeters)             
+                self.initialWayPoint.setAltitudeAboveSeaLevelMeters(altitudeMeanSeaLevelMeters)
                 ''' prepare for the next round '''
                 intermediateWayPoint = self.initialWayPoint
-            
+
             ''' aircraft fly '''
             trueAirspeedMeterSeconds = cas2tas(cas = self.aircraft.computeLandingStallSpeedCasKnots(),
                                                altitude = simulatedAltitudeSeaLevelMeters,
                                                temp = 'std',
                                                speed_units = 'kt',
                                                alt_units = 'm' ) * Knot2MetersPerSecond
-            deltaDistanceMeters = trueAirspeedMeterSeconds * deltaTimeSeconds 
+            deltaDistanceMeters = trueAirspeedMeterSeconds * deltaTimeSeconds
             altitudeMeanSeaLevelMeters = altitudeMeanSeaLevelMeters + trueAirspeedMeterSeconds * math.sin(math.radians(flightPathAngleDegrees))
             ''' update elapsed time '''
             elapsedTimeSeconds += deltaTimeSeconds
 
             ''' distance over flown for each degree - depends upon true air speed '''
             #print self.className + ': distance flown when 1 degrees of heading angle changes= '+ str(distanceMeters) + ' meters'
-                
+
             ''' define the name of the new way-point '''
             name = 'turn-pt-{0}-{1:.2f}-degrees'.format(index, angleDegrees)
             #print self.className + ' next way-point= ' + name
             ''' convert heading into bearing '''
             bearingDegrees = math.fmod ( angleDegrees + 180.0 , 360.0 ) - 180.0
-            newIntermediateWayPoint = intermediateWayPoint.getWayPointAtDistanceBearing(Name=name, 
-                                                                                  DistanceMeters=deltaDistanceMeters, 
+            newIntermediateWayPoint = intermediateWayPoint.getWayPointAtDistanceBearing(Name=name,
+                                                                                  DistanceMeters=deltaDistanceMeters,
                                                                                   BearingDegrees=bearingDegrees)
             newIntermediateWayPoint.setAltitudeAboveSeaLevelMeters(altitudeMeanSeaLevelMeters)
             newIntermediateWayPoint.setElapsedTimeSeconds(elapsedTimeSeconds)
@@ -408,8 +409,8 @@ class TurnLeg(Graph):
             turnLegList.append(newIntermediateWayPoint)
             ''' copy the intermediate '''
             intermediateWayPoint = newIntermediateWayPoint
-        
-         
+
+
         ''' reverse the list if needed => and build the route  '''
         if self.reverse == True:
             ''' reverse the order and build the graph '''
@@ -423,22 +424,22 @@ class TurnLeg(Graph):
             for point in turnLegList:
                 self.addVertex(index, point)
                 index += 1
-        
+
         ''''''''' print location of the last point of the route '''
         assert (self.getNumberOfVertices()>1)
         lastVertex = self.getVertex(self.getNumberOfVertices()-1)
         lastWayPoint = lastVertex.getWeight()
-        print 'location of the last point ' + str(lastWayPoint)
-        
-        
-    def buildNewSimulatedArrivalTurnLeg(self, 
+        print('location of the last point ' + str(lastWayPoint))
+
+
+    def buildNewSimulatedArrivalTurnLeg(self,
                                         deltaTimeSeconds,
-                                     elapsedTimeSeconds = 0.0, 
+                                     elapsedTimeSeconds = 0.0,
                                      distanceStillToFlyMeters = 0.0,
                                      simulatedAltitudeSeaLevelMeters = 660.0,
                                      flightPathAngleDegrees = 3.0 ,
                                      bankAngleDegrees = 5.0):
-        
+
         ''' if it is the last turn then need to reach the final way point => top of glide slope '''
         tasMetersPerSecond = cas2tas(cas = self.aircraft.computeLandingStallSpeedCasKnots(),
                                                altitude = simulatedAltitudeSeaLevelMeters,
@@ -446,12 +447,12 @@ class TurnLeg(Graph):
                                                speed_units = 'kt',
                                                alt_units = 'm' ) * Knot2MetersPerSecond
         tasKnots = tasMetersPerSecond * MeterPerSecond2Knots
-        
+
         ''' Radius = (tas*tas) / (gravity * tan(bank angle = 15 degrees)) '''
         radiusOfTurnMeters = (tasMetersPerSecond * tasMetersPerSecond) / (9.81 * math.tan(math.radians(bankAngleDegrees)))
-        print self.className + ': tas= {0:.2f} knots - radius of turn= {1:.2f} meters - radius of turn= {2:.2f} nautics'.format(tasKnots, radiusOfTurnMeters, radiusOfTurnMeters*Meter2NauticalMiles)            
- 
-        ''' index used to initialise the loop '''        
+        print(self.className + ': tas= {0:.2f} knots - radius of turn= {1:.2f} meters - radius of turn= {2:.2f} nautics'.format(tasKnots, radiusOfTurnMeters, radiusOfTurnMeters*Meter2NauticalMiles))
+
+        ''' index used to initialise the loop '''
         index = 0
         ''' build a list that can be reversed afterwards '''
         turnLegList = []
@@ -460,22 +461,22 @@ class TurnLeg(Graph):
         ''' initial time management '''
         ''' 1.0 seconds delta time means THREE degrees turn every second '''
         elapsedTimeSeconds = elapsedTimeSeconds
-        
+
         ''' loop from initial heading to final heading '''
         continueTurning = True
         currentHeadingDegrees = self.initialHeadingDegrees
-        print self.className + ': initial heading= {0:.2f} degrees'.format(self.initialHeadingDegrees)
+        print(self.className + ': initial heading= {0:.2f} degrees'.format(self.initialHeadingDegrees))
         passedThrough360 = False
 
         while (  continueTurning == True ):
-            
+
             ''' init the loop '''
             if index == 0:
                 ''' set initial way Point altitude '''
-                self.initialWayPoint.setAltitudeAboveSeaLevelMeters(altitudeMeanSeaLevelMeters)             
+                self.initialWayPoint.setAltitudeAboveSeaLevelMeters(altitudeMeanSeaLevelMeters)
                 ''' prepare for the next round '''
                 intermediateWayPoint = self.initialWayPoint
-    
+
             deltaDistanceMeters = tasMetersPerSecond * deltaTimeSeconds
             ''' compute delta heading '''
             deltaHeadingDegrees = math.degrees(math.atan(deltaDistanceMeters / radiusOfTurnMeters))
@@ -498,7 +499,7 @@ class TurnLeg(Graph):
                     else:
                         currentHeadingDegrees = math.fmod(currentHeadingDegrees, 360.0)
                         continueTurning = (currentHeadingDegrees <= self.finalHeadingDegrees)
-                        
+
             else:
                 ''' turning anti clock-wise => angle decreases '''
                 currentHeadingDegrees -= deltaHeadingDegrees
@@ -516,14 +517,14 @@ class TurnLeg(Graph):
                     else:
                         currentHeadingDegrees = math.fmod(currentHeadingDegrees + 360.0, 360.0)
                         continueTurning = (currentHeadingDegrees >= self.finalHeadingDegrees)
-                
+
             ''' define the name of the new way-point '''
             name = 'turn-pt-{0}-{1:.2f}-degrees'.format(index, currentHeadingDegrees)
             #print self.className + ' next way-point= ' + name
             ''' convert heading into bearing '''
             bearingDegrees = math.fmod ( currentHeadingDegrees + 180.0 , 360.0 ) - 180.0
-            newIntermediateWayPoint = intermediateWayPoint.getWayPointAtDistanceBearing(Name=name, 
-                                                                                  DistanceMeters=deltaDistanceMeters, 
+            newIntermediateWayPoint = intermediateWayPoint.getWayPointAtDistanceBearing(Name=name,
+                                                                                  DistanceMeters=deltaDistanceMeters,
                                                                                   BearingDegrees=bearingDegrees)
             newIntermediateWayPoint.setAltitudeAboveSeaLevelMeters(altitudeMeanSeaLevelMeters)
             newIntermediateWayPoint.setElapsedTimeSeconds(elapsedTimeSeconds)
@@ -537,7 +538,7 @@ class TurnLeg(Graph):
             turnLegList.append(newIntermediateWayPoint)
             ''' copy the intermediate '''
             intermediateWayPoint = newIntermediateWayPoint
-    
+
             ''' reverse the list if needed => and build the route  '''
         if self.reverse == True:
             ''' reverse the order and build the graph '''
@@ -548,91 +549,91 @@ class TurnLeg(Graph):
             ''' do not reverse it '''
             for point in turnLegList:
                 self.addVertex(point)
-        
+
 
 
 class Test_TurnLeg(unittest.TestCase):
 
     def test_TurnLeg(self):
 
-        print '==================== Turn Leg ==================== '+ time.strftime("%c")
+        print('==================== Turn Leg ==================== '+ time.strftime("%c"))
         atmosphere = Atmosphere()
         earth = Earth()
-        
+
         acBd = BadaAircraftDatabase()
         aircraftICAOcode = 'A320'
         assert acBd.read()
-        assert acBd.aircraftExists(aircraftICAOcode) 
+        assert acBd.aircraftExists(aircraftICAOcode)
         assert acBd.aircraftPerformanceFileExists(aircraftICAOcode)
-                
-        print '==================== aircraft found  ==================== '+ time.strftime("%c")
-        aircraft = BadaAircraft(ICAOcode = aircraftICAOcode, 
+
+        print('==================== aircraft found  ==================== '+ time.strftime("%c"))
+        aircraft = BadaAircraft(ICAOcode = aircraftICAOcode,
                                 aircraftFullName = acBd.getAircraftFullName(aircraftICAOcode),
                                 badaPerformanceFilePath = acBd.getAircraftPerformanceFile(aircraftICAOcode),
                                 atmosphere = atmosphere,
                                 earth = earth)
         aircraft.dump()
-                
-        print '==================== Get Airport ==================== '+ time.strftime("%c")
+
+        print('==================== Get Airport ==================== '+ time.strftime("%c"))
         airportsDB = AirportsDatabase()
         assert airportsDB.read()
-        
-        print '==================== Get Arrival Airport ==================== '+ time.strftime("%c")
+
+        print('==================== Get Arrival Airport ==================== '+ time.strftime("%c"))
         Lisbonne = airportsDB.getAirportFromICAOCode('LPPT')
-        print Lisbonne
-        
-        print '====================  find the run-ways ==================== '+ time.strftime("%c")
+        print(Lisbonne)
+
+        print('====================  find the run-ways ==================== '+ time.strftime("%c"))
         runWaysDatabase = RunWayDataBase()
         if runWaysDatabase.read():
-            print 'runways DB correctly read'
-            
-        print '====================  take off run-way ==================== '+ time.strftime("%c")
+            print('runways DB correctly read')
+
+        print('====================  take off run-way ==================== '+ time.strftime("%c"))
         arrivalRunway = runWaysDatabase.getFilteredRunWays(
-                                                           airportICAOcode = 'LPPT', 
+                                                           airportICAOcode = 'LPPT',
                                                            runwayName = '')
-        print arrivalRunway
-        
-        print '==================== Ground run ==================== '+ time.strftime("%c")
-        groundRun = GroundRunLeg(runway = arrivalRunway, 
+        print(arrivalRunway)
+
+        print('==================== Ground run ==================== '+ time.strftime("%c"))
+        groundRun = GroundRunLeg(runway = arrivalRunway,
                                  aircraft = aircraft,
                                  airport = Lisbonne)
-        
+
         touchDownWayPoint = groundRun.computeTouchDownWayPoint()
-        print touchDownWayPoint
+        print(touchDownWayPoint)
         groundRun.buildDepartureGroundRun(deltaTimeSeconds = 1.0,
                                           elapsedTimeSeconds = 0.0,
                                           distanceStillToFlyMeters = 0.0,
                                           distanceToLastFixMeters = 0.0)
-        print '==================== Climb Ramp ==================== '+ time.strftime("%c")
-        
+        print('==================== Climb Ramp ==================== '+ time.strftime("%c"))
+
         initialWayPoint = groundRun.getLastVertex().getWeight()
-    
+
         descentGlideSlope = DescentGlideSlope( runway   = arrivalRunway,
                                                 aircraft = aircraft,
                                                 arrivalAirport = Lisbonne ,
                                                 descentGlideSlopeDegrees = 3.0)
         ''' if there is a fix nearer to 5 nautics of the touch-down then limit size of simulated glide slope '''
-    
+
         descentGlideSlope.buildSimulatedGlideSlope(descentGlideSlopeSizeNautics = 5.0)
         descentGlideSlope.createKmlOutputFile()
-        
+
         firstGlideSlopeWayPoint = descentGlideSlope.getVertex(v=0).getWeight()
-    
-        print '==================== Climb Ramp ==================== '+ time.strftime("%c")
+
+        print('==================== Climb Ramp ==================== '+ time.strftime("%c"))
         initialWayPoint = groundRun.getLastVertex().getWeight()
-    
-        print ' ================== turn leg end =============== '
+
+        print(' ================== turn leg end =============== ')
         wayPointsDb = WayPointsDatabase()
         assert (wayPointsDb.read())
         Exona = wayPointsDb.getWayPoint('EXONA')
         Rosal = wayPointsDb.getWayPoint('ROSAL')
-    
-        print Rosal.getBearingDegreesTo(Exona) 
+
+        print(Rosal.getBearingDegreesTo(Exona))
         initialHeadingDegrees = arrivalRunway.getTrueHeadingDegrees()
-        
-        lastTurnLeg = TurnLeg( initialWayPoint = firstGlideSlopeWayPoint, 
+
+        lastTurnLeg = TurnLeg( initialWayPoint = firstGlideSlopeWayPoint,
                                finalWayPoint = Exona,
-                               initialHeadingDegrees = initialHeadingDegrees, 
+                               initialHeadingDegrees = initialHeadingDegrees,
                                aircraft = aircraft,
                                reverse = True)
         deltaTimeSeconds = 1.0
@@ -645,9 +646,8 @@ class Test_TurnLeg(unittest.TestCase):
         descentGlideSlope.addGraph(lastTurnLeg)
         #descentGlideSlope.createXlsxOutputFile()
         descentGlideSlope.createKmlOutputFile()
-        
-        print ' ================== turn leg end =============== '
+
+        print(' ================== turn leg end =============== ')
 
 if __name__ == '__main__':
     unittest.main()
-    

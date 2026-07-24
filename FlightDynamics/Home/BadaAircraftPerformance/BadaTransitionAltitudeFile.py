@@ -6,25 +6,25 @@ Created on 3 mai 2015
 @author: PASTOR Robert
 
         Written By:
-                Robert PASTOR 
+                Robert PASTOR
                 @Email: < robert [--DOT--] pastor0691 (--AT--) orange [--DOT--] fr >
 
-        @http://trajectoire-predict.monsite-orange.fr/ 
-        @copyright: Copyright 2015 Robert PASTOR 
+        @http://trajectoire-predict.monsite-orange.fr/
+        @copyright: Copyright 2015 Robert PASTOR
 
         This program is free software; you can redistribute it and/or modify
         it under the terms of the GNU General Public License as published by
         the Free Software Foundation; either version 3 of the License, or
         (at your option) any later version.
- 
+
         This program is distributed in the hope that it will be useful,
         but WITHOUT ANY WARRANTY; without even the implied warranty of
         MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
         GNU General Public License for more details.
- 
+
         You should have received a copy of the GNU General Public License
         along with this program.  If not, see <http://www.gnu.org/licenses/>.
-        
+
 '''
 
 import math
@@ -35,11 +35,11 @@ class TransitionAltitude(object):
     VCAS [m/s] and a Mach number, M, is defined to be the geo-potential pressure altitude at
     which VCAS and Mach represent the same TAS value
     '''
-    
+
     def __init__(self, engine):
         self.className = self.__class__.__name__
         self.engine = engine
-    
+
     def computeTransitionAltitudeFeet(self, VCasMeterSecond, Mach):
         '''
         The altitude at which the transition takes places is typically near 27.000 feet for most jets
@@ -50,7 +50,7 @@ class TransitionAltitude(object):
         '''
         where a0 is the ISA speed of sound at sea level = 340.29 m.s-1
         '''
-        a0 = 340.29 
+        a0 = 340.29
         '''
         deltaTrans : is the pressure ratio at the transition altitude
         '''

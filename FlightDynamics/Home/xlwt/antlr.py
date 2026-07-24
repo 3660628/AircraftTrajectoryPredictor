@@ -42,9 +42,12 @@ from __future__ import print_function
 ## End of contents of the ANTLR 2.7.7 LICENSE.txt ########################
 
 ## get sys module
+from __future__ import absolute_import
 import sys
 
-from .compat import long, basestring, int_types, xrange
+from .compat import int_types, xrange
+import six
+from six.moves import range
 
 ###xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx###
 ###                     global symbols                             ###
@@ -93,7 +96,7 @@ def ifelse(cond,_then,_else):
 def is_string_type(x):
     # return  (isinstance(x,str) or isinstance(x,unicode))
     # Simplify; xlwt doesn't support Python < 2.3
-    return isinstance(basestring)
+    return isinstance(six.string_types)
 
 def assert_string_type(x):
     assert is_string_type(x)
@@ -1582,12 +1585,12 @@ class BitSet(object):
 
     def __init__(self,data=None):
         if not data:
-            BitSet.__init__(self,[long(0)])
+            BitSet.__init__(self,[int(0)])
             return
         if isinstance(data,int):
-            BitSet.__init__(self,[long(data)])
+            BitSet.__init__(self,[int(data)])
             return
-        if isinstance(data,long):
+        if isinstance(data,int):
             BitSet.__init__(self,[data])
             return
         if not isinstance(data,list):
@@ -1602,7 +1605,7 @@ class BitSet(object):
     def __str__(self):
         bits = len(self.data) * BitSet.BITS
         s = ""
-        for i in xrange(0,bits):
+        for i in range(0,bits):
             if self.at(i):
                 s += "1"
             else:
@@ -1649,7 +1652,7 @@ class BitSet(object):
         mask = self.bitMask(bit)
         if i>=len(self.data):
             d = i - len(self.data) + 1
-            for x in xrange(0,d):
+            for x in range(0,d):
                 self.data.append(0)
             assert len(self.data) == i+1
         if on:
@@ -1677,12 +1680,12 @@ class BitSet(object):
 def illegalarg_ex(func):
     raise ValueError(
        "%s is only valid if parser is built for debugging" %
-       (func.func_name))
+       (func.__name__))
 
 def runtime_ex(func):
     raise RuntimeError(
        "%s is only valid if parser is built for debugging" %
-       (func.func_name))
+       (func.__name__))
 
 ###xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx###
 ###                       TokenBuffer                              ###
@@ -2074,7 +2077,7 @@ class LLkParser(Parser):
         if self.inputState.guessing > 0:
             guess = " [guessing]"
         print((ee + rname + guess))
-        for i in xrange(1,self.k+1):
+        for i in range(1,self.k+1):
             if i != 1:
                 print(", ")
             if self.LT(i) :
@@ -2801,7 +2804,7 @@ def make(*nodes):
     if not nodes:
         return None
 
-    for i in xrange(0,len(nodes)):
+    for i in range(0,len(nodes)):
         node = nodes[i]
         if node:
             assert isinstance(node,AST)
@@ -2811,7 +2814,7 @@ def make(*nodes):
     if root:
         root.setFirstChild(None)
 
-    for i in xrange(1,len(nodes)):
+    for i in range(1,len(nodes)):
         if not nodes[i]:
             continue
         if not root:
