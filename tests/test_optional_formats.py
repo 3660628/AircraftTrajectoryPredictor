@@ -2,13 +2,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pyarrow.parquet as pq
+import pytest
 from Home.Guidance.SimulationResultFile import SimulationResult, TrajectorySample
 from Home.Simulation.exporters import ParquetExporter
 from Home.Simulation.models import ExportContext, SimulationRequest
 
 
 def test_parquet_exporter_round_trip(tmp_path: Path) -> None:
+    pq = pytest.importorskip(
+        "pyarrow.parquet", reason="Parquet tests require the parquet extra"
+    )
     sample = TrajectorySample("TOU", 0.0, 43.6, 1.4, 1200.0, 90.0, 85.0, 25.0)
     result = SimulationResult(
         True,

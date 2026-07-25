@@ -62,7 +62,7 @@ jobs:
           FlightDynamics/Home/Research
           FlightDynamics/Home/Scenarios
           FlightDynamics/Home/Simulation
-          FlightDynamics/Home/UAV
+          FlightDynamics/Home/UAS
           FlightDynamics/Home/Guidance/SpeedScheduleFile.py
           FlightDynamics/Home/Guidance/SimulationResultFile.py
           FlightDynamics/Home/BadaAircraftPerformance/BadaParameterSetFile.py
