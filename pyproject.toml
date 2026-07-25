@@ -77,6 +77,7 @@ testpaths = [
 ]
 python_files = ["test_*.py"]
 pythonpath = ["FlightDynamics"]
+norecursedirs = ["FlightDynamics/Home/Bada381DataFiles"]
 markers = ["api: requires the optional FastAPI web dependencies"]
 
 [tool.ruff]

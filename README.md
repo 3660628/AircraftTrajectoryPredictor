@@ -6,6 +6,7 @@ AircraftTrajectoryPredictor 是一个基于 EUROCONTROL BADA 性能数据的喷�
 
 - `RunWays.csv` 与 `WayPoints.csv` 来源于 [OurAirports](https://ourairports.com/data/)，以公共领域数据发布；`Airports.csv` 是历史 OpenFlights 数据，适用 ODbL。详细来源与限制见 `FlightDynamics/Home/Environment/DATA_LICENSE.md`。
 - BADA（Base of Aircraft Data）由 EUROCONTROL 提供。发布的 wheel/sdist 明确排除 `*.OPF`、`*.APF`、`*.PTD`、`*.PTF` 与 `SYNONYM.NEW`；使用者必须自行取得相应使用权，并在本地按既有目录约定部署。BADA 不受本项目 GPL 许可覆盖，详见 [模型假设与数据边界](docs/MODEL_ASSUMPTIONS.md) 和 `THIRD_PARTY_NOTICES`。
+- `FlightDynamics/Home/Bada381DataFiles/ExternalDataLake/` 是本地、git-ignored 的研究数据湖，不随 Git、wheel 或 sdist 分发。其来源、角色、去重规则和验证方法见 [外部数据与统一 BADA 注册器](docs/EXTERNAL_DATA.md)。无许可证或受限 BADA 数据不得推定为可再分发。
 - 项目源代码按 GPL-3.0-or-later 声明；第三方数据和内嵌第三方组件各自适用其原有许可。
 
 ## 安装
@@ -56,6 +57,13 @@ ADEP/LFST/23-POGOL-DANAR-RESPO-DIJON-PIBAT-MOULINS-KUKOR-LARON-GUERE-BEBIX-LIMOG
 ```bash
 python -m compileall -q FlightDynamics/Home
 python -m pytest
+PYTHONPATH=FlightDynamics python -m pytest \
+  tests/test_bada_data_registry.py \
+  tests/test_external_data_catalog.py \
+  tests/test_performance_reference.py \
+  tests/test_pybada_reference.py \
+  tests/test_validate_bada_data_registry.py \
+  FlightDynamics/Home/Tests/test_bluesky_reference.py
 ruff check FlightDynamics/Home/cli.py FlightDynamics/Home/OutputFiles scripts
 python -m build
 python scripts/check_distribution.py dist/*.whl dist/*.tar.gz

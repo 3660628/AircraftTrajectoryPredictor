@@ -1,3 +1,5 @@
+import copy
+
 import numpy as np
 import pytest
 from Home.BadaAircraftPerformance.BadaParameterSetFile import BadaParameterSet
@@ -42,6 +44,16 @@ def test_parameter_set_is_immutable_and_digest_is_stable():
                                                  {"fuel_scale": 1.1}).digest
     with pytest.raises(TypeError):
         parameters.overlay["fuel_scale"] = 2.0
+
+
+def test_parameter_set_deepcopy_reuses_immutable_instance():
+    parameters = BadaParameterSet({"drag_scale": 1.0}, {"fuel_scale": 1.1})
+
+    copied = copy.deepcopy(parameters)
+
+    assert copied is parameters
+    assert copied.baseline is parameters.baseline
+    assert copied.overlay is parameters.overlay
 
 
 def test_calibration_recovers_synthetic_scale_without_bada():

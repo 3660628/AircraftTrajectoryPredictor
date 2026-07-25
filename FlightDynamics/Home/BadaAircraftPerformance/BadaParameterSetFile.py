@@ -47,6 +47,10 @@ class BadaParameterSet:
         ).encode("utf-8")
         return hashlib.sha256(payload).hexdigest()
 
+    def __deepcopy__(self, memo):
+        memo[id(self)] = self
+        return self
+
     def scale(self, name, value):
         return float(value) * self.effective[name]
 

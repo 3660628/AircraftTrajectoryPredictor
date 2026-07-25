@@ -20,3 +20,15 @@ def test_built_distribution_manifests() -> None:
         if (errors := MODULE.validate(artifact))
     }
     assert not failures
+
+
+def test_pytest_excludes_external_bada_data() -> None:
+    import tomllib
+
+    with Path("pyproject.toml").open("rb") as stream:
+        pytest_options = tomllib.load(stream)["tool"]["pytest"]["ini_options"]
+
+    excluded = pytest_options.get("norecursedirs", [])
+    assert "FlightDynamics/Home/Bada381DataFiles" in excluded
+    assert "FlightDynamics/Home/Tests" not in excluded
+    assert "tests" not in excluded
