@@ -185,6 +185,7 @@ def _normalization_source(tmp_path):
     return source, raw
 
 
+@pytest.mark.parquet
 def test_persistent_normalization_reuses_concurrent_winner(tmp_path, monkeypatch):
     source, raw = _normalization_source(tmp_path)
     persist = tmp_path / "normalized"
@@ -212,6 +213,7 @@ def test_persistent_normalization_reuses_concurrent_winner(tmp_path, monkeypatch
     assert json.loads((target / "metadata.json").read_text())["normalized_artifact"]
 
 
+@pytest.mark.parquet
 def test_persistent_normalization_rejects_inconsistent_concurrent_winner(tmp_path, monkeypatch):
     source, raw = _normalization_source(tmp_path)
     persist = tmp_path / "normalized"

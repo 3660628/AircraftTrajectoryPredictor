@@ -96,6 +96,7 @@ norecursedirs = ["FlightDynamics/Home/Bada381DataFiles"]
 addopts = ["--strict-markers"]
 markers = [
   "api: requires the optional FastAPI web dependencies",
+  "parquet: requires the optional pyarrow Parquet dependencies",
   "formula: verifies an isolated scientific formula or local numerical rule",
   "invariant: verifies a conservation, bound, monotonicity, or state invariant",
   "convergence: verifies numerical convergence order or refinement behavior",

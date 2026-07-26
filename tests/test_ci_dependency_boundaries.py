@@ -233,7 +233,35 @@ def test_core_ci_selection_excludes_optional_scientific_assets():
     assert "not local_raw" in workflow and "not local_bada" in workflow
     assert "not licensed_data" in workflow and "not external_oracle" in workflow
     core = workflow.split("scientific-synthetic:", 1)[0]
+    assert "not parquet" in core
     assert ".[dev,parquet]" not in core and ".[dev,web]" not in core
+
+
+def test_crazypad_parquet_tests_are_marked_and_run_with_the_extra():
+    config = Path("pyproject.toml").read_text(encoding="utf-8")
+    assert '"parquet: requires the optional pyarrow Parquet dependencies"' in config
+
+    test_file = Path("tests/uas/test_crazypad.py")
+    module = ast.parse(test_file.read_text(encoding="utf-8"), filename=str(test_file))
+    parquet_tests = {
+        test.name
+        for test in module.body
+        if isinstance(test, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and "parquet" in _pytest_marker_names(test)
+    }
+    assert parquet_tests == {
+        "test_persistent_normalization_reuses_concurrent_winner",
+        "test_persistent_normalization_rejects_inconsistent_concurrent_winner",
+    }
+
+    workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+    parquet = workflow.split("\n  parquet:", 1)[1].split("\n  distribution:", 1)[0]
+    assert 'python -m pip install -e ".[dev,parquet]"' in parquet
+    assert (
+        "python -m pytest tests/test_optional_formats.py tests/test_stage2_orchestration.py"
+        in parquet
+    )
+    assert "python -m pytest tests/uas/test_crazypad.py -m parquet" in parquet
 
 
 def test_observational_claim_workflow_uses_strict_complete_bundle_helper():
