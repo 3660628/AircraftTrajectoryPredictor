@@ -10,7 +10,6 @@ from types import SimpleNamespace
 
 import pytest
 from Home import cli
-from Home.api.schemas import SimulationRequest as ApiSimulationRequest
 from Home.Guidance.SimulationResultFile import SimulationResult
 from Home.Guidance.WayPointFile import WayPoint
 from Home.Scenarios import Scenario, ScenarioRepository, ScenarioValidationError
@@ -20,8 +19,6 @@ from Home.Simulation import (
     SimulationRequest,
     SimulationRunner,
 )
-from jsonschema import Draft202012Validator
-from pydantic import ValidationError
 
 
 def _legacy_result() -> SimulationResult:
@@ -127,25 +124,12 @@ def _uas_payload():
     }
 
 
-def test_uas_forbids_physics_across_schema_python_api_and_serializer():
+def test_uas_forbids_physics_in_domain_and_serializer():
     payload = _uas_payload()
-    schema_path = (
-        __import__("pathlib").Path(__file__).parents[1]
-        / "FlightDynamics/Home/Scenarios/schema/scenario-v1.schema.json"
-    )
-    validator = Draft202012Validator(json.loads(schema_path.read_text()))
-    assert list(validator.iter_errors(payload)) == []
     with_physics = json.loads(json.dumps(payload))
     with_physics["simulation"]["physics"] = {"mode": "legacy"}
-    assert list(validator.iter_errors(with_physics))
     with pytest.raises(ScenarioValidationError, match="do not accept"):
         Scenario.from_dict(with_physics)
-    with pytest.raises(ValidationError, match="do not accept physics"):
-        ApiSimulationRequest.model_validate({
-            "vehicle_family": "uas",
-            "uas": payload["simulation"]["uas"],
-            "physics": {"mode": "legacy"},
-        })
     scenario = Scenario.from_dict(payload)
     assert "physics" not in scenario.to_dict()["simulation"]
 
@@ -229,13 +213,7 @@ def test_scenario_legacy_pressure_key_reads_but_writes_new_name(tmp_path):
             },
             True,
         ),
-        (
-            {
-                "pressure_profile_mode": "standard_isa",
-                "delta_isa_kelvin": 1.0,
-            },
-            False,
-        ),
+        ({"pressure_profile_mode": "standard_isa", "delta_isa_kelvin": 1.0}, False),
         (
             {
                 "pressure_profile_mode": "standard_isa",
@@ -252,20 +230,13 @@ def test_scenario_legacy_pressure_key_reads_but_writes_new_name(tmp_path):
         ),
     ],
 )
-def test_atmosphere_contract_matches_schema_domain_and_api(atmosphere, valid):
+def test_atmosphere_contract_matches_domain(atmosphere, valid):
     payload = {
         "version": 1,
         "name": "atmosphere-contract",
         "route": "ABC",
         "simulation": {"physics": {"atmosphere": atmosphere}},
     }
-    schema_path = (
-        Path(__file__).parents[1]
-        / "FlightDynamics/Home/Scenarios/schema/scenario-v1.schema.json"
-    )
-    validator = Draft202012Validator(json.loads(schema_path.read_text()))
-    schema_valid = not list(validator.iter_errors(payload))
-
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", DeprecationWarning)
@@ -275,18 +246,7 @@ def test_atmosphere_contract_matches_schema_domain_and_api(atmosphere, valid):
     else:
         domain_valid = True
 
-    api_payload = {
-        "route": "ABC",
-        "physics": {"atmosphere": atmosphere},
-    }
-    try:
-        ApiSimulationRequest.model_validate(api_payload)
-    except ValidationError:
-        api_valid = False
-    else:
-        api_valid = True
-
-    assert (schema_valid, domain_valid, api_valid) == (valid, valid, valid)
+    assert domain_valid is valid
 
 def _synthetic_legacy_aircraft():
     from Home.BadaAircraftPerformance.BadaAircraftFile import BadaAircraft

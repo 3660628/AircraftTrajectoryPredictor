@@ -40,6 +40,53 @@ else:
     assert result.returncode == 0, result.stderr
 
 
+def test_core_physics_config_collects_without_web_dependencies():
+    script = r"""
+import importlib.abc
+import pytest
+import sys
+
+class BlockWebDependencies(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path, target=None):
+        if fullname in {"fastapi", "pydantic"} or fullname.startswith(("fastapi.", "pydantic.")):
+            raise ModuleNotFoundError(
+                "blocked optional web dependency", name=fullname.split(".", 1)[0]
+            )
+        return None
+
+sys.meta_path.insert(0, BlockWebDependencies())
+raise SystemExit(pytest.main(["--collect-only", "-q", "tests/test_physics_config.py"]))
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        check=False,
+        capture_output=True,
+        text=True,
+        env={"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_core_tests_do_not_import_home_api():
+    tests_root = Path(__file__).parent
+    violations = []
+    for test_file in tests_root.rglob("*.py"):
+        if tests_root / "api" in test_file.parents:
+            continue
+        module = ast.parse(test_file.read_text(encoding="utf-8"), filename=str(test_file))
+        for node in ast.walk(module):
+            if isinstance(node, ast.Import):
+                imported = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                imported = [node.module or ""]
+            else:
+                continue
+            if any(name == "Home.api" or name.startswith("Home.api.") for name in imported):
+                violations.append(f"{test_file.relative_to(tests_root)}:{node.lineno}")
+
+    assert violations == []
+
+
 def test_corrected_full_mission_tests_declare_local_bada_markers():
     test_file = Path(__file__).parent / "physics" / "test_corrected_full_mission.py"
     module = ast.parse(test_file.read_text(encoding="utf-8"))
