@@ -141,3 +141,7 @@ FlightDynamics/Home/UAS/PublicData/
 *.mcap
 *.binlog
 *.telemetry
+
+# User-state direct observational data lake
+observation-data/
+FlightDynamics/Home/ObservationData/

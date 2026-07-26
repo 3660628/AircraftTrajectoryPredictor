@@ -27,7 +27,7 @@ jobs:
       - name: Compile Python sources
         run: python -m compileall -q FlightDynamics/Home tests scripts
       - name: Run core tests
-        run: python -m pytest --ignore=tests/api
+        run: python -m pytest --ignore=tests/api -m "not local_bada and not licensed_data"
 
   scientific-fast-gate:
     name: Scientific fast gate (no licensed data)
@@ -45,7 +45,7 @@ jobs:
       - name: Run fast scientific layers without skips
         run: >-
           python -m pytest tests/physics tests/acceptance tests/test_scientific_baselines.py
-          -m "unit_formula or invariant or convergence or golden"
+          -m "(unit_formula or invariant or convergence or golden) and not local_bada and not licensed_data"
           --scientific-no-skip
 
   uas-sixdof-nightly:

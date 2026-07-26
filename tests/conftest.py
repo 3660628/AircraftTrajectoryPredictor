@@ -22,8 +22,9 @@ def pytest_collection_modifyitems(items):
     """Apply broad taxonomy by path while preserving explicit test markers."""
     for item in items:
         nodeid = item.nodeid.replace("\\", "/")
+        requires_local_bada = "local_bada" in item.keywords or "licensed_data" in item.keywords
         for prefix, markers in SCIENTIFIC_PATH_MARKERS.items():
-            if nodeid.startswith(prefix):
+            if nodeid.startswith(prefix) and not requires_local_bada:
                 for marker in markers:
                     item.add_marker(getattr(pytest.mark, marker))
         if "convergence" in nodeid or "refinement" in nodeid:

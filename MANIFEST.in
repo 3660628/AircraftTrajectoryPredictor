@@ -34,3 +34,7 @@ recursive-exclude FlightDynamics/Home/UAS/PublicData *
 recursive-exclude raw *
 recursive-exclude normalized *
 recursive-exclude overlays *
+
+include docs/civil-observation-data-sources.json
+recursive-exclude observation-data *
+recursive-exclude FlightDynamics/Home/ObservationData *

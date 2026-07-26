@@ -80,7 +80,7 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
     sources = value.get("sources")
     if not isinstance(sources, list) or not sources:
         raise AcquisitionError("sources must be non-empty")
-    sk = {
+    common = {
         "id",
         "kind",
         "title",
@@ -94,23 +94,51 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
         "limits",
         "notes",
     }
-    lk = {"spdx", "termsUrl", "attribution", "access", "runtime", "derivative", "redistribution"}
-    ik = {"path", "gitBlob", "sha256", "size", "mediaType"}
+    descriptor_keys = {
+        "dataType",
+        "evidenceGrade",
+        "observationLevel",
+        "automaticPass",
+        "sparseDiffSemantics",
+        "attribution",
+    }
+    license_keys = {
+        "spdx",
+        "termsUrl",
+        "attribution",
+        "access",
+        "runtime",
+        "derivative",
+        "redistribution",
+    }
+    github_item_keys = {"path", "gitBlob", "sha256", "size", "mediaType"}
+    release_item_keys = {"path", "assetId", "releaseId", "tag", "sha256", "size", "mediaType"}
     seen = set()
     for source in sources:
-        if not isinstance(source, dict) or set(source) != sk:
+        if not isinstance(source, dict) or set(source) not in (common, common | {"descriptor"}):
             raise AcquisitionError("source fields violate strict schema")
+        descriptor = source.get("descriptor")
+        if descriptor is not None:
+            if not isinstance(descriptor, dict) or set(descriptor) != descriptor_keys:
+                raise AcquisitionError(f"{source.get('id')}: invalid descriptor")
+            if (
+                descriptor["evidenceGrade"] != "direct-observational"
+                or descriptor["automaticPass"] is not False
+            ):
+                raise AcquisitionError(
+                    f"{source.get('id')}: observational evidence cannot automatically pass"
+                )
         sid = source["id"]
         if not isinstance(sid, str) or not sid or sid in seen:
             raise AcquisitionError(f"invalid source id: {sid!r}")
         seen.add(sid)
-        if source["kind"] not in {"github", "https"}:
+        if source["kind"] not in {"github", "github-release", "https"}:
             raise AcquisitionError(f"{sid}: invalid kind")
-        for name, length in (("revision", 40), ("tree", 40)):
+        for name in ("revision", "tree"):
             digest = source[name]
             if (
                 not isinstance(digest, str)
-                or len(digest) != length
+                or len(digest) != 40
                 or any(c not in "0123456789abcdef" for c in digest)
             ):
                 raise AcquisitionError(f"{sid}: invalid {name}")
@@ -123,10 +151,10 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
             or parsed.fragment
         ):
             raise AcquisitionError(f"{sid}: credential-free immutable HTTPS required")
-        if source["kind"] == "github" and parsed.netloc.lower() != "github.com":
+        if source["kind"] in {"github", "github-release"} and parsed.netloc.lower() != "github.com":
             raise AcquisitionError(f"{sid}: github.com required")
         license_ = source["license"]
-        if not isinstance(license_, dict) or set(license_) != lk:
+        if not isinstance(license_, dict) or set(license_) != license_keys:
             raise AcquisitionError(f"{sid}: invalid license")
         if any(
             license_[k] not in {"allowed", "prohibited", "unknown"}
@@ -136,9 +164,10 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
         include = source["include"]
         if not isinstance(include, list) or (source["download"] and not include):
             raise AcquisitionError(f"{sid}: invalid include")
+        item_keys = release_item_keys if source["kind"] == "github-release" else github_item_keys
         paths = set()
         for item in include:
-            if not isinstance(item, dict) or set(item) != ik:
+            if not isinstance(item, dict) or set(item) != item_keys:
                 raise AcquisitionError(f"{sid}: invalid include fields")
             path = safe_relative(str(item["path"])).as_posix()
             if path in paths:
@@ -146,14 +175,28 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
             paths.add(path)
             if not isinstance(item["size"], int) or item["size"] < 0:
                 raise AcquisitionError(f"{sid}: invalid size")
-            for key, length in (("gitBlob", 40), ("sha256", 64)):
-                d = item[key]
-                if (
-                    not isinstance(d, str)
-                    or len(d) != length
-                    or any(c not in "0123456789abcdef" for c in d)
+            sha = item["sha256"]
+            if (
+                not isinstance(sha, str)
+                or len(sha) != 64
+                or any(c not in "0123456789abcdef" for c in sha)
+            ):
+                raise AcquisitionError(f"{sid}: invalid sha256")
+            if source["kind"] == "github-release":
+                if any(
+                    not isinstance(item[k], int) or item[k] <= 0 for k in ("assetId", "releaseId")
                 ):
-                    raise AcquisitionError(f"{sid}: invalid {key}")
+                    raise AcquisitionError(f"{sid}: invalid release identifiers")
+                if not isinstance(item["tag"], str) or not item["tag"]:
+                    raise AcquisitionError(f"{sid}: invalid release tag")
+            else:
+                blob = item["gitBlob"]
+                if (
+                    not isinstance(blob, str)
+                    or len(blob) != 40
+                    or any(c not in "0123456789abcdef" for c in blob)
+                ):
+                    raise AcquisitionError(f"{sid}: invalid gitBlob")
         limits = source["limits"]
         if not isinstance(limits, dict) or set(limits) != keys:
             raise AcquisitionError(f"{sid}: invalid limits")
@@ -204,7 +247,7 @@ def git_blob_digest(content: bytes) -> str:
 
 
 def tree_digest(files: Iterable[Mapping[str, object]]) -> str:
-    inv = [[i["path"], i["size"], i["gitBlob"], i["sha256"]] for i in files]
+    inv = [[i["path"], i["size"], i.get("gitBlob"), i.get("assetId"), i["sha256"]] for i in files]
     return hashlib.sha256(
         json.dumps(inv, separators=(",", ":"), ensure_ascii=True).encode()
     ).hexdigest()
@@ -328,6 +371,8 @@ def fetch_source(source, raw_root: Path, transport: Transport = default_transpor
             ):
                 raise AcquisitionError("GitHub tree digest drift or truncation")
             remote = {i.get("path"): i for i in value["tree"] if isinstance(i, dict)}
+        elif source["kind"] == "github-release":
+            owner, repo = _github_parts(source)
         for item in source["include"]:
             path = str(item["path"])
             if source["kind"] == "github":
@@ -340,25 +385,59 @@ def fetch_source(source, raw_root: Path, transport: Transport = default_transpor
                     raise AcquisitionError(f"symlink/submodule/non-blob rejected: {path}")
                 if meta.get("sha") != item["gitBlob"] or meta.get("size") != item["size"]:
                     raise AcquisitionError(f"GitHub metadata drift: {path}")
-                value, headers = _json(
-                    f"https://api.github.com/repos/{owner}/{repo}/git/blobs/{item['gitBlob']}",
+                if len(source["include"]) > 50:
+                    response = transport(
+                        f"https://raw.githubusercontent.com/{owner}/{repo}/{source['revision']}/{urllib.parse.quote(path)}",
+                        {"User-Agent": "AircraftTrajectoryPredictor-observation-data"},
+                        int(item["size"]),
+                    )
+                    content, headers = response.body, response.headers
+                else:
+                    value, headers = _json(
+                        f"https://api.github.com/repos/{owner}/{repo}/git/blobs/{item['gitBlob']}",
+                        transport,
+                        int(item["size"]) * 2 + 4096,
+                    )
+                    if (
+                        not isinstance(value, dict)
+                        or value.get("encoding") != "base64"
+                        or not isinstance(value.get("content"), str)
+                    ):
+                        raise AcquisitionError(f"invalid blob: {path}")
+                    try:
+                        content = base64.b64decode("".join(value["content"].split()), validate=True)
+                    except binascii.Error as exc:
+                        raise AcquisitionError(f"invalid base64: {path}") from exc
+            elif source["kind"] == "github-release":
+                release, _ = _json(
+                    f"https://api.github.com/repos/{owner}/{repo}/releases/tags/{urllib.parse.quote(item['tag'])}",
                     transport,
-                    int(item["size"]) * 2 + 4096,
+                    4 * 1024 * 1024,
                 )
+                assets = release.get("assets", []) if isinstance(release, dict) else []
+                meta = next((a for a in assets if a.get("id") == item["assetId"]), None)
+                expected_digest = "sha256:" + item["sha256"]
                 if (
-                    not isinstance(value, dict)
-                    or value.get("encoding") != "base64"
-                    or not isinstance(value.get("content"), str)
+                    release.get("id") != item["releaseId"]
+                    or not isinstance(meta, dict)
+                    or meta.get("name") != path
+                    or meta.get("size") != item["size"]
+                    or (meta.get("digest") not in (None, "", expected_digest))
                 ):
-                    raise AcquisitionError(f"invalid blob: {path}")
-                try:
-                    content = base64.b64decode("".join(value["content"].split()), validate=True)
-                except binascii.Error as exc:
-                    raise AcquisitionError(f"invalid base64: {path}") from exc
+                    raise AcquisitionError(f"GitHub release metadata drift: {path}")
+                response = transport(
+                    f"https://api.github.com/repos/{owner}/{repo}/releases/assets/{item['assetId']}",
+                    {
+                        "Accept": "application/octet-stream",
+                        "User-Agent": "AircraftTrajectoryPredictor-observation-data",
+                    },
+                    int(item["size"]),
+                )
+                content, headers = response.body, response.headers
             else:
                 response = transport(
                     str(source["upstream"]),
-                    {"User-Agent": "AircraftTrajectoryPredictor-uas-data"},
+                    {"User-Agent": "AircraftTrajectoryPredictor-observation-data"},
                     int(item["size"]),
                 )
                 content, headers = response.body, response.headers
@@ -366,7 +445,7 @@ def fetch_source(source, raw_root: Path, transport: Transport = default_transpor
             if (
                 len(content) != item["size"]
                 or sha != item["sha256"]
-                or git_blob_digest(content) != item["gitBlob"]
+                or ("gitBlob" in item and git_blob_digest(content) != item["gitBlob"])
             ):
                 raise AcquisitionError(f"content digest drift: {path}")
             check_archive(
@@ -380,7 +459,11 @@ def fetch_source(source, raw_root: Path, transport: Transport = default_transpor
                 {
                     "path": path,
                     "size": len(content),
-                    "gitBlob": item["gitBlob"],
+                    **(
+                        {"gitBlob": item["gitBlob"]}
+                        if "gitBlob" in item
+                        else {"assetId": item["assetId"]}
+                    ),
                     "sha256": sha,
                     "etag": headers.get("ETag"),
                     "lastModified": headers.get("Last-Modified"),

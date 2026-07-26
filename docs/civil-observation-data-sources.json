@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.0.0",
+  "catalogId": "civil-observation-public-data-v1",
+  "defaults": {
+    "maxFiles": 4,
+    "maxFileBytes": 500000000,
+    "maxTotalBytes": 500000000
+  },
+  "sources": [
+    {
+      "id": "adsbiq-2026-06-28",
+      "kind": "github-release",
+      "title": "ADSBiq daily ADS-B sparse aircraft-state diffs (2026-06-28 UTC)",
+      "upstream": "https://github.com/Sky-Power-Services/adsbiq-data",
+      "revision": "2b1bfe9e533aa773fca2d0ac9a016a11a0eb5125",
+      "tree": "5e5b3eba32ef391f67f11600c00871ddc867eeb2",
+      "include": [
+        {
+          "path": "aircraft_diffs_2026-06-28.parquet",
+          "assetId": 465432928,
+          "releaseId": 348622483,
+          "tag": "2026-06",
+          "sha256": "581d58ff196b12faac1e65ad5f17a51e5c185b5fe93c629277a882857e536777",
+          "size": 13047452,
+          "mediaType": "application/vnd.apache.parquet"
+        }
+      ],
+      "license": {
+        "spdx": "ODbL-1.0",
+        "termsUrl": "https://github.com/Sky-Power-Services/adsbiq-data/blob/2b1bfe9e533aa773fca2d0ac9a016a11a0eb5125/LICENSE",
+        "attribution": "ADSBiq feeder network",
+        "access": "allowed",
+        "runtime": "allowed",
+        "derivative": "allowed",
+        "redistribution": "allowed"
+      },
+      "purpose": "Independent direct observational civil-aircraft ADS-B state changes. Rows are adaptively thinned append-only sparse diffs, not complete trajectories or one-Hz snapshots.",
+      "download": true,
+      "limits": {
+        "maxFiles": 4,
+        "maxFileBytes": 500000000,
+        "maxTotalBytes": 500000000
+      },
+      "notes": "Release/tag/asset ID/size and GitHub-provided SHA-256 digest verified on 2026-07-26. Reconstruct state by ordering by (hex, ts), resetting on is_snapshot, forward-filling null fields per hex, and honoring is_removed. Null in sparse diff means unchanged, not necessarily missing observation.",
+      "descriptor": {
+        "dataType": "ADS-B sparse state diffs in Parquet",
+        "evidenceGrade": "direct-observational",
+        "observationLevel": "network-received civil aircraft state",
+        "automaticPass": false,
+        "sparseDiffSemantics": true,
+        "attribution": "ADSBiq feeder network (ODbL-1.0)"
+      }
+    }
+  ]
+}

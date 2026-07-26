@@ -8,6 +8,9 @@ from Home.Environment.GroundSpeedWind import Wind
 from Home.Guidance.WayPointFile import WayPoint
 from Home.Simulation.physics import PhysicsConfig
 
+pytestmark = [pytest.mark.local_bada, pytest.mark.licensed_data]
+
+
 PHASES = [
     "departure-ground-run", "take-off", "initial-climb", "climb", "cruise",
     "descent", "approach", "landing", "arrival-ground-run",

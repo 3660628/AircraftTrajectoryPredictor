@@ -2,9 +2,9 @@
   "schemaVersion": "1.0.0",
   "catalogId": "crazyflie-public-evidence-v1",
   "defaults": {
-    "maxFiles": 16,
-    "maxFileBytes": 1048576,
-    "maxTotalBytes": 4194304
+    "maxFiles": 512,
+    "maxFileBytes": 500000000,
+    "maxTotalBytes": 500000000
   },
   "sources": [
     {
@@ -53,7 +53,15 @@
         "maxFileBytes": 1048576,
         "maxTotalBytes": 4194304
       },
-      "notes": "Pinned commit and Git tree verified through the GitHub API on 2026-07-26; this entry does not claim a named release version."
+      "notes": "Pinned commit and Git tree verified through the GitHub API on 2026-07-26; this entry does not claim a named release version.",
+      "descriptor": {
+        "dataType": "reference metadata",
+        "evidenceGrade": "direct-observational",
+        "observationLevel": "reference-only; no accepted observations",
+        "automaticPass": false,
+        "sparseDiffSemantics": false,
+        "attribution": "Bitcraze AB and Crazyflie firmware contributors; preserve license and notices"
+      }
     },
     {
       "id": "crazyflie-electronics",
@@ -94,7 +102,15 @@
         "maxFileBytes": 1048576,
         "maxTotalBytes": 4194304
       },
-      "notes": "Repository license text explicitly states CC BY-NC-SA 3.0. Runtime means local research reference, not permission for commercial use."
+      "notes": "Repository license text explicitly states CC BY-NC-SA 3.0. Runtime means local research reference, not permission for commercial use.",
+      "descriptor": {
+        "dataType": "reference metadata",
+        "evidenceGrade": "direct-observational",
+        "observationLevel": "reference-only; no accepted observations",
+        "automaticPass": false,
+        "sparseDiffSemantics": false,
+        "attribution": "Bitcraze AB; attribution required; non-commercial and ShareAlike terms apply"
+      }
     },
     {
       "id": "crazypad-observations",
@@ -117,6 +133,3177 @@
           "sha256": "d9e2b44c3c6a1eae4700f52c2f2dd0c9a0df2ff869136e9de269554a97056925",
           "size": 2591,
           "mediaType": "text/markdown"
+        },
+        {
+          "path": "data/controller_data/add_weight_W1_near_M3/E9_log00",
+          "gitBlob": "2dc0e582fc6edf07be6ad1ebb3d99fdd82387230",
+          "sha256": "8f256b6b7327a9b403f9ee488ee703b2696a038f929f2083a1a3145aad581a04",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/add_weight_W1_near_M3/E9_log01",
+          "gitBlob": "5d2525dfe979584b92851a732555197488507e30",
+          "sha256": "2ba588d7ff8c3b495d2d705a27521101166fba78c53458d96395a8ce331e4af2",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/add_weight_W1_near_M3/E9_log02",
+          "gitBlob": "3b0c18c7163d73b5530bc8da5afe48c41644c7e7",
+          "sha256": "6ff0a9263025d740c2a48dcda50e267baa2efe7ee0632b3171a6b9605064576f",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/add_weight_W1_near_M3_M4/E8_log00",
+          "gitBlob": "b92cb1bcddc949f176663f0d88b05715ff5698bd",
+          "sha256": "dd1161340d141678c6f0a18345bcb6dce7bd4da20f43e52ac5ef53752c791a48",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/add_weight_W1_near_M3_M4/E8_log01",
+          "gitBlob": "63b63076f028882533eba6d0cf4af3ada108cfa8",
+          "sha256": "602c5bcab9a80bc830d163a2c45724008c3daf1972ed2a8262a07b9d60391b57",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/add_weight_W1_near_M3_M4/E8_log02",
+          "gitBlob": "6efdf98178668dfe5862307a6c41e7d709983ff9",
+          "sha256": "5ebc5282254c51d15de46dc4c29ea3f8bf1f1921aa3a572bb55534b6d0dcd783",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/add_weight_W1_near_M4/E8_log00",
+          "gitBlob": "c3833d142d74d1d82e0e552dda9a50ab3802597f",
+          "sha256": "f042f100bde1b40419c6d7bf3d03f99dfaaf46afa702206e8b773328d9f8eeb5",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/add_weight_W1_near_M4/E8_log01",
+          "gitBlob": "f0a87a6591ce64e6a593347a91a548f07ed59903",
+          "sha256": "2ecc46d14130a1003e7638b56c3d84b920814d499f875d8f2b6b85dcd734a38e",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/add_weight_W1_near_M4/E8_log02",
+          "gitBlob": "114a47c2670bd0c5c7750c38da0d36024b9cef89",
+          "sha256": "62b9506a3bc5db2e2a75600fa60602d376ca183ec0221bb4b1fb22bbb382707f",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/add_weight_W3_near_M3/E9_log01",
+          "gitBlob": "b237f05c27e14f074a8e9f70fd0a83e3321801df",
+          "sha256": "e15041cd3b1245ef356b93592b485488ea49282c62e97b0c2207f1777b16f05e",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/add_weight_W3_near_M3/E9_log02",
+          "gitBlob": "33d001db42206107bef3c6e41efe9dc241db2686",
+          "sha256": "a5007e7bc74237cc49feee7376b0a18d2a22cc184e2293fff9a173de45bf1ad2",
+          "size": 218120,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/add_weight_W3_near_M3/E9_log05",
+          "gitBlob": "1199fc84e82ad4ba50bc3d390c65509488009560",
+          "sha256": "028b30067b7eedc31c8767a99aa6272426e9b81c358d6718ae8226a109fde5a8",
+          "size": 218372,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_0.5мм_46мм/E9_log00",
+          "gitBlob": "c716b7b13330ea88e5a8cda07454288752155d92",
+          "sha256": "5088fc80f8995a3f4a8e116d10270c786275040a969acf013fed80c032cade42",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_0.5мм_46мм/E9_log01",
+          "gitBlob": "09ca475f0ac170dc95b8dc448a9d20f54fe88304",
+          "sha256": "8c51138780604166ee5137d893e261e0dd57f18e805719fc3eb78d7949c81c7e",
+          "size": 219044,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_0.5мм_46мм/E9_log02",
+          "gitBlob": "b583cdcf0d9f8d04c892a294d5ec029d97b3f091",
+          "sha256": "7771ab9933ed7e3998f901e3689a4c3907aedd04699436051f4311dfccb0474e",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_46.5мм/E9_log03",
+          "gitBlob": "8952311395a550f7f8645db8b093ccc9b9472217",
+          "sha256": "894b69298a222f65ab0093e46ef078abfae77775c2bfe017a9eacd567450fe71",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_46.5мм/E9_log04",
+          "gitBlob": "965dfc0fd318c0584836e2f29a15f6b1df0ae03f",
+          "sha256": "2106b779770fde22c18cb920392b596ca50b382efe94a16c5d756acc33f10e0c",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_46.5мм/E9_log05",
+          "gitBlob": "365825c32609eed387049cb782ad92345bee6e99",
+          "sha256": "d69832f5078b74946a785ea5eef268c1d78eb2c175834a2c6e20ba1a3deadc66",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_46.5мм/E9_log00",
+          "gitBlob": "bf3da99722c21e65a5354dee47abcdd87a11fea3",
+          "sha256": "1c9c59f4e4ece0a698f8a2c540abdbffc8e68bae26f0ff46362bce544a3ed3b5",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_46.5мм/E9_log01",
+          "gitBlob": "10ebea228043edd2f2ba33abcc20919c2e663c18",
+          "sha256": "3834f9ea0411e6e84afab65399994cd2b415d01e4834900223af316f3ac68c80",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_46.5мм/E9_log02",
+          "gitBlob": "cce64c7e056a265b8fe9df55a1df0b4bdbf88f10",
+          "sha256": "bc1e84493dd0bbc7f10bb757bfbd4fbc9970ac227f859d88b14b9b0f4c5c35d8",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_46.5мм_M1_0.5мм_46.5мм/E9_log00",
+          "gitBlob": "c70a31daf153e909f0093dbef396f641b3854e47",
+          "sha256": "854151e1fb1c99b8774b63c908fc348186a5c7fc7b8cc7bfd07c9f64be25f17c",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_46.5мм_M1_0.5мм_46.5мм/E9_log01",
+          "gitBlob": "bd51ad6a0403eec9e8d3e68b116f0c49d5f6e2d0",
+          "sha256": "0f4e4598ff62423cb2e58d8c7c7f6e3d1ad0cda7ab733b7ef49c837ca1b7452d",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_0.5мм_46.5мм_M1_0.5мм_46.5мм/E9_log02",
+          "gitBlob": "5a3d08773f67bc242edb01326a6a581b560367de",
+          "sha256": "6251e902aaa08fa5581f61d837941ce51e9dcd706fba3017e5f8189c6e143d95",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1.5мм_44мм/E9_log00",
+          "gitBlob": "bb207a382c2e299b52c8eab731e4f6600358f01e",
+          "sha256": "d2d447b3fbfc973b23e7cc91ce1eb103b69dcdd9a5056cb9a9b59fb6c950896d",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1.5мм_44мм/E9_log01",
+          "gitBlob": "1f01d21b0cf9794e026a2f2e98b629801f353be0",
+          "sha256": "a85da3ada435e9896121fde68789a57216bfbb579e6fdb52adc77cc39fe62ffd",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1.5мм_44мм/E9_log02",
+          "gitBlob": "cdf496cf5369603e23de7c8105e75ae391959c7f",
+          "sha256": "68b517c0caf78342c79f2e49e0fa3ea75449c476188f28dc68ee58a7f4f2e600",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1мм_44.5мм/E9_log03",
+          "gitBlob": "81275efd05268a7ee405980615b4256c7dfe0f36",
+          "sha256": "171a360e432c70bb1bc2df8d26d05712a49385ff3d13b3ecc5d37016d83b04c9",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1мм_44.5мм/E9_log04",
+          "gitBlob": "a09831158daf37082fc546c95ea7946d97a13b81",
+          "sha256": "d50a81720ff11e2c7dc78246119966014bd8660b0d8bfd54da72e74b03324736",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1мм_44.5мм/E9_log05",
+          "gitBlob": "612eeee485b78377f50844cec8ee2ab85cf7a970",
+          "sha256": "d59824229c06c362a4ee7ca18da90f0b4b8a574a32bd5d646b8a3af624a1eb7c",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1мм_44.5мм_M1_1.5мм_1мм_44.5мм/E9_log00",
+          "gitBlob": "6111721d44d6a24f5b58dc3b5acea226543350fb",
+          "sha256": "a61246c4bd0347952b31aaf182e9d0df069eb62cbb1f2c470acd8a805d7169b8",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1мм_44.5мм_M1_1.5мм_1мм_44.5мм/E9_log01",
+          "gitBlob": "e6d41a6f5130bdaca94b8e7de13c562e41b489c4",
+          "sha256": "e748b899fdc04b9bc4a7cd81a424c3bb39c3733566b327a09f55c4437ef4afe0",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1мм_44.5мм_M1_1.5мм_1мм_44.5мм/E9_log02",
+          "gitBlob": "27981cde51d46d587eb14f066d307d31ed811ee1",
+          "sha256": "25ee989d6086896f3dacba35458cf570c2c943f900e9cebde2ec18d3bbdd20ef",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1мм_44.5мм_M1_1мм_1мм_45мм/E9_log03",
+          "gitBlob": "ad49d4046f71cfca0d177db600f7b77f7d090a45",
+          "sha256": "03c2026aa4562500de9cec8ef18d2e2c1ec65b64915c006a8bfaefdb4590c1e9",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1мм_44.5мм_M1_1мм_1мм_45мм/E9_log04",
+          "gitBlob": "928de56196ea01f54645e38b2c6612ac309e6b89",
+          "sha256": "fb532660e19fff6dd387737e578aabe025f6c6c8c02a142a4d48d051fdd1b514",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1.5мм_1мм_44.5мм_M1_1мм_1мм_45мм/E9_log05",
+          "gitBlob": "1a068b06d0a408915c3378318049cade1c0e55e0",
+          "sha256": "291ebdaa71ed7949145424d93ef930e819298ccc8c19eb0546becf2052a62e5e",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_0.5мм_45.5мм_M1_0.5мм_0.5мм_46мм/E9_log04",
+          "gitBlob": "ca070e6386b899e82f9d67ea9dd2d19bf1c96d42",
+          "sha256": "a31ab63897209ec4398144611a5a8314020cb445faefab8becbd2aa736f84b64",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_0.5мм_45.5мм_M1_0.5мм_0.5мм_46мм/E9_log05",
+          "gitBlob": "738c69004cd34cca6e7008988f9aa711b7f91853",
+          "sha256": "481ec901db1538914b5a0882d5c8dc9793f321454c06c87200b22b01a0f9ab2b",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_0.5мм_45.5мм_M1_0.5мм_0.5мм_46мм/E9_log06",
+          "gitBlob": "aec6014f91eae58f0c42bf83c479cfa59e04c610",
+          "sha256": "965ad8fc282bee31c30dcab275a9d093667d216fc5c856c69e275e6a1bbaec97",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_0.5мм_45.5мм_M1_1мм_0.5мм_45.5мм/E9_log00",
+          "gitBlob": "7f9ab88c88691b72a3d90faeb25a1a3fa102dea0",
+          "sha256": "eebeb22eb4626583726a6fa6554b9eac26f8e4edee70bc0e98f38ee9c076e000",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_0.5мм_45.5мм_M1_1мм_0.5мм_45.5мм/E9_log01",
+          "gitBlob": "24be5b82ee4191565d8bbd5bd01012dae7b55fc3",
+          "sha256": "2babac0e20e23b46d3bd9719d6e417cf34e99b6bf18c8542c1a034d77953ad17",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_0.5мм_45.5мм_M1_1мм_0.5мм_45.5мм/E9_log02",
+          "gitBlob": "af96e8c5312b3e02894c056962bd5c71dc058cd4",
+          "sha256": "f48edb55d68f8faa8224dcafe58108cc76abffd588d0726aaeff80d4a2070f7d",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_1мм_45мм_M1_1мм_0.5мм_45.5мм/E9_log03",
+          "gitBlob": "4ad436fa0b6f8bcf5bc11073317f3d184506d0f9",
+          "sha256": "ac6e7edc77cecd0d1809a3d78a89d04074cc626d9d808615d81b2bbda900ee1d",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_1мм_45мм_M1_1мм_0.5мм_45.5мм/E9_log04",
+          "gitBlob": "fe502eb1a2e18233dd0910ef3198b174f2bbbc81",
+          "sha256": "01cb9ddaf9b564827c3d5c826f0ed83532d13400f77e2e0b150334df9288af4e",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_1мм_45мм_M1_1мм_0.5мм_45.5мм/E9_log05",
+          "gitBlob": "c4e79e649e9ec92669abeae63a620bf5d9a99dee",
+          "sha256": "f65c6ee4b68cbe4b5efe9c4352396e6d14ad5543999bd8d77db3323daafb0b04",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_1мм_45мм_M1_1мм_1мм_45мм/E9_log00",
+          "gitBlob": "16f26dacb2a550de06f25068f3ac97912d570c04",
+          "sha256": "e22b1f9c6c435ad9692953d099fc64e6f6e1662ab6ac92a52b5fa1c43c6c1a74",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_1мм_45мм_M1_1мм_1мм_45мм/E9_log01",
+          "gitBlob": "2da8158335353879b11c3463338ee1fd6b8341d8",
+          "sha256": "7861068c0581daf09456141d19114b909d9507a5231762a47143e8bf8e1c709f",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_1мм_1мм_45мм_M1_1мм_1мм_45мм/E9_log02",
+          "gitBlob": "cf0fc4cf6341e03decc7055e6ef478a4ca544ba6",
+          "sha256": "37cbf4597281e4f5e90cad20fbcd4053da18239564cefed0a2d37b3afeb7c21b",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_1.5мм_1.5мм_44мм/E9_log03",
+          "gitBlob": "352f1f2c3741e587478fae97c3abb03a43607adf",
+          "sha256": "f9fff91fb68d76bdb5af4269af67f880ee4d476878f814f49278f0c18015b091",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_1.5мм_1.5мм_44мм/E9_log04",
+          "gitBlob": "9740b5165ca7fe73033dfa09a60e376099bb1078",
+          "sha256": "86022bf7e3b738c1abb10c83792d3b91bf1ea1d909fcef2ca4487e51188037fc",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_1.5мм_1.5мм_44мм/E9_log05",
+          "gitBlob": "20f57d516ffcef26babd6244bdd8cd42c7ea1a53",
+          "sha256": "74222a26d66f61d0eea0fac8b0ed8a4462c739c6eefc7d6c37abe347fa4f2582",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_2.0мм_1.5мм_43.5мм/E9_log00",
+          "gitBlob": "b17583ad0786253aed62811019c79f7b7a6ae557",
+          "sha256": "c711606ed0d371b156a3aca1388dcc9b4bb12f85362b18804907cca19f3f78b6",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_2.0мм_1.5мм_43.5мм/E9_log01",
+          "gitBlob": "4f6df0374f9027e9811c9a5ef597e02d2cb71eaf",
+          "sha256": "5bb838ef00f6d945d798c06fe9f48e634f6aab9419451b52186a936aba05334e",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_2.0мм_1.5мм_43.5мм/E9_log02",
+          "gitBlob": "ac916b50c37632ece3d6c3211478e6e927edf85f",
+          "sha256": "11728fbe91490f441d176f2ab03f933ff9a41a85f882592ac51ed72bf7b476f8",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_1.5мм_43.5мм/E9_log03",
+          "gitBlob": "b827b27bb475efd138587b6d0ae7b6f06bbdc8b6",
+          "sha256": "69f5f0282a3dd5b19ec8e327a8bb064238cc3218e77a80a234a612d4b2e351a6",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_1.5мм_43.5мм/E9_log04",
+          "gitBlob": "45f4935de9820c6e906fe351b5db439fc9eda07b",
+          "sha256": "e6c1d4edc6ce26ea896e7b16f506c8f025247044019f7a9d8c5284aa93ead8f1",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_1.5мм_43.5мм/E9_log05",
+          "gitBlob": "b4f772bf91171ddf03b607c4e1423c81fc787986",
+          "sha256": "38a8dadf13640a7ecc0e339b3e3ce916dedd8e79e709066e9970981bd6b04c65",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_2.0мм_43мм/E9_log00",
+          "gitBlob": "bc5b345b178050283471a57de645a3af7bda0e0b",
+          "sha256": "fd6f26cc740fdaa0821dbe1dcdcbe9fb560c51edea9e0855bfa55b87e9bb1d50",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_2.0мм_43мм/E9_log01",
+          "gitBlob": "a32df72c123de2ed303b92552213669c1f0d2907",
+          "sha256": "5a7625bc13b80c04443494afab17723f0faf5c7d63316558db3e556e360f9183",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_2.0мм_43мм/E9_log02",
+          "gitBlob": "edf1cbc85ee12fbf60595bd264be7415085e86ba",
+          "sha256": "3cc6df041a7d28d8ce5085f7ead08b37b29a139d84bdc54638255f6e7b4f572a",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.0мм_2.0мм_43мм/E9_log03",
+          "gitBlob": "8078a92f6b2f6a68a743fcc53f96b355f8136936",
+          "sha256": "524fe2045559db7f5e2ba2da7f61a8236fb0cda6dd05d9b6b15715abef3935e2",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.0мм_2.0мм_43мм/E9_log04",
+          "gitBlob": "69dc0fd142a0b352cbf04adf272d7f8f08230610",
+          "sha256": "65dbcb90fe254f95c727555e1bf64a4626060401dc12b4cb350d020bb253d7ec",
+          "size": 219128,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.0мм_2.0мм_43мм/E9_log05",
+          "gitBlob": "df5d8ba2f6ed54a800027496353e4dc62f6c9ff0",
+          "sha256": "578e22bd66be21ab21b8d902b542c8cce1a31436a9af2d817e56dedf85e07ae0",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.5мм_2.0мм_42.5мм/E9_log01",
+          "gitBlob": "cce3b5bebcb89e063a09e6106a8c2977ba28af00",
+          "sha256": "0dbbc5a602f0395907b698424850834a6d0e9c6a0bae913b50f654314d1dd06f",
+          "size": 218456,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.5мм_2.0мм_42.5мм/E9_log02",
+          "gitBlob": "2e4d41ed95989cc0772f06d2b3b1106db2744156",
+          "sha256": "4696e31eba42cf86e6d71aa8385905f3b5d45e571248e67404d2c0795ab3a78c",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.5мм_2.0мм_42.5мм/E9_log03",
+          "gitBlob": "034a43e631fa0deffc28a4062a80a0850e70bdc4",
+          "sha256": "8d0af6114e8eeb0001663a09ab948a4551360892b9115098ef24444dfabf96c8",
+          "size": 218456,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.0мм_42.5мм/E9_log00",
+          "gitBlob": "f02fdce29857880898e944ecf8d54c77870b0082",
+          "sha256": "a93082fbda630a50d7f52b5916b61deb2b88c8aee4eec5ac306412dec5c89df8",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.0мм_42.5мм/E9_log01",
+          "gitBlob": "c4cba2dc0b2b013f5504a1383a01106f6dea1af0",
+          "sha256": "f773d2b2386c8b3be9df9b2354330e11e9653c5d909ceaf6c0cb2b922a6d5252",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.0мм_42.5мм/E9_log02",
+          "gitBlob": "c1033a959d93f1887987954eb28511f53f264bdc",
+          "sha256": "ad30a37cc61d8c2197e3ebab7c2300b10d5504aa13902078be5b153cc829d0a5",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.5мм_42мм/E9_log00",
+          "gitBlob": "0d00805d0cbeaac0135acf1dde4595fcafea0ccd",
+          "sha256": "c392ce9e25002fd519f0015072c757cc7a1be122e488e9fbcb8f9ad6f234d44e",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.5мм_42мм/E9_log01",
+          "gitBlob": "9f7516f85b03a543500665ecfef51e883240a609",
+          "sha256": "b5749a30c9f3c6b4a1721c2463f3d0249586f29bbb48d3421adf5724ec82ea8b",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.5мм_42мм/E9_log02",
+          "gitBlob": "2f200842648dfa8ac2a357164b49416a3690fa40",
+          "sha256": "f1a9df7d5d546f055b9234b4b160ffd26cec951d8187d0dc1f140b84115481c1",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_2.5мм_2.5мм_42мм/E9_log03",
+          "gitBlob": "a0631d2cb55ec63243734a3bd3259276eb96940d",
+          "sha256": "236b96550ee32bb5aff24a5c9e952afbff729a68405efcfe73568e2861e91c34",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_2.5мм_2.5мм_42мм/E9_log04",
+          "gitBlob": "b2f93ddd52dfce3f856ec064124fa07a539fe7dd",
+          "sha256": "4d2259e152ea0affb4954025ce052c34beb87b734db37477efee2e6da9ed14dc",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_2.5мм_2.5мм_42мм/E9_log05",
+          "gitBlob": "982ed4e7793fc51520b42db056cc0521d948e614",
+          "sha256": "3b8c1224367b01649836578ba5f6dcbe1affb6d0e5c0766ab35ac61bc74d2fe4",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_3.0мм_2.5мм_41.5мм/E9_log00",
+          "gitBlob": "ba52217b35e203fa909f70893b4f1cb6dbfaa4d8",
+          "sha256": "61fa1c1e020c97b4444ecb4c0cc405f46b616357982f5dcd256d9db69dacc64f",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_3.0мм_2.5мм_41.5мм/E9_log01",
+          "gitBlob": "2ea636371ebdfafba1c005fdd214c9ee620fa28d",
+          "sha256": "9eebd0dbfa449a6c46fcfa404d8ca6b1aa1da8e10e5490044751991542c27e39",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_3.0мм_2.5мм_41.5мм/E9_log02",
+          "gitBlob": "7d8780481bdc365981073972c96d67573f7f5271",
+          "sha256": "0e66f6ed067314398b87876ef2dc1c931e5bb28354df307167e8e81879697b77",
+          "size": 218372,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_2.5мм_41.5мм/E9_log03",
+          "gitBlob": "27ca95546395aed066f9dec12265cbe4c3ae59ff",
+          "sha256": "63af86cb2a6199e1c78f37b2e77e64673cd88ee1f538f4ed91ac214d80be7613",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_2.5мм_41.5мм/E9_log04",
+          "gitBlob": "fc7488347b43e3e556f033a94267f8079d7ee036",
+          "sha256": "40ed81e504f43f99a299260942fcb18c0ec63ec94a2f517fa94fdbd9d8151245",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_2.5мм_41.5мм/E9_log05",
+          "gitBlob": "2de6a290dcafa061ed4782155387194541cc7305",
+          "sha256": "a867905534c87af80510576350bbfed944ac380b6e2bb3366e30694fcc07c5d8",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_3.0мм_41мм/E9_log00",
+          "gitBlob": "5bea51563cdc3acbb9d0ec094b43a21cfbeaf29b",
+          "sha256": "7760c0c4115b9869e14ece002885683cd5a1fa5c78bb07b43c3233e6b7ea7009",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_3.0мм_41мм/E9_log01",
+          "gitBlob": "a6e156a70834961bd6bc849c397a4086bf7980c7",
+          "sha256": "1715f72f4bda12f5712d5df33d84efb08288ddf62281ba62d1c7d31711ca331e",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_3.0мм_41мм/E9_log02",
+          "gitBlob": "fd021e593a8a9a2b79905a0d5fd00ba5cbc507e7",
+          "sha256": "b24feec57b0265191cbf6eb01450f9a471965aa1520db1816368e4309431294b",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.0мм_3.0мм_41мм/E9_log03",
+          "gitBlob": "558e85ecd7f722d04abe15856e424133ac76e694",
+          "sha256": "f0de07b9bd31725b4010be166bfe8706330d6c2508a24b1fec85f0d0d831b75c",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.0мм_3.0мм_41мм/E9_log04",
+          "gitBlob": "35fd62473ec61ae80ee1f36f0f19be24c194b266",
+          "sha256": "2ec66bd9fb336880eec62a226bc663a1df25178111257a079b69ab36d049d0a8",
+          "size": 218456,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.0мм_3.0мм_41мм/E9_log05",
+          "gitBlob": "98889d6d021e3e4a5298f2ffc653695d26d5828f",
+          "sha256": "99a25153883227d1078ccd9f39a3aca124e7d72e363ed9b93a8332d7ab861d6f",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.5мм_3.0мм_40.5мм/E9_log00",
+          "gitBlob": "6181f23ed69aa374d85afa2b16030d4184307524",
+          "sha256": "13f21b0ca34f96c8c9b5ac09bb3ace9fb120a8e9eb64445510b10996c4a396cd",
+          "size": 218456,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.5мм_3.0мм_40.5мм/E9_log01",
+          "gitBlob": "6847c453f275dc1c2ee8664ccf3d6c302bae4043",
+          "sha256": "93209ac5a520a325571b7039da05f5017be295c88b59d7b98f93cc116ce8776e",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.5мм_3.0мм_40.5мм/E9_log02",
+          "gitBlob": "ff541e8b9c6c8dd8fc4f30654c1fe7224aadb04a",
+          "sha256": "48d3211b6ed66f18a029dbfb3eb5f7ba6a02668ae4276eff8c05304f14cd84b4",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.0мм_40.5мм/E9_log03",
+          "gitBlob": "da278b1201bef0a397c2185a4a6f43d601f30da6",
+          "sha256": "27fa151707c119b64ec65d52704544de019debfd470d9b6cc52d6abcb645cf6b",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.0мм_40.5мм/E9_log04",
+          "gitBlob": "349ccf0043f3d63c066ffb941ebec53cd1d8c0b9",
+          "sha256": "89a13a9c4675b27e38dd32c0ed05f433a24ba42e3449332bd36063d0755dfbf2",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.0мм_40.5мм/E9_log05",
+          "gitBlob": "ee8e548c2e5114600be113eaad124cb0f73cded5",
+          "sha256": "440cf18b81465a50041388588e45c6cb47db24a89215f217571f7248bd6243a2",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.5мм_40мм/E9_log00",
+          "gitBlob": "bc5b768ccf0b7812cfa2f08b915d618d91846431",
+          "sha256": "f9fb9033856b740b24aa34e180612f962cda5325c39faf4fc52339c51170efe9",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.5мм_40мм/E9_log01",
+          "gitBlob": "08f1a90f5e857a09069d0c9dd5909cd58de4d49f",
+          "sha256": "3cd79288ae939386ab3163b3ef3f6a6d70ffbda64e0cf5428677c12ff40407ec",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.5мм_40мм/E9_log02",
+          "gitBlob": "3a239f1561e55d9ffa1538fe0c4d9b9ce8d7e03d",
+          "sha256": "cf0b46e9dd4aabbb9abd727db1f99c9d53f5f5aca77feda0738bbd12343c4d12",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_4.0мм_3.5мм_39.5мм_M1_3.5мм_3.5мм_40мм/E9_log03",
+          "gitBlob": "c50eda581e247d57953d03c7a34b1b0a7fe211c9",
+          "sha256": "dbfb9d6f0ea37577df9376f3a944ffb30a8da40b2b4522ee5a0f7f4c93014fec",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_4.0мм_3.5мм_39.5мм_M1_3.5мм_3.5мм_40мм/E9_log06",
+          "gitBlob": "235199534b9f7421976858108c961d0876e86ab9",
+          "sha256": "85c0dd1bfc90855f58a2684dcb9e2a817d6d420814c41c112dbc33ae84a87b79",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_M2_4.0мм_3.5мм_39.5мм_M1_3.5мм_3.5мм_40мм/E9_log08",
+          "gitBlob": "5883dacb42af5bcf37f55d2a4588e83bd15c68ef",
+          "sha256": "0f36286326f579dcde29617f77c2562fe15aaa87c8593e1c801f37dfa760f590",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_m3_2mm_2mm/E9_log00",
+          "gitBlob": "325c650f25b1f79e093e709c6fd0799d98f4aa13",
+          "sha256": "723a5c7afbd021e7cf3aac2cc03bf02d7e30e76690556c760b242c58ec65d017",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_m3_2mm_2mm/E9_log01",
+          "gitBlob": "0ebc9b97f60484a6aba82e4e785503eccdb9c806",
+          "sha256": "452dd754c13629ecad3798c54ab2dfddf06babf8e661e033c11beba25b68a911",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_m3_2mm_2mm/E9_log02",
+          "gitBlob": "c2f19f9df5777cffcc26d8634b536b4025e62973",
+          "sha256": "f4af18498f2d8e5da1aa63f407ccc8e4698cb79039c28637131334202472737c",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_0.5mm_46.5mm/E8_log01",
+          "gitBlob": "522658cb89948a16baf9c5e982b5aa245b300ff1",
+          "sha256": "c6d2f8e75a0a760eb15ee14975eb20410a9de626b94139f343114ce161bf1436",
+          "size": 217700,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_0.5mm_46.5mm/E8_log02",
+          "gitBlob": "a5e6e93239dad7dddcec6083ec47c6661d68f28f",
+          "sha256": "57e1de2002cec806b994399f62a104844addc5ecceff56e7ee7d95cf895a0aeb",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_0.5mm_46.5mm/E8_log03",
+          "gitBlob": "9b8e9a54d773b96d044f2fe2bb6383b7008ff2c8",
+          "sha256": "296328f0435b93d80120ff2ca33979b1994788b8e73e049567f01f56ed6bdbbd",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E8_log00",
+          "gitBlob": "d0e983935e93423647a662015860474ebd506e71",
+          "sha256": "b747425508aa5669be82feb71f6f0bf166ef5bcb9b7d8aa76bdfc485469c3aa4",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E8_log01",
+          "gitBlob": "5a2afd800c51c853d4e7ee4e131f70745dbc5bea",
+          "sha256": "c801580c7c71dfe8a01af1fffb632c6e638dcc9fa27cd13d371357090163c36b",
+          "size": 217784,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E8_log02",
+          "gitBlob": "b9c423f5d7ff20221a70f87170d156d1c8cfd8ac",
+          "sha256": "87895c1b8accaeb436e80b24be4f766e5ae5d63bbb52d1a26e62540432efbaf5",
+          "size": 217868,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E9_log00",
+          "gitBlob": "31557720df7d2731526565c8c1fcec17fa05a8e8",
+          "sha256": "eaa730f613f08e78a24516ee800fa87856d129c3915ec92b675999b9175a6ae1",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E9_log01",
+          "gitBlob": "a17d1c1db7a021e95923214e1ac7f486f74afc32",
+          "sha256": "ebbaf0937ccc744f32aa44da6fa587ef75eb8e6386eecb34fba359c7265e22b8",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E9_log02",
+          "gitBlob": "29be5cf7a883717dc9a7e647351374cf5a2dd9cb",
+          "sha256": "7f921b5b0f72fcf23805cdec2c161a73142e08fcfe3c4e323733b121912e5245",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E8_log00",
+          "gitBlob": "6bd39abcbb9363e55ffd5282f191874f86f86de5",
+          "sha256": "fb1be660ed116140a0e58dc60f6a3e633f28fa956ceff6e9351ed8d7f3f8c4bf",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E8_log01",
+          "gitBlob": "333980742f1e598acae15e2fac4c1107cd45c1c6",
+          "sha256": "50d72c777b024d0699467807337fd7952f3c71c866029c5a06de64322454ddd5",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E8_log02",
+          "gitBlob": "fe1cdad6ee346b4e489a5109e55f102f34b87ad0",
+          "sha256": "1ee36845503af93c5cbfff0d7ba01cc4ac89e17e186ebeb20034383a6ea7ae7a",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E9_log00",
+          "gitBlob": "92a59a1494e6c5ec9f882ae9d6627412b4d90126",
+          "sha256": "66ddaae5fcf3069929288293004d20743c1f8257682fe3b4eea0235ffb693cb7",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E9_log01",
+          "gitBlob": "fa9378d5e0bad93c49e5dc919f576c99b203aeb6",
+          "sha256": "550e7f25c8ce41ffc33a1cd7014031fd5112c455b2d6a597038277c04f969306",
+          "size": 219044,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E9_log02",
+          "gitBlob": "7d6832dc7480bfca441bdda9ca1e779ad76e48fa",
+          "sha256": "9b0f5b8d92ee42f44fb64e37879c93757c71379ff80ed66e2c7fc535213e5b37",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm/E8_log00",
+          "gitBlob": "344eaa7713a862c28726280c40b6f16ec5732c21",
+          "sha256": "b2545358d5337eded08a5c805e48e064fd207670c4c5e5e794be65bc4c09d40d",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm/E8_log01",
+          "gitBlob": "663e97ccdca9fef1963fb896ad765c7e833c11e9",
+          "sha256": "bac90e9ba97cfdd6a31c8de02fd3ab91d384e06208072e502cc8765177fbc1cd",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm/E8_log02",
+          "gitBlob": "e363dcfbdb5e5beaecd41c11029ac71124211a91",
+          "sha256": "cc15779d66c4a40d2e6e27a609d0f1bc8e230fb03e366d864ce0edd746ba1e31",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm/E9_log00",
+          "gitBlob": "44e4080d2f87486d2680e14a0581b1654543bd43",
+          "sha256": "53291d345e0f1cfdbf2d874a6077a105a9c73a2322a6f5477ff2a0db85703cb3",
+          "size": 217868,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm/E9_log01",
+          "gitBlob": "51f7db6428a6ec67c68e5efc8407a8c1a2962043",
+          "sha256": "ac41ef02407d1df915866d9bd60be4e8d61ec9c65baa5e298e0d9bc691721433",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm/E9_log02",
+          "gitBlob": "1cd4dc556521a74d07140ed1070cab113c1eb4a8",
+          "sha256": "66e14498d3b6e64557c254e55d7311de59f40f7d1dde2a9b0d663fdf25061c5a",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E8_log00",
+          "gitBlob": "c1c7b91187db5d7b81c601ca3006a59807e445b4",
+          "sha256": "a31f1b064776a4dadc8f282a3aa22f370e93b14bf0d855129698320b4992d663",
+          "size": 219044,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E8_log01",
+          "gitBlob": "3b19948e37209c2db59cfc64f5d6b6233061ae86",
+          "sha256": "e153358e4aa1581afd5ec08e65a768123e1d64d23b2b576256f35200001621f1",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E8_log02",
+          "gitBlob": "490188f1b58238bf8efdfd4639ca0cf8b463015b",
+          "sha256": "adb3330b3d483c5ec9a47bb57eb8d22018fcb437ad89c3ed97d5b5e664cddc26",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E9_log00",
+          "gitBlob": "4e505171ec1148e10c55bee0be2327c2586e2c93",
+          "sha256": "df594152dd53131ad2bebf7129eed7bcd21e0e962f91b77c53ed4aaaeba94ca2",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E9_log01",
+          "gitBlob": "aa009007f80e3298e9a586773866a2c8af2a0dfb",
+          "sha256": "6798b741f19124512de28a15e98c931e177a7b6cf92759d56070457ad0a7b8d7",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E9_log02",
+          "gitBlob": "7a147519eaf9e0d2835b73e0abb8242ebb2f9f8f",
+          "sha256": "b455e56d4e83fa61885852a332475b941dd021c5b173f5fdcef8429b69e32463",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_1mm_45mm/E8_log00",
+          "gitBlob": "2e25fdac978bf8924ff1a75ecb0c19b37c697724",
+          "sha256": "2c123421f63a22308c2800b2b6d65baa9b287a0b92c38354e422e79e41488366",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_1mm_45mm/E8_log01",
+          "gitBlob": "f41220a134fc5c957b5d45b1ff2adb7a4f3ba21a",
+          "sha256": "b93a35857eb6b644c1c5370235925f038d7669d782d6469e22b1cff2ecc70b86",
+          "size": 217868,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_1mm_45mm/E8_log02",
+          "gitBlob": "38096ba64b0495e9dd8dfd0baf59ffe598295342",
+          "sha256": "58628235a9f52eb77092c7c473bd2be7e3ab74b74276ccbbedc8fbc1c8e59377",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_1mm_45mm/E9_log00",
+          "gitBlob": "f11be38ed718328fa2933087131f0d06d85ea71c",
+          "sha256": "de26307399f7aa95012b6caa4570cae1862d5fca45c77891bbf1f0fe12540fad",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_1mm_45mm/E9_log01",
+          "gitBlob": "c16756cb35786e649cc0af386ddccb7b4370cd47",
+          "sha256": "22cf5b57054a45eeaf8cf8d0eb2d69cc8bccd1f7e87e3d174c57b275f6ffa30f",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_1mm_45mm/E9_log02",
+          "gitBlob": "b5607724caa7788135827ccfb15e2ef5e9c13780",
+          "sha256": "1cdd15ea5449aa09f5f5f27eb6e9375478775540f5f9458752bfc1b40f049f53",
+          "size": 219128,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_46mm/E8_log00",
+          "gitBlob": "fb4f0a7b546dd729748b4c626350a8de3a4f3eac",
+          "sha256": "acc4a5b2eedbd3afaff6947d85cd9b8f273d2a75287a7c12250e50727c98f7ef",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_46mm/E8_log01",
+          "gitBlob": "02e8a83cead023844593e477762ac900f556e40a",
+          "sha256": "afa9261628c63a7735549880a56cbab827d7fce7904f2e17eb8cb9cf1cd09dd1",
+          "size": 217868,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_46mm/E8_log02",
+          "gitBlob": "236fa5c22080422f782d0f54d3dc6914f948b254",
+          "sha256": "54c5fbb5c4951c6bf5fb1d1fcefd3fe2955553b2f320d140e57c458a051b1937",
+          "size": 217364,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_46mm/E9_log01",
+          "gitBlob": "4bfaafcdfae5bce9c01c2e10ed212bba6413a6aa",
+          "sha256": "13e677bca3cc047279992d2c6f074d0fb3b977e5d17dcaa6b00911d425a49b04",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_46mm/E9_log02",
+          "gitBlob": "77997335c64998891c28b2169a0a9ce73da8c022",
+          "sha256": "1fd16fc30d294b52ba18c5a5724e71ca7fc2ea825f5b41bacc522ba9ed6590f4",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_1mm_46mm/E9_log03",
+          "gitBlob": "b6ae82b02084726a3ab758071632ba5dab21363c",
+          "sha256": "af69623d56c58583f21b28dfbcec527719545862cb1d33d3ab63c862b3a8dfc0",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2.5mm_2.5mm_42mm/E8_log00",
+          "gitBlob": "7e2b4e289aabe807a51669efe779ec6814a2068f",
+          "sha256": "680dace2f937ea83ef1def31ffbddb0e2022c0368df550704d69d398c6ea8600",
+          "size": 219380,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2.5mm_2.5mm_42mm/E8_log01",
+          "gitBlob": "472dd3416244d8c37a7e9fa720eb836c85a99a35",
+          "sha256": "6934b85a953221acd1239d6e91a8101a25aaa7abcd2e9f0b9406740d8de4eabc",
+          "size": 219212,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2.5mm_2.5mm_42mm/E8_log02",
+          "gitBlob": "0b5b759e5562a35433a9561e79c08220f566de4c",
+          "sha256": "2c4b3ed560a7140c5e80830debd39c8dc8cafa52ce93121efb4388e4cc226732",
+          "size": 219044,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2.5mm_2mm_42.5mm/E8_log00",
+          "gitBlob": "082a76582d4d74f0c6378a4d29766fd619de8dc2",
+          "sha256": "334a8ee5eaadf82297ae17fa7dbcaa06e1f53af98481274c118c3c22bfa14a19",
+          "size": 219464,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2.5mm_2mm_42.5mm/E8_log01",
+          "gitBlob": "fa5244c36bd163bd1fea9d6328782675a70e7611",
+          "sha256": "777080a6c7b4a8e5155e24f135d4948e353603aa33d5b13b66c976f0057465c0",
+          "size": 219044,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2.5mm_2mm_42.5mm/E8_log02",
+          "gitBlob": "7a9029c5541d24402305d315f7fc8b5922814082",
+          "sha256": "479b1401bf07a48d3700803a36256d8c693df5c0b4ff5010b308c725ac13a0f8",
+          "size": 219212,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm/E8_log00",
+          "gitBlob": "04466fafb9d3e0f17402c2501e0fc11722559b16",
+          "sha256": "8c353ac4a30656b7d8c32ba3554669a12a5e5ad444d70848745b7477a9a8bdf2",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm/E8_log01",
+          "gitBlob": "1c2937b1bd9db5938a2e184d6a5f8a72107c7f47",
+          "sha256": "75992c30b2ec61c7e988a5210f2e6c4178c6acde4c7604ba67d61366b811e68b",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm/E8_log02",
+          "gitBlob": "fc0cc5fb7526eee6b02033efef2cfdc6c6c5d2c4",
+          "sha256": "c00d257ada2f6b3af7e9ed3098b0f1adaffebce34e2e81ecc0c4b698eed74969",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm/E9_log03",
+          "gitBlob": "619e836b65783932f89dc6a224bc459d1911d383",
+          "sha256": "542cc489ae49d7b19dbbb3ac47f525d402be0dd7d69588357618ef4685a8cff0",
+          "size": 217616,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm/E9_log04",
+          "gitBlob": "beebf05ace7c5478d510afd6aa21a82e8615dd3f",
+          "sha256": "1c5c5d0a99a41bc8c303eec7f411a4ad683867dbb3d970b998644a03f5c2f55a",
+          "size": 216608,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm/E9_log05",
+          "gitBlob": "ff9e26e9e1faeb701a36fc367d8146ccf2e9be0e",
+          "sha256": "64516d5689b4ac7fb3c74c91c3ec863d2ab824eadf4f34d4e8465863bd54cd0b",
+          "size": 218456,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E8_log00",
+          "gitBlob": "11b1e1c79ca3deb4d5901355075d4f4bd2e7f0ac",
+          "sha256": "0d07bcdce353619ee97ead1f101da20e58c5e1c52928c2cf584e10261315bd8f",
+          "size": 219380,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E8_log01",
+          "gitBlob": "f06aae09f84e975084bfaa82d38ce74b57d59c39",
+          "sha256": "dece9f6ca1eaf8100530889d47aa6729b64ac95e811e685696b4553ca37faf88",
+          "size": 219044,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E8_log02",
+          "gitBlob": "4fc2f450e41e160e5508f781f2e5beca8f03db58",
+          "sha256": "9ad9f2d2b43febe2659828b13ba3041169e6909147aac1ad0f694a0e5ef75e86",
+          "size": 217280,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E9_log00",
+          "gitBlob": "29b8e5029abf60da5185adc13a9d5b805eb928c7",
+          "sha256": "a8c3a2531d689f60e687ae0d9b1f9bcd39f9902616967feb483b18e47963c8a7",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E9_log01",
+          "gitBlob": "57743e23be740b78772e2b854ce2b48470a5767b",
+          "sha256": "da0a75945048f72c9f8c6ef063897a09bb57f1eec90b29f17739760c2950bc6b",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E9_log02",
+          "gitBlob": "d7daaa2e660b71bad6100222725452a9db9693f1",
+          "sha256": "dc4d12ef597eba7bab77bc1d9e7601c5513e4608512a94576ce57ae049a7bbca",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_2mm_43mm/E8_log01",
+          "gitBlob": "e7aac586eefd4435a6d37ad55230f40d839a4529",
+          "sha256": "0b28c93218012a5702e57becffd5a2fce9dffed0b2f9effc1bd54f47cd808117",
+          "size": 218456,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_2mm_43mm/E8_log02",
+          "gitBlob": "663930adccfeea25de8ded7d98e415d055cd542e",
+          "sha256": "6e03abb7d226967e75d900d46014ce44f1d1d4e3aa387e892d747dbc21e2faa8",
+          "size": 219128,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_2mm_43mm/E8_log03",
+          "gitBlob": "e986c0e501df438d9ce75d5778c93f088db0dec7",
+          "sha256": "beb0f75667fe8ff242c82b4659ac2c7a506f07a35eef7f0ace06a5f813e0b74f",
+          "size": 219044,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_2mm_43mm/E9_log00",
+          "gitBlob": "465c9bb63a75ee86756316b2577a7cf7e2d17c67",
+          "sha256": "cc40c748cc122de93b2c6a983bc815c1bd15b511e95740d90e57bc2f7c9425f3",
+          "size": 218792,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_2mm_43mm/E9_log01",
+          "gitBlob": "f69521e54adf201c077d50c67065f493a09b8222",
+          "sha256": "cf4640bbe72af06fd848de06e0fbba228be72bfb940040d61b7bb1109ef4c5d7",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_2mm_2mm_43mm/E9_log02",
+          "gitBlob": "f8fd4677bf2c53a3b92d756ce8e30ddc913d300e",
+          "sha256": "5964a32c9c638823ca6586374e8791b5104fe6c502f67fa6075c2bc2e732ea8e",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3.5mm_3.5mm_40mm/E8_log00",
+          "gitBlob": "3eef3890d66c7163aff08ce4d01150a6f53375a7",
+          "sha256": "01579cfb672da43ee3fdf6827786bd228f7f014ec14b57eeb70983319054261d",
+          "size": 219464,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3.5mm_3.5mm_40mm/E8_log01",
+          "gitBlob": "c3d45e74d486df65ee07198c27aa78619e1bcf33",
+          "sha256": "50b19ce072ae7fb5d98be2e13588927b2e0d9a66e202fb92832f01f79d110722",
+          "size": 218372,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3.5mm_3.5mm_40mm/E8_log02",
+          "gitBlob": "a4cf4f154db13e688089991c2a0f9afe22c54277",
+          "sha256": "92396bf81d845bdc8ad2870059a70c29b3d3d303a159683fbb0d02c8b544a8ec",
+          "size": 218288,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3.5mm_3mm_40.5mm/E8_log01",
+          "gitBlob": "59d156c9c305643c2dc870a161eb1cad18f3e34c",
+          "sha256": "0ca1d0710a80f9686bff5a523bdd3a45da46579b835b0ab167352ad602a4bd97",
+          "size": 218372,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3.5mm_3mm_40.5mm/E8_log02",
+          "gitBlob": "261eb8f20b75d420badba2bfb33a6a77bf2f535d",
+          "sha256": "7aa4ad632998c7e900124a7082103787cb88c66e5cb38899e6746782768fe4f4",
+          "size": 219212,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3.5mm_3mm_40.5mm/E8_log03",
+          "gitBlob": "0790b575cf8608580ba1209eca7cd292143e8760",
+          "sha256": "53b7ef69ca005d865d539577d4248b796c62c88a0a54c69053a90ed568fb503d",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm/E8_log00",
+          "gitBlob": "fe4516d65736a0ec6c325875262a5be852a5489c",
+          "sha256": "ee3ac9faeb26a1a3c275c818b2a45c0ca75241382a91c6616cf1e9cac7455939",
+          "size": 218756,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm/E8_log01",
+          "gitBlob": "bc2e2b6042d639bfe8b45acef441168c41b69a53",
+          "sha256": "9566aad54df01c4d198eb61354736451deddd0f99de0fb8a6405ecd127df6d04",
+          "size": 218840,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm/E8_log02",
+          "gitBlob": "12dd743c3b886d0f1da852406cb75e2a951e7abe",
+          "sha256": "ddb264a722e2247410ca9d1bf5d4ce494dd7569f3197adc6ac6513860db349f8",
+          "size": 218924,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm/E9_log00",
+          "gitBlob": "2520cfe98a70e0ed52f317b52fc0be75fdf35109",
+          "sha256": "550b6578f46490f0b157fa3eeaa60660bc11e616f370448188eee7733551538b",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm/E9_log01",
+          "gitBlob": "3c610918a3a0645d85c3d8c209ca92a9198b2ec6",
+          "sha256": "a02754f16d3f3ed823ca06a07ff22d6438a949d1ad841ca545bd18e73b1ea351",
+          "size": 217952,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm/E9_log02",
+          "gitBlob": "8e53e4df7024049975f3ab7187f0618484e76c59",
+          "sha256": "b18fd89747fe793e1bbcd4570c076f3fc69167963b5da664dfff6b9a2c1adbe0",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm_2.5mm_41.5mm/E8_log00",
+          "gitBlob": "876eac9758e9cc94b25d29197aee1ed05637cdca",
+          "sha256": "8aacfc0c8aaa925463b2a3f3eae2c2e5dc0868f511c45e01578a0fdb1c486bb1",
+          "size": 219464,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm_2.5mm_41.5mm/E8_log01",
+          "gitBlob": "bd04cea78d9393de6cc9fd7ce841c164949442ac",
+          "sha256": "f84f9c41d8fe542117cfa10007dfecdb5a77395a1ebcbf1998fc9365c2c183bd",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm_2.5mm_41.5mm/E8_log02",
+          "gitBlob": "cb90d432042fc3860b02b752fd54356c4625db3e",
+          "sha256": "6a7a54d0a5c7cf1fa9ea4431eb9bdb175fe9150087379946576fde2c9db98c7b",
+          "size": 218372,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm_3mm_41mm/E8_log00",
+          "gitBlob": "a95cecac88353f98aefda8c548a29267bb477b84",
+          "sha256": "059319eba97c802e00bc188ef0bcc3806c55dbfd149fcbbebc1044ecf316550e",
+          "size": 219296,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm_3mm_41mm/E8_log01",
+          "gitBlob": "1480a159dda1bcac6b3a2225428cf7735baf2eda",
+          "sha256": "88224a483d9b63771778c33aeea73f151963fff661d3bcff91a6727883c4a25d",
+          "size": 218456,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_3mm_3mm_41mm/E8_log02",
+          "gitBlob": "a77f3c69d6c73908accb3026e735c656e508f0a8",
+          "sha256": "d647e9d7895afa9a8e23fd2bd65e0a8293a03c5aa98b7e48a456e080adc946fd",
+          "size": 219212,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_4mm_3.5mm_39.5mm/E8_log00",
+          "gitBlob": "203828447fb2e083ecffd11397e0ba94e7ebdd0a",
+          "sha256": "ce52088c75939eb4ca8bb7037e501b033771e920915c03a9ad9e0998bcb7d09f",
+          "size": 219380,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_4mm_3.5mm_39.5mm/E8_log02",
+          "gitBlob": "e2d1a8f246edd06386d05158cec2e1af013a05b5",
+          "sha256": "96f75ed5a5814287f3a8b5f729b11fc6bbf2f235b1fc021a3f2677332e088394",
+          "size": 218288,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_4mm_3.5mm_39.5mm/E8_log03",
+          "gitBlob": "0ab93016f1f03334c6d1e8f23ed7077147c31e51",
+          "sha256": "c851a08ba6a2571928628536537d1a38b5f6a3656132281d1626291c7f45999f",
+          "size": 218456,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_4mm_4mm_39mm/E8_log00",
+          "gitBlob": "ae1acf2562c323061009419cec6925d24f13821c",
+          "sha256": "d16cdbe3ed80f43b1a9435aa3d29db62115e94cd24e3be41a41bc3e7a2bd7761",
+          "size": 219380,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_4mm_4mm_39mm/E8_log01",
+          "gitBlob": "f95e0a3473472aa777b005f525fd650868bd5c3e",
+          "sha256": "027b6971e5d07975c58cbbe5d27ffaac166cf32971c3f88ace9ff724fb7c9061",
+          "size": 218372,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/cut_propeller_M3_4mm_4mm_39mm/E8_log02",
+          "gitBlob": "cc661b44184a1ad86126ade7e312e2af8d38d324",
+          "sha256": "6f8a731c08e87d7873a26f922ac7bb896db984fe4614f8cf711de06cef51b2d6",
+          "size": 218456,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/normal_flight/E8_log00",
+          "gitBlob": "f6afd64b091cf38e1ccf214ddae91c4413ba2859",
+          "sha256": "f53df39f807f3ffdeab37efa3a2a463a239a4d79703c92a8a93db1fe24001510",
+          "size": 219380,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/normal_flight/E8_log01",
+          "gitBlob": "4e0a97b0f9529bdeddd4d10caeaadadf499f9106",
+          "sha256": "fea67514d5960352ce7944dd7a07eff22aa19e9118446c39382b9f7d3ab53b70",
+          "size": 219296,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/normal_flight/E8_log02",
+          "gitBlob": "8a2728005506209c7b2b843dbf1b5825938d3332",
+          "sha256": "949966ce7ca1459230b5d364627efc596b2a1c34d310ee804364b0f5947640bf",
+          "size": 219296,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/normal_flight/E8_log03",
+          "gitBlob": "115087ed67c98bb9c5a5d18f750270ec40c03758",
+          "sha256": "d3f12bef55521b3918b99c10d4812b25e0fec23490e8c955a8718e471c036cd6",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/normal_flight/E8_log04",
+          "gitBlob": "4cab0721c83936322a9e8b1931bf145c314f2dfe",
+          "sha256": "4f6076925d89c9a49e9efe6360ec9618d926effe98868b3201486098dc0ef0ed",
+          "size": 218708,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/normal_flight/E9_log00",
+          "gitBlob": "d67fbb32880e8cacd0ef2637ce45a3722be641e0",
+          "sha256": "358100a9845755841fa0ab1febc8238e8d0a6515ff387b5b6a2bba0c3aaeb904",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/normal_flight/E9_log01",
+          "gitBlob": "49ad5cb2611283bbb581ef5458af36ea3ef7ecc5",
+          "sha256": "c77276b8717ab4998a7ac3f68c00b7293f6e5bb42829c02db72db42932944941",
+          "size": 218120,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/normal_flight/E9_log02",
+          "gitBlob": "8c5939963c0a8adf870cf938735be1d65ce0008b",
+          "sha256": "d1298fcee24606eb0060fb054b013e6fa2922ffa28ee7f3a22e91b4965184abb",
+          "size": 218204,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M1_M3/E9_log00",
+          "gitBlob": "86c3a8c919729f67f6e2ed7ef56e73a9bd092aa3",
+          "sha256": "3cd9fdb41ffd2bce6604f0086006a5d63cb68eddf3b3b94c74ab1a634a3c4589",
+          "size": 218456,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M1_M3/E9_log01",
+          "gitBlob": "30fa8e382935307682a1772b9a2d047f3dd4e46e",
+          "sha256": "985517d0e724f62929f171ab90c09cf19017abfd9f18edf059bbe018b793dd42",
+          "size": 218036,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M1_M3/E9_log02",
+          "gitBlob": "ca367804ff2a9b9bea157764f0f6197d5b517631",
+          "sha256": "209a673a71816cf35192bd63a4f1f4a68006bb05ede3d63bf8fa56832ea53bba",
+          "size": 217364,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M1_M3_M4/E8_log00",
+          "gitBlob": "38307b2f563baf30035d4024fe3ca37fef19731e",
+          "sha256": "786008ac7174faa9dde595999d2be4b0cfad4a3afe20ed19ff606e2e3fe0a5de",
+          "size": 219296,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M1_M3_M4/E8_log01",
+          "gitBlob": "6302d65be2b12f4e24116235ae7407e0811a4c47",
+          "sha256": "569b5df8388f84a0a61038daf7d0f0549e3a53f0ea7d255423fd9c3a15d98617",
+          "size": 219296,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M1_M3_M4/E8_log02",
+          "gitBlob": "1ade107157e1c42bbc62ea3d5493b3b14c74750f",
+          "sha256": "fa1b83f437c6cb2801aa432806c6c7bdfc5ad9312956de049a01bc52018fadd2",
+          "size": 219128,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M3/E8_log00",
+          "gitBlob": "96906a8430f154419a9f47cb64d1b8cfce69e1cb",
+          "sha256": "4bd60bee3b1bea97eceb8c1a293edf1a8354de2b77ae0b611c8b7183921c67f6",
+          "size": 219212,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M3/E8_log01",
+          "gitBlob": "b89fdc081a9de2da52729a4deb80f98724e6253b",
+          "sha256": "f82784b350db19f7aca69501a7cd12385867cfb4016f7b363883a6d22db160ce",
+          "size": 219296,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M3/E8_log02",
+          "gitBlob": "d16e1610152e892694c796c7f09e645d73b70cc0",
+          "sha256": "25d6e370c09006643ce930faabae0ff86a057ebca07acf6f52da28c6716bb286",
+          "size": 219464,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M3/E9_log00",
+          "gitBlob": "049e767fa255285d8958a3e9925212f3c786155b",
+          "sha256": "1744e0319f7ad4347ceef96b7b5221c7abaadbe2c1e9b6e8295eeb702a973ca6",
+          "size": 218456,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M3/E9_log01",
+          "gitBlob": "e2839c938847e4e9142096bc2af93c3118604798",
+          "sha256": "9cdac9d71c36fa83d8ad45a0fd274fa8b597bbaa264fbb3b8e7485bc559e5e89",
+          "size": 218120,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M3/E9_log02",
+          "gitBlob": "53b2a09ce00d8e564cc27ef73cbb281b02c04ad7",
+          "sha256": "5a42f0b364874ece5985c91a9fe4814c4893a5b95d3b2baff694bdd2aba327e7",
+          "size": 218120,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M3_M4/E8_log00",
+          "gitBlob": "a644f980c819b6903426dd9aa87175f13bb0d525",
+          "sha256": "12c5fb726169cc7d92da871d50fa31c215b73f630431fd4e8c16406d92b2df49",
+          "size": 219296,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M3_M4/E8_log01",
+          "gitBlob": "4832a4cf19ae45f7c7568fc4166875bf3e6c60b7",
+          "sha256": "c22e3c31a12002e8852a587f419050c7827e8d19cabff7758d060fd425f39c63",
+          "size": 219296,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/tape_on_propeller_M3_M4/E8_log02",
+          "gitBlob": "8dae735d1de7bef49f458968171f617ab7ee1d23",
+          "sha256": "9a80231b82873e047cc46fc733dd82dc2650ea42f40fa64bf866d9052b69cceb",
+          "size": 219296,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W2_near_M3/E8_log02",
+          "gitBlob": "5253b09c907d31a88a99c46d03d634b181c9ee8f",
+          "sha256": "86c41339750d35fc558a947c63b57a02a93e46ac9af5370ddffb5357b93bbe1f",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W2_near_M3/E8_log03",
+          "gitBlob": "7ffce8ee658f6e21909985a87f551cfcca1c608b",
+          "sha256": "315037ea38305df7886cfe81fed7ceb740098f451ccbe8b59d698bdf017a2429",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W2_near_M3/E8_log04",
+          "gitBlob": "f9486084cef5ecf01de6d9ed5122445b4b0938b9",
+          "sha256": "b260c74fab1031c3b5a7bfd03bf36067a77432b3217f86b7826cd71612a544e5",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W2_near_M3/E9_log00",
+          "gitBlob": "2d290784ab0286d3505a70c40396a38069dbf028",
+          "sha256": "cb18d6a3e982318a69640fb0e5b416110da3594cd6f7bf26523eaee788351ffe",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W2_near_M3/E9_log01",
+          "gitBlob": "1cbb8e4965b674c21d671f902b1ed34002da2ca7",
+          "sha256": "c5ad65589a51d55bb567cbf74ba9fee4c426d8b997acf22eaf9ea59917e99724",
+          "size": 218540,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W2_near_M3/E9_log02",
+          "gitBlob": "0e61f91f0432fd78fc21eca92e2e688847b3b8af",
+          "sha256": "cca0eb19508437127b87d7c25aa8dcc0c86783435c04bc5b77cb902ec7072c6a",
+          "size": 218624,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W3_near_M3/E8_log00",
+          "gitBlob": "a467fc17ee0a0d66fa0f5847efde70e553746cd5",
+          "sha256": "588850759bcf5ca101e9337cd088ee2be099b328a221fdc76ad9d334a99b1c6e",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W3_near_M3/E8_log01",
+          "gitBlob": "aac0f71c9d16fecb65bb96d084779cb2356d5407",
+          "sha256": "4268fa6de2f16c7d080f174899a3a1a9ccf18a6776b7d03e42e38886c426bd8c",
+          "size": 218876,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W3_near_M3/E8_log02",
+          "gitBlob": "eae93dba2927c4933462f563b44dcfbc499411cf",
+          "sha256": "33d75cd0764fb0764fbc48215c2ad864fe826c19493f47c73415950973ff07a0",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W3_near_M3/E9_log03",
+          "gitBlob": "9324b9e5911b7613a178acac35c927dd1d7b4209",
+          "sha256": "0ad2d42c4884300b94222f552cf978b01b30b797e4591ecbf836b5d746e3387d",
+          "size": 217700,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W3_near_M3/E9_log04",
+          "gitBlob": "7e5a3dab1818bdcf091468810aaea28735ed2220",
+          "sha256": "627fa90d67481a1a739556c696eaf1e99ca9f52fc6e9abc6d96a9347b34a7cc4",
+          "size": 217868,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/controller_data/weight_on_string_W3_near_M3/E9_log05",
+          "gitBlob": "c185e12f81d3ffd583565f5ee68a08eeb0259403",
+          "sha256": "894dc7d76784571e2405d941fa8bf05e23304bec8c19b55a8c0e7739bd1fe039",
+          "size": 217784,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W1_near_M3/E9_log04",
+          "gitBlob": "5b8b037fb140dbcb3221a3077b10e572380d81cd",
+          "sha256": "ed4b648f16d159ca194a4bf496a4519b3e5576caf6dd36427510655afb9b6740",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W1_near_M3/E9_log05",
+          "gitBlob": "7fc5b4a6b23417cdb2cd94cb26619ca0ba01d264",
+          "sha256": "d614007a4d81b5a716379932a8d2611b34173c56dc2ba71b48c6a04ea6dca211",
+          "size": 228673,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W1_near_M3/E9_log06",
+          "gitBlob": "d20ac9059bb85d3e7cd90d7eabccf9eee3c9fb65",
+          "sha256": "4f2083c16b2e04a2db873cb9e273fe72683fc7f931b3122532e5e3ec3bb5ed3d",
+          "size": 228673,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W1_near_M3_M4/E8_log00",
+          "gitBlob": "860e751ad60cc3580801560877f50e2f072a3d2c",
+          "sha256": "cd417ca3dc4fa57c52ea4afdd3a15dfa5430bb419b487dfb9162613401af158f",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W1_near_M3_M4/E8_log01",
+          "gitBlob": "49368083d3b607f75680b919ce4e660d9388bc01",
+          "sha256": "af8f02209980df144ec1f0889e2fb2415afec0ecd9fe035e726360e8a6692889",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W1_near_M3_M4/E8_log02",
+          "gitBlob": "806e8a3910a894fca4528e2d8c1f7aa6df0b3559",
+          "sha256": "77faf221ab80c6e8fdaefa8ae906f2597872680c6e215eb060b631d1426a8ba4",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W1_near_M4/E8_log00",
+          "gitBlob": "525dda42f4181d75acdaf23f08360489ad2d90a1",
+          "sha256": "f108098c0bcc20bd1e32985095347e64ffd1dcbbdca8453847879710a6d40d7b",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W1_near_M4/E8_log01",
+          "gitBlob": "3b345c1013ebe89c7adacea26d24b3cb66c3e907",
+          "sha256": "64d81a32e9611872f7536a38caeab6c9228a82aee298cc625d1cb5a7991b88e8",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W1_near_M4/E8_log02",
+          "gitBlob": "bad64d2fdf4d7ed115b92ef53db3de7d46341723",
+          "sha256": "fb82816d39826ad73b9874ff31e60219297d34850cb3aa3b76e904155bab232a",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W3_near_M3/E9_log00",
+          "gitBlob": "9d44ad6d6a867379c288821d42048ae59bd4caf7",
+          "sha256": "b65fcbd460888df5565e620225624038c4cef290d4e684e2ca467a104aa84ca2",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W3_near_M3/E9_log02",
+          "gitBlob": "65899da4d8281c208343a3159337992f3e04347d",
+          "sha256": "51cb903c6fa5802fd92ab40eaa0fccb4cfe97c9eb9211f1ee8a377655ba1be24",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/add_weight_W3_near_M3/E9_log03",
+          "gitBlob": "89685d620a5cc9f6afba7fa9189e2d633eb46879",
+          "sha256": "6294e161a846f5d5770138f9ff4a95d1f5b5c7fcdc0875a342895381f7d7d847",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_0.5мм_46мм/E9_log03",
+          "gitBlob": "43774cfeae1c2b8225a6f201afe1ee0790f1c1bf",
+          "sha256": "347bb90088c1513e7756dea8afd5936f427f1829828242f7026f3a3de0361d5b",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_0.5мм_46мм/E9_log04",
+          "gitBlob": "ebc2910d4002d87f3c655ef6916f797b7b3ff58e",
+          "sha256": "1a476802bac96c3c750f927bc73166232a427b9eb6089f681303f1abc3eccee1",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_0.5мм_46мм/E9_log06",
+          "gitBlob": "430fabd7a0d4aeb13b80be4795331720bcb311f2",
+          "sha256": "773b9e5e8bdcff68c9ebfa31d57bf99e63dcf73f15bfa5b365c2e4a2a65f9563",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_46.5мм/E9_log00",
+          "gitBlob": "103fc4d7d7348e03a26ced489315fa8f1ad71739",
+          "sha256": "b5eee4f12cc3fcdccba81ed205fdf33126fd09ff2b62f025c2f46532ec686ce5",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_46.5мм/E9_log01",
+          "gitBlob": "3e5881833cb3259a87fb00c0b9010abfbe29b7b9",
+          "sha256": "b645336909b7666742f5f28d1a96f2d928997aab9b534d18a0b1bb985f180a06",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_0.5мм_46мм_M1_0.5мм_46.5мм/E9_log02",
+          "gitBlob": "c60e87c9b78c9bdaaa67f1bce14ecf67a5612eff",
+          "sha256": "da828a85e43e0c40eb1ebd64c1caf6c6b8468bcd862fec62840284cc4daf78e5",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_46.5мм/E9_log00",
+          "gitBlob": "91d72daca7064f7ea5517873c10a05fa1217d509",
+          "sha256": "74d02653ea15719f5f8a2047564bd77d1e8dfee263758911cf8328053d4cc1b7",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_46.5мм/E9_log01",
+          "gitBlob": "5d28eb68eead069e24a87bd6464ebf6162cea875",
+          "sha256": "746bfaf5e86fedc472d2c75337b4e0c8fe38264fc349faf23a426e9955e5a1af",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_46.5мм/E9_log02",
+          "gitBlob": "c15dcec36a430a85b45574d3996725da0e2f8f6a",
+          "sha256": "4e496ddc86870be9dce880da8faf1f2df911551ed61590ab5e8002f92e554c76",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_46.5мм_M1_0.5мм_46.5мм/E9_log00",
+          "gitBlob": "af71b3ee80995a431405f00135dde14b3014d211",
+          "sha256": "2cc9e28c798f2db91d1eb18caab6ea0c5a6b5477adb572eb70f6eacc583b1935",
+          "size": 229465,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_46.5мм_M1_0.5мм_46.5мм/E9_log01",
+          "gitBlob": "69296e97e99cb53d2d557bfa3e7bebe676cfb045",
+          "sha256": "17e3e1a4bc3dc73b4237e415353e78af3addc0c50ef0ad2b264499b80d2e326c",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_0.5мм_46.5мм_M1_0.5мм_46.5мм/E9_log02",
+          "gitBlob": "a7e0fd5e7d7da5c7d1f025c0ae910795b3d9b931",
+          "sha256": "258c0ed991eed17d70752c46bd9eeb6fec0399179ee161a2b9117aade90ace6e",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1.5мм_44мм/E9_log03",
+          "gitBlob": "3ce67fa14b78b7d20371bc39316bd10ef52b6edb",
+          "sha256": "a1c1ff0f3d56dbdf3b271c908121c93c8ee75534d5c51270c7d65e506e1cb018",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1.5мм_44мм/E9_log04",
+          "gitBlob": "915d3b6993ce8edcf208b2630441368475625850",
+          "sha256": "37d7a409e936f03713ea289f611a338d73868d47bd5c8a14f4a3e472caa0953e",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1.5мм_44мм/E9_log05",
+          "gitBlob": "2c07be239be7222ed5239757383b87800ef1600c",
+          "sha256": "382f0efc39cbec01d8602c0ae6ece437455a346046388a3e5e6da07fa68189eb",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1мм_44.5мм/E9_log00",
+          "gitBlob": "6d3349f8093e2b5f104aca8dbd056b66feb92fa1",
+          "sha256": "bdbbeff664d77f0a5b15e44b5cb31dd36a21e6b67ca97e46d73ae2ba7c1f77bb",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1мм_44.5мм/E9_log01",
+          "gitBlob": "be025e7c994edf1acc8e63350899be213761c9de",
+          "sha256": "abace15bc663e91a957d0271cc9c9538d9efdf4a3ed1035d50fd3ca0c1075f0d",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1.5мм_44мм_M1_1.5мм_1мм_44.5мм/E9_log02",
+          "gitBlob": "54e49e185437cc4dd9862998b8c2cf8847eb523c",
+          "sha256": "a4770bc879274101d6e9b41194fb72644b05cbf92ee065afa82a9a97fd5c09ae",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1мм_44.5мм_M1_1.5мм_1мм_44.5мм/E9_log03",
+          "gitBlob": "8561666929822a6a2bd857de418b037edb829f1c",
+          "sha256": "6ba96d0381e57fed6adbdbaa5644ff4a093955165e6fcf4957bd2daac52a8084",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1мм_44.5мм_M1_1.5мм_1мм_44.5мм/E9_log04",
+          "gitBlob": "9926a7704658d411fcb977b2277b7f7240010b50",
+          "sha256": "1237d2ff9179e6827c11afb4165e83f63127dfc0297d2f65a5e3d1cb4855b9b4",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1мм_44.5мм_M1_1.5мм_1мм_44.5мм/E9_log05",
+          "gitBlob": "b4c93e59effa9553a5ea038fb7ebe94cf937ea17",
+          "sha256": "f03fc7e126e571db308ba1ed981fe93ddad93d81ecaa63e6703750c1504475c8",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1мм_44.5мм_M1_1мм_1мм_45мм/E9_log00",
+          "gitBlob": "7a9679e3b08a8bba7001291c34a47c70c791f53e",
+          "sha256": "8e40168eeb6e9e4b4b4d46bbc653170369fcad8d649de59b0d65884f6bc3e941",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1мм_44.5мм_M1_1мм_1мм_45мм/E9_log01",
+          "gitBlob": "b9fcc3e51c20a434160f41e322fab77ee9111a17",
+          "sha256": "eda32512b446573a4702167558d7fd85b0f2d0a8e80640510bb21604cdd86766",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1.5мм_1мм_44.5мм_M1_1мм_1мм_45мм/E9_log02",
+          "gitBlob": "fe94e35b2de898f05a0418ce454a9d961318783b",
+          "sha256": "d2c0bb0f87b27e4aadc03d8d942f27ec99de6b5c216839fd77e1c776d39ab86d",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_0.5мм_45.5мм_M1_0.5мм_0.5мм_46мм/E9_log00",
+          "gitBlob": "96db223c8fe84053e0b021ab0a9ee788d9310185",
+          "sha256": "af01d056f39727fcdab8ca5c1d53e9c1688285f80a767852259dbdfc7f330db2",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_0.5мм_45.5мм_M1_0.5мм_0.5мм_46мм/E9_log01",
+          "gitBlob": "4d208151ca2d80d77c072777c7d6aea1fbd28b9c",
+          "sha256": "82f9fd7904e8663976d9829e9b11133b94f0317362717e2e77a96986822fd69f",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_0.5мм_45.5мм_M1_0.5мм_0.5мм_46мм/E9_log02",
+          "gitBlob": "14fc30e85145d256ae181c46333eb9268f833416",
+          "sha256": "3dc60b99516c346f87652cf542df3720995511da605899f82a01e7b580dd560e",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_0.5мм_45.5мм_M1_1мм_0.5мм_45.5мм/E9_log03",
+          "gitBlob": "8444425ac4e0cd877e137abcb18ea822541dc1d6",
+          "sha256": "ce8a4233dc2cd43889536cdf9404070858a69cd0d1185d1916a5a41a845e216d",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_0.5мм_45.5мм_M1_1мм_0.5мм_45.5мм/E9_log04",
+          "gitBlob": "1eb21eff95f529c9b17341af2e3d41c81c4c729f",
+          "sha256": "b071deb2b19fcb21c760a9f2d1a50d56601d5ce559c7e146319e1406c54def26",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_0.5мм_45.5мм_M1_1мм_0.5мм_45.5мм/E9_log05",
+          "gitBlob": "46b68e801e870eb77a2ba6317d5c063e73e9adf3",
+          "sha256": "a8175d36301419208fa8f84ad7d67ebf09f4da8607e289eb2c30af685ee6332f",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_1мм_45мм_M1_1мм_0.5мм_45.5мм/E9_log00",
+          "gitBlob": "bc891918e133c34b3e9ab39514f96461cabac108",
+          "sha256": "1aa69ccdb8668720bb280e293cf692410911ea227efefc4eea97bbf3a71718a5",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_1мм_45мм_M1_1мм_0.5мм_45.5мм/E9_log01",
+          "gitBlob": "af8a5c317a9934925f661bb970516f5a0048c03e",
+          "sha256": "4908a21d9f5e28cc70f56eb8530125468516359dd5fe96e7a2b3cfa01b1c140c",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_1мм_45мм_M1_1мм_0.5мм_45.5мм/E9_log02",
+          "gitBlob": "2a25b78f4888a2a81de22b78aa388e3aee01eb91",
+          "sha256": "bd455757308e1c3a1cecbe8a8f4a521295e3effb62bdb5cead69f3c40b7e000e",
+          "size": 229465,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_1мм_45мм_M1_1мм_1мм_45мм/E9_log03",
+          "gitBlob": "f6192e9b40854c03e85378d75ea2f1614d734b33",
+          "sha256": "e914a02274f2b1606b9b109ede39ae5d21dcf720427c175f29e59a17c8bd1595",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_1мм_45мм_M1_1мм_1мм_45мм/E9_log04",
+          "gitBlob": "dfa0f682997ece4fdbcca2e7c690d091f6c6c500",
+          "sha256": "da61f24d98f8ff60828515a67b7ddf54e0092777d9b595d7503fcdb68cedc8cc",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_1мм_1мм_45мм_M1_1мм_1мм_45мм/E9_log05",
+          "gitBlob": "0089b3d7781e190585ca1cd2585cf038e8dd1ecf",
+          "sha256": "58db9220eafc2326c5eff660f46841cc65e8418bc83bfa1c70aaedd5ca4ec319",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_1.5мм_1.5мм_44мм/E9_log00",
+          "gitBlob": "5a1cfc626ff95cb195707c11a7f680e425f0b7f3",
+          "sha256": "4672e502989cfdb6adc6a1d3ecb3174bca29936b60801064f74f82494d7a25db",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_1.5мм_1.5мм_44мм/E9_log01",
+          "gitBlob": "e76dd53849df0bbb2860afe133dc4d97193ec0b0",
+          "sha256": "48f500ddbdc1f2c90026f4dacae2f713ad30de97642ac27b9f5a7e0074f7e209",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_1.5мм_1.5мм_44мм/E9_log02",
+          "gitBlob": "f421f96374c89c2635b511bd3971dbcd69284d58",
+          "sha256": "cba181832305ca33361804915d0e1c11b1977fda2a04177db4f13fae8d6fcd0c",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_2.0мм_1.5мм_43.5мм/E9_log03",
+          "gitBlob": "b96f172c3cefc1bf9d43c64c3c27919e205de2e3",
+          "sha256": "eb041ec6f21f10083ce3b4f1c7ff170dd204c8938c14a791a4b18bae54814e2f",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_2.0мм_1.5мм_43.5мм/E9_log04",
+          "gitBlob": "b91e5ba97c220ccfb7f511cb78aed43dd313a6c0",
+          "sha256": "ba1fb236ebbb887a9de685b098b414c05abe43f6f1bd1332866d25a19461e8b6",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_1.5мм_43.5мм_M1_2.0мм_1.5мм_43.5мм/E9_log05",
+          "gitBlob": "287169b48d0329d94746d336aa94abaae8ee1508",
+          "sha256": "553c17e67976f78ea8ae92748207a965178f8c0d6f2300e3ffcf0a320a66164a",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_1.5мм_43.5мм/E9_log00",
+          "gitBlob": "fa10775f1b9e0a66268f06c4f9b7c798935d28fb",
+          "sha256": "b238a78be23eb3c199d81db812266fe4f7b668a87860905415d414fce3e9b7c6",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_1.5мм_43.5мм/E9_log01",
+          "gitBlob": "20df2a0b0ecebc4cebba0375c59f3747f6cf7d98",
+          "sha256": "27976dc3ee66c5afa8b238a81ef713f8dd2002aa5d4f4fac44578cc890e0ed97",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_1.5мм_43.5мм/E9_log02",
+          "gitBlob": "f243ff974466e41fe284ef5f986f055fa6b69406",
+          "sha256": "52abfd23dc8ea6059aebc26593c4bbc2acee531c3da1c1ad1f87778af8f28950",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_2.0мм_43мм/E9_log03",
+          "gitBlob": "f1554f9341ba850772588a377c7e6abf1c0a1a10",
+          "sha256": "d35a7947128810bca65cd5171a72315d29aa4aafd6f0562cc4b3f34bb6a341cf",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_2.0мм_43мм/E9_log04",
+          "gitBlob": "dffa7669b23af02568017f4bbd128dc08b058d4a",
+          "sha256": "5401786b3cf25210d7aa2123607ec46028103b52e3fd2df81b6977ceafff078a",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.0мм_2.0мм_43мм_M1_2.0мм_2.0мм_43мм/E9_log05",
+          "gitBlob": "1bf6459a3cdcaf35e18b51f0e7f542dd75f5137f",
+          "sha256": "d4df6e02930dd292b8d521f93f80a6d9a753565762a0ea019474ac79f88b99a6",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.0мм_2.0мм_43мм/E9_log00",
+          "gitBlob": "e4d0dbdb419aaa465fed26a15999c18c1c37cab5",
+          "sha256": "c2158ef8c38c09e257dec2c0ae21d21a7259588b87bbf131fcd374249ae7f5f1",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.0мм_2.0мм_43мм/E9_log01",
+          "gitBlob": "87a4c9baea1f3b991257f9fc4e42f59c6bb4d013",
+          "sha256": "a16d45e65529f1b78c9233b843713b8737dc4b47f645c55b35b0140c9e1e4333",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.0мм_2.0мм_43мм/E9_log02",
+          "gitBlob": "2fea47dec6dc081cdfaade7783b3f8ef95887f64",
+          "sha256": "cbb61dc40406ca92426d337cac3c0c2795d653380338d657c73d4982ee7b6fec",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.5мм_2.0мм_42.5мм/E9_log03",
+          "gitBlob": "e09ea2fea5a38858d94da7d212569eaa62e5cff7",
+          "sha256": "f57726d260a28abd09fdc8d34ba3117ac0f8d4eb44cd78737fd2dbf0206f7f5d",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.5мм_2.0мм_42.5мм/E9_log04",
+          "gitBlob": "d0fd4b32aef9f7d7621f99a1259d8f64f8cfaaf4",
+          "sha256": "c9af754637bc5d8747c643b47ffe1035ad1ed0ab51803ad095b70b4bb2fe8036",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.0мм_42.5мм_M1_2.5мм_2.0мм_42.5мм/E9_log05",
+          "gitBlob": "345a1f4f1ed52e13841bb03b7f70b965b598fbdb",
+          "sha256": "9e1a4b3231881e966571026d75c8f4a234842156eaf922b1024e8355aa970dcd",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.0мм_42.5мм/E9_log01",
+          "gitBlob": "c0e7fdeeb01591a75eb03e1c24b0438a8a3dd3a1",
+          "sha256": "24e687edc9f705d6d49c893e725ed64f37d87e0e1d60b4a39095c9ea064aa1db",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.0мм_42.5мм/E9_log02",
+          "gitBlob": "d037f711a3c5c93286cb0807d372640667505218",
+          "sha256": "3f7baeb65e9d08972f506b9b018775207438ddc6338c15c298ad3a8d0ef4eabc",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.0мм_42.5мм/E9_log03",
+          "gitBlob": "314de22311d4d2b662ea51b0663615c8f7985ded",
+          "sha256": "2314cdc2bf4bb7efa956ab8eb089b341248b9d2a230fe025c37d11f8c33a3570",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.5мм_42мм/E9_log04",
+          "gitBlob": "621d890deb5f20dbb53c0aac94792a8ef5b65ec7",
+          "sha256": "626a50645efd25990ec128e32668bdc79afddd145d0a6249ff46dd0267068986",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.5мм_42мм/E9_log05",
+          "gitBlob": "ea6ae9241d44daa881efc07022db54842b55f098",
+          "sha256": "31d0dbbe800cdeb89c2c574777619c09f7ab077dcef5d25cb316393646da5333",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_2.5мм_2.5мм_42мм_M1_2.5мм_2.5мм_42мм/E9_log06",
+          "gitBlob": "97d6babcad6e341a1d41c025492585509bb529ab",
+          "sha256": "875f9213022a085c170d007207b9683e9346b47217dc0d5187b7034559343c16",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_2.5мм_2.5мм_42мм/E9_log00",
+          "gitBlob": "d052e45a54e0c335f4b46534a98dccf633a5d7c9",
+          "sha256": "656dd571a634d6c34993c01ee0d08e33b6f1457e1375f6342056e442a7b3b47f",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_2.5мм_2.5мм_42мм/E9_log01",
+          "gitBlob": "0480dd3e6c71a67bd640d9385e20903219d88fc4",
+          "sha256": "52c4a0afe3ec5ddcddc00427ce158243a2cb47fb43349b967cc62f52f6ddfed3",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_2.5мм_2.5мм_42мм/E9_log02",
+          "gitBlob": "18a943e0f1304cbed77dd2c529fc81bd04c19d0d",
+          "sha256": "db7ea277c08fc9196a167442a1541051cc931e5b2b57354b75f2540de7f69770",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_3.0мм_2.5мм_41.5мм/E9_log03",
+          "gitBlob": "67d7c73462a121f78930986332dfa51fd903fb44",
+          "sha256": "b0f2c00e7d0620471dbda6d7210d087b70ea59b58821476e43bce239dcb389ce",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_3.0мм_2.5мм_41.5мм/E9_log04",
+          "gitBlob": "66651f867f164fb73267eeb5537ed35d5ccf4ef6",
+          "sha256": "5377ddc5a59fdaa4ad6b5350e94b722de9c3e9bf7925e0cf1bd55e8b4a397018",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_2.5мм_41.5мм_M1_3.0мм_2.5мм_41.5мм/E9_log05",
+          "gitBlob": "969c0b647301d0d68d35826548df0d6a26431f33",
+          "sha256": "d02062dc4f7be670f1a3359a284d8170e211423f51184b8b4c701d6fa48b49c6",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_2.5мм_41.5мм/E9_log00",
+          "gitBlob": "43666aef1c329a5f1c25878a4a2aa5a490c0a766",
+          "sha256": "1504b625ded5b1d1eec8c0d2415f42bd2bfd81c77c66c25adfea8ad75545f729",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_2.5мм_41.5мм/E9_log01",
+          "gitBlob": "46ea81355e6a8c57307330878fa3710f77ecbca2",
+          "sha256": "cecc44717a57fa0d214212e6f5a12ef33d832d7dc68fe00f3145558b1a405d4c",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_2.5мм_41.5мм/E9_log02",
+          "gitBlob": "8d496a876447862496e6ee4d33a0b80570ee2152",
+          "sha256": "897a4026363b3530e160aacc490300fd626912e8f69faea6dfc104b7694848b8",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_3.0мм_41мм/E9_log03",
+          "gitBlob": "f8d70c42d733a92c1f47e1cd0c4be08bccecb042",
+          "sha256": "70fc453162dcc051fb7b663cacbef2d8fd38e370e25434eb04e9bc5209268ce3",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_3.0мм_41мм/E9_log04",
+          "gitBlob": "19d1b604508f2e817bd49cacc8b5025b90cbfd4e",
+          "sha256": "a5df63bc147f7ba9b1a1ceca99b277531a925a3be8459a1293864f2a243a49c0",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.0мм_3.0мм_41мм_M1_3.0мм_3.0мм_41мм/E9_log05",
+          "gitBlob": "e707cdbbb251ed3cb48703cf05a06ae2f5968223",
+          "sha256": "2949bd25c22a2bd1d16f01fe95f519595225e820945ae56c61880916d0df80b2",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.0мм_3.0мм_41мм/E9_log00",
+          "gitBlob": "aff9e93dd74f8ddff160a7c30a4ad80d2041492f",
+          "sha256": "9bc11d9b124d9c939aee3af3b93a76273fdd81420a40e3b01fd153eaeb653c1e",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.0мм_3.0мм_41мм/E9_log01",
+          "gitBlob": "1777b22242a27f2ed854954793e0ae639d9ed8d1",
+          "sha256": "5ecc976f40d9e1b52c9319c79d7ed18abf170979f85304c6452d95523eb983e0",
+          "size": 228673,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.0мм_3.0мм_41мм/E9_log02",
+          "gitBlob": "1c978a2fd45eba596bd5e32c4b6b76f6a524e955",
+          "sha256": "6346b40706a51f6918cc5d012782764fcc3b06c769ca358e942c7202ec6be71e",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.5мм_3.0мм_40.5мм/E9_log03",
+          "gitBlob": "ec3020020da2bedef9a5a821043318f3c8dca532",
+          "sha256": "3936f9bf39beaa2400f2adb141558378bc2641db5e06cf1e4f3af860c9e227e0",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.5мм_3.0мм_40.5мм/E9_log04",
+          "gitBlob": "97158e4c1386a723bb189bc9b9c26b35c121e9aa",
+          "sha256": "5bfad0856a3257717bf5a5ae43d9250b57a7cfefec3e05d0f08a9e301b0d3981",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.0мм_40.5мм_M1_3.5мм_3.0мм_40.5мм/E9_log05",
+          "gitBlob": "8c517449ea91ac376c807ca43b2edd365524288d",
+          "sha256": "65114ae2d669bf3c70defad36fc2fefa1cd011a141217d7b82644fff215fd0c0",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.0мм_40.5мм/E9_log00",
+          "gitBlob": "289f93f2326cd32fdf0d972180d64c4db8f23030",
+          "sha256": "92f1bb2a95c51ce6cf6945c5e5066ef553d555f5c97ed57bf4d8e7792dc814cb",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.0мм_40.5мм/E9_log01",
+          "gitBlob": "a20145616d756c6b99bf007521a4e7837c6afec6",
+          "sha256": "0ac7d978fe989925682462071cff8890ee30c818549579cf2263e974f03bc2a1",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.0мм_40.5мм/E9_log02",
+          "gitBlob": "1e7b89e5852734afa1a5686b62adcf8440b34d48",
+          "sha256": "87aee93ef370fa89bbc7274c36c9bebc0012128ac7f3ba380566d77aa52002c7",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.5мм_40мм/E9_log03",
+          "gitBlob": "2c8b7e2044e0cda4b075b9ddecd2f4c443ce7288",
+          "sha256": "9b904f0de91fb32f14e54ff408243271c4fdb9bd676848118369181bfb9bc714",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.5мм_40мм/E9_log04",
+          "gitBlob": "eda0a10552131ef4269352dceadfa37a80a8d1d4",
+          "sha256": "9dc289ce523975f7d885297fe97b2df6b1f3ff8fcf3e382f21a72c42691081fc",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_M2_3.5мм_3.5мм_40мм_M1_3.5мм_3.5мм_40мм/E9_log05",
+          "gitBlob": "e29df2e9924a672b9c64f14ddbe37c0f6672bf29",
+          "sha256": "5f29208ab31020320d583f1c1b346aa007b957ec5e7ef5beef9d07ab234d0c5f",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_m3_2mm_2mm/E9_log00",
+          "gitBlob": "7a10da5350ce8111c0af28a9439de58d7992ae8b",
+          "sha256": "0886293d14a20faca2569efcd5c05b629366808cb5bec5bb3f6c3a2dd0f817dc",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_m3_2mm_2mm/E9_log01",
+          "gitBlob": "9faa0f0ea5563cfbb689ce069e4829c897749d3f",
+          "sha256": "1b774042cb3b2be0356975a6883824ce2d21a735c18df371e6618d40f0c2123b",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_m3_2mm_2mm/E9_log02",
+          "gitBlob": "3122d37eb00b4e9f34843b9cd77a2762078b1ea2",
+          "sha256": "5ab33ae0db0eeef6b1b9506a959d5b83e1782b8a2bfbd9fbd20c10bf3265c79c",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_0.5mm_46.5mm/E8_log00",
+          "gitBlob": "bea22d8aa4bd92ea140f4baa8d835cb1b5800399",
+          "sha256": "e65d665a522d9cd0826989a783740c3108a9e220d1875f37735d4df5b575483b",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_0.5mm_46.5mm/E8_log01",
+          "gitBlob": "88775905201db4b7861a89a47d29180be6d74e4c",
+          "sha256": "8788c320fb295b637bbced8146652a9be833e18a154980d7ea00400af25028ec",
+          "size": 228673,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_0.5mm_46.5mm/E8_log02",
+          "gitBlob": "8f20818b917461b93f239ca27e29ac7b12bb196e",
+          "sha256": "5d30d05fffb80c5543ab6e12f994ef5c493f2e651060abd78782ac38cb22ff6e",
+          "size": 228673,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E8_log00",
+          "gitBlob": "0b528ceeb7f41c01190951172bf5479ac72cb146",
+          "sha256": "94330ce3d94370ab5b592f72267a6b45912ae9e4f7e295c32027065e47b1c3b9",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E8_log01",
+          "gitBlob": "ebc6ce1b427e1faad331573868d4ec251e87bcae",
+          "sha256": "2d62bee4abf816a36b5cbcbfbeb2f6f531fea37ee96ae7ec72f27deb3045ac49",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E8_log02",
+          "gitBlob": "ddd52ff633df3b5f6ad99907643930944086a08d",
+          "sha256": "4ffb61cad6c15ffa16f5938ee49a4de4e7fd41578ef0165818058102b7f8905a",
+          "size": 228673,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E9_log00",
+          "gitBlob": "e14214db89e3df1f49473093097ecf81161a524f",
+          "sha256": "315686828caed2bc4ba70449af09e5e50a1b2a125dd210c6310d4c14400df1d2",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E9_log01",
+          "gitBlob": "27020672ccee5aae27c109867ab09e3592df249f",
+          "sha256": "3c9281b93337f8cfe305cb4b0856a08aef84451a6b1298c7e8f6e8b82094d08a",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1.5mm_44mm/E9_log02",
+          "gitBlob": "80d52120a64cb72f70e0f42c12796d22f5b9e674",
+          "sha256": "25f244378e213a115aa550b6376b418239e371bf4384e2f40dc13beeab6228ac",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E8_log00",
+          "gitBlob": "f4871d175a80b3d6b8fd1bfbec4e20c6442e2c1b",
+          "sha256": "b7b20bf9a0ef2095c1b5144bf6e80c6dd7b3cf8788201970133325f51e25a86d",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E8_log01",
+          "gitBlob": "9568f11750dcde9940fc141548c1d05a5474eddd",
+          "sha256": "8c1979c888976dfb23d9d597c3a87b0ed06a06c93652353309b9d2326c49979c",
+          "size": 228145,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E8_log02",
+          "gitBlob": "c3e59225cbb21ead5bf7a7f7e2c25f43c7935a2f",
+          "sha256": "a85e938571fe4fa9fd5cd36bd02797a7378b0a1752aa040929c960fb08b09c53",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E9_log00",
+          "gitBlob": "0f51fed319895ad5626ad70597f32eada137cf9d",
+          "sha256": "1ada1f8ffe6589271511fc4d28a6673070ebf488ebcdfb1233c045404d3dcd1f",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E9_log01",
+          "gitBlob": "f8a89529b12c02fadfa6f100ec8b54a0cbb6fa8b",
+          "sha256": "3bd4aeb64f2e691f4472479f2dc9e8236533fb91bd03eb35ebc38daa09aedf1c",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1.5mm_1mm_44.5mm/E9_log02",
+          "gitBlob": "79dfdce8d8aa77548e731f8b4377dd80e0108bc9",
+          "sha256": "45fc5840b4c6fa4104053bf74dd58792fb08e5d505c7ba99d8c6e02d542da274",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm/E8_log01",
+          "gitBlob": "74f62bfdc47a4581be1d2438f2de6f05ad0c5527",
+          "sha256": "73ed96336363e4bbee80a38535f5652b545e3d229037f1f0da0ecf3c25e38931",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm/E8_log02",
+          "gitBlob": "b6dbeb87d7393264258f8ab14ebe606c54c3bc32",
+          "sha256": "76e8a748d7461238a9c9cbbc99aff8f13909578fd05f40e33727954efda165ae",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm/E8_log03",
+          "gitBlob": "bb073d0de68a051baf26a22c4400be6a7e58e2f0",
+          "sha256": "fa72b4631ad8ba01e4f4542838d559f69cc6ff55e3d8609ce0e9660491afec9b",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm/E9_log03",
+          "gitBlob": "79aa35fc89898cc6b99f4bb2fab4e5d21ac614f5",
+          "sha256": "773236f3d577474371404746640b512c4e3935ea6f55e5bb46641ff4487febb2",
+          "size": 227881,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm/E9_log04",
+          "gitBlob": "1eb9e0ecf2fa87907a495d9607bcdf860b0009d7",
+          "sha256": "3b89591674ee474aae407bbc6ee950a802055b3b818a7060f45c209708805b5d",
+          "size": 228673,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm/E9_log05",
+          "gitBlob": "062ba151e8a99a5d517dda7a145b8a2c6e3dd78d",
+          "sha256": "229496f2b18320a733d4c2d347659abd3de872df7c65a0c50333f80785f87b62",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E8_log00",
+          "gitBlob": "33e24e0b1a4759b0177a93e14571e4c8704de950",
+          "sha256": "2e0127decaa30042081df81b6031a5bb17e6959f017551d1d607b75aa4076b35",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E8_log01",
+          "gitBlob": "ca81bd6697450dd31d23e125f9cec8b9f7d0339a",
+          "sha256": "5609d0c7c08f4b3d3c6e5fd5408993b04e54aed0bbe09a91fb996a30fb0457bc",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E8_log02",
+          "gitBlob": "55c4ecde13e7b9f94ef2b065ef78a39e65b1abfc",
+          "sha256": "287daea30ed28397dfe07d584b406277d0e90092051160b115d77c980647be59",
+          "size": 228673,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E9_log00",
+          "gitBlob": "b2ea8280161d24bd36a7025fe6d4d48dc9690abe",
+          "sha256": "e29f19f0d5e22d728ac34057d0809bdeb2ab6713bb9f608dacbee4a334ce54ef",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E9_log01",
+          "gitBlob": "557a1881aa50949b865fce76211600a7ea262359",
+          "sha256": "5e803ec52d0187de9684f88dfbf3c0c29222a2758c928604c34e45c2ef2b1c63",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_0.5mm_45.5mm/E9_log02",
+          "gitBlob": "14eb301c1bd05a6060eef3d3e9adfd3e69f27b8f",
+          "sha256": "e469992facbf5693452b81b4733b21c922b89649acf446e98deb54f5c2c24924",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_1mm_45mm/E8_log00",
+          "gitBlob": "8162c5708f5d1b262abe46892c15484b83580b71",
+          "sha256": "d782e33e43a4687c54d86c26e9e78266570ce52bc4dd56f1b49f4eaa066ffe09",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_1mm_45mm/E8_log01",
+          "gitBlob": "9ee3c114a8ae9b439fd63540275877ed2b36f0e3",
+          "sha256": "c97cfd14d36b5bf27d0d97bd0586a5f2f7b3e7d90681f5f44a86d7efadab6140",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_1mm_45mm/E8_log02",
+          "gitBlob": "a926f67293f35919017dd77a21f2d7971a5504d9",
+          "sha256": "5f1a7abf72124bf0a0c6abc9bb92bbfe9fc8e0675ec92d400fd4c11af448f162",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_1mm_45mm/E9_log00",
+          "gitBlob": "4c89cf84f81a0a2a52c0c8ef16f6ab26aeb119a4",
+          "sha256": "a2f7b86a96bf15d6e5230d041edb4afcf9b7483fc7f820d21e71f4f274f24c65",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_1mm_45mm/E9_log01",
+          "gitBlob": "efc9b93fd5ba665ee5dbbbde4594a5e059f7ce92",
+          "sha256": "e27980956173e9f3f06b49f58ff19140ec706e21cfbac812e77c3ff7fd347ca6",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_1mm_45mm/E9_log02",
+          "gitBlob": "d1623c611090526d2db77035ed928f4da7414732",
+          "sha256": "4169b0e181a5f1e7463ba7e075269281aea0c7f3505e33c6ad9d479ac91cf1c9",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_46mm/E8_log01",
+          "gitBlob": "1d91d9bc5f2985d349ef846825b07da0077a44e1",
+          "sha256": "762273b76112ecf94472fc87d4a3184fde831718ffca1d9dabfa1d108a3ccda0",
+          "size": 228673,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_46mm/E8_log02",
+          "gitBlob": "359b372679cd9cbfc994060002eece82f2221446",
+          "sha256": "254d6b16c5e69ceecd234bd79debd3e706dfd47bcaaa4f4db8e604e99f23c2d2",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_46mm/E8_log03",
+          "gitBlob": "c5903f5203a3b37913235d894669602d346d4089",
+          "sha256": "6e623c7004dbb501b17263428463c996154c5deaa468e3de775e531b9350929f",
+          "size": 228057,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_46mm/E9_log01",
+          "gitBlob": "20601df5ec3af61c669a6a919c27bceffdff9b65",
+          "sha256": "e145de8516124098fecfdda205c773ea3d088686230482df2f7788dd8a1b9eaa",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_46mm/E9_log02",
+          "gitBlob": "a8b85c84ac23e7b38138898dd9a5a64a34fa3641",
+          "sha256": "0b3affa75586d606f4d4e191db87f4d7afce25272d4882bb37e218d5c9e69e67",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_1mm_46mm/E9_log03",
+          "gitBlob": "12120f1b02fa4e0f98d31c746935a51bd271e9dc",
+          "sha256": "699e2709eec34ee84f2fe2fc02cda91d54ca2faf637cdc39d2b90b73981ff680",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2.5mm_2.5mm_42mm/E8_log00",
+          "gitBlob": "1d5f99538f5a14d0b7aa197a1ec87f3bdc3121a0",
+          "sha256": "09b6241f6f7f3bb17766fdb0b5e5514440591d6deb143d3501c44d7d6d22bf82",
+          "size": 229817,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2.5mm_2.5mm_42mm/E8_log01",
+          "gitBlob": "7e93e1fe047efc988ccd2e3fe8914b90322f16e4",
+          "sha256": "208f4f26b1dac7b3a7db6d54eec9b8973b29f43158286762f8eb8d5af8bc3c40",
+          "size": 228497,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2.5mm_2.5mm_42mm/E8_log02",
+          "gitBlob": "1ecf02aa5983f11c6052c46f7add803174196f59",
+          "sha256": "1210439d37afcde04b9a1353d58580fcd8c1f916cc313c1b7422c61efa37af80",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2.5mm_2mm_42.5mm/E8_log00",
+          "gitBlob": "1f7f76fa927b07612f2a895774fcc5988f3f4435",
+          "sha256": "9fd8436639180c68e5c5fde37f77bbdacd4d29aa6ec2e9500089de8ac29610c1",
+          "size": 229641,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2.5mm_2mm_42.5mm/E8_log01",
+          "gitBlob": "7aabbcc2c8051356980a1cb136a9029cef87e1a1",
+          "sha256": "be8aecfb6d81da6bc0bd78bfa07494780c8c7aded8eed43d6c31f3535b1adcdf",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2.5mm_2mm_42.5mm/E8_log03",
+          "gitBlob": "8d8bcd3f706d826f0daa60d350b71730e5c590c8",
+          "sha256": "9bb31d7931fba87c45d525943169f33c33b96cf9c1591812946b6bdcd26d4105",
+          "size": 228409,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm/E8_log00",
+          "gitBlob": "d7a219a9041f4f0e2d5e80263b56c441cd0f7d01",
+          "sha256": "83e1984da26ee87c58485b4f5a25805c506c312fda2c259efcb0b72a1357cdcd",
+          "size": 218660,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm/E8_log01",
+          "gitBlob": "74848f4374720c4953968955c275d32d724f88f4",
+          "sha256": "f1ecdd0faf1b8f4565818ef0c9f29ba714c34324e624ccf07b79b5e307496414",
+          "size": 218744,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm/E8_log02",
+          "gitBlob": "62ab0b32c75d7d9527c645e4702e100b3d618727",
+          "sha256": "87430fd5b652c84e3b3f67172459b339169236eca441bd4d487cfc2515621956",
+          "size": 218744,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm/E9_log00",
+          "gitBlob": "04466fafb9d3e0f17402c2501e0fc11722559b16",
+          "sha256": "8c353ac4a30656b7d8c32ba3554669a12a5e5ad444d70848745b7477a9a8bdf2",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm/E9_log01",
+          "gitBlob": "1c2937b1bd9db5938a2e184d6a5f8a72107c7f47",
+          "sha256": "75992c30b2ec61c7e988a5210f2e6c4178c6acde4c7604ba67d61366b811e68b",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm/E9_log02",
+          "gitBlob": "fc0cc5fb7526eee6b02033efef2cfdc6c6c5d2c4",
+          "sha256": "c00d257ada2f6b3af7e9ed3098b0f1adaffebce34e2e81ecc0c4b698eed74969",
+          "size": 218960,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E8_log00",
+          "gitBlob": "2c00f758dc91134efa0b1d8a70bbbc194d0686f1",
+          "sha256": "d991364cc72148745a3ca183bb843b6d733182599a5c8ef99d72943d5452b95c",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E8_log01",
+          "gitBlob": "a19c0268cb931c08587c23a956b8a6844fdb845d",
+          "sha256": "6f497abe0bfd3e47cf306504b9e812673efa82ffb33f9354e14f054c4f923b19",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E8_log02",
+          "gitBlob": "7f84e54bb27aa3b662285db42bf3ab22f5c8dcb8",
+          "sha256": "3b62996a6a523f8008544fc92e55f9bab62511cbb0d9f7d24456222e38c55afc",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E9_log00",
+          "gitBlob": "f1ba3e516d23f48021a009970c33053a478f37bb",
+          "sha256": "9d1df29123cbc1287669ad0d614c2ffcca6c001c30933c1170f8135ec2c24be4",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E9_log01",
+          "gitBlob": "24a23a51ec01a17f4d22f5e890f14cb7c2abe1c4",
+          "sha256": "4c86c42f5acc474fc6d8a7dad4557d41672dc661edb9713481ac5809ecd2905c",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_1.5mm_43.5mm/E9_log02",
+          "gitBlob": "4c66db8b54467334ed6514527e34f757943c5a40",
+          "sha256": "eaf71b1d2096b1145b2c20e5baa12a422c577c8edceb3d23e06631a38024875e",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_2mm_43mm/E8_log03",
+          "gitBlob": "66ca2ecac62051997f8d11753e5e4d024a9a45ec",
+          "sha256": "788652c92621a6877705e1773d372586bdf7fa99f1ed2e670811ab39508827f8",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_2mm_43mm/E8_log05",
+          "gitBlob": "5ee093e22877d5234793e09a764a694275711eb4",
+          "sha256": "353ca0c46fe44db5204c7d2a2afb767859d575545bb4cba1792d09842b4796bf",
+          "size": 227529,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_2mm_43mm/E8_log06",
+          "gitBlob": "a3c25386825a3b333a9dcc5a26648c9def18c436",
+          "sha256": "f80d61dadcebfffd2c9a0c7b0009bead859bc46bf8b0a3bacbdcf1e94fdf1d1a",
+          "size": 228585,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_2mm_43mm/E9_log00",
+          "gitBlob": "e215c3f450dcba7e475d060ca252828621607c5b",
+          "sha256": "7ea8dd8b1c2d7266ad8483798cc8a9299c2063bafb0d0eda916f52a4f8cfea02",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_2mm_43mm/E9_log01",
+          "gitBlob": "8c0d91a3d4a34fa65f837fd22d40aa9471d874b4",
+          "sha256": "dc26e4ada4d51030dfafabfcff58be0d14b3fedaa42d856e3eb0f9129273b128",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_2mm_2mm_43mm/E9_log02",
+          "gitBlob": "deae7c5d00e8c0847ce7ff6270a8585b1a6465c4",
+          "sha256": "7bb35849b7f33c8f8fa1a7a937172727c649acdec1b7aacc3c853b4d75408b84",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3.5mm_3.5mm_40mm/E8_log00",
+          "gitBlob": "02319fd16aa778202b7627b64b1d382728a9c647",
+          "sha256": "2ab29f22f61fd43baf7c9fff004734ea829f999aa0ee82332d84be70dbf34cc7",
+          "size": 229905,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3.5mm_3.5mm_40mm/E8_log01",
+          "gitBlob": "8ac039c16388c0ca4c1cc5a0828df6bbb85d890a",
+          "sha256": "5003e6841f2fc0ea9a8a2e66a537aef42e0297cb0ab60c8a085037eae18ec6ae",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3.5mm_3.5mm_40mm/E8_log02",
+          "gitBlob": "5cd2c1bae7341b603116bfb4c0c9681bf7ce6bab",
+          "sha256": "fa7a29c1ed59479df8fafbad5b79a8d97984bbb6e8fc2820c827abd60b981588",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3.5mm_3mm_40.5mm/E8_log00",
+          "gitBlob": "6e56ccb5b2654177eec521879030ca8539a712b0",
+          "sha256": "45843cab6e8f21867451f1d49cb758be6516a6b052b84e31e91a76f421b2b347",
+          "size": 229729,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3.5mm_3mm_40.5mm/E8_log01",
+          "gitBlob": "3a69093dd93da5428ffc92ae81d2b58bf59f0dc5",
+          "sha256": "cdef97793cef83ec741d9ddaea89c7c79ee959a09ef0f1fa8e38ebfa865ca1a1",
+          "size": 228497,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3.5mm_3mm_40.5mm/E8_log02",
+          "gitBlob": "1154406343368a9ee80127640de0731d56d44ea0",
+          "sha256": "dcfbdb04c5b21894502ca0d3c8ac47d7d143075d39d5f919ecb1f4bc846d31d6",
+          "size": 228673,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm/E8_log01",
+          "gitBlob": "07fd03fa7e5798e497f153232ff6d1c3af148e17",
+          "sha256": "c70f05659f0529a72612fb4f5337e660a595da06f3fb77735143046c1c86a271",
+          "size": 218744,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm/E8_log02",
+          "gitBlob": "a2e31b7aa89584f749bdd6094419a96ad552ab96",
+          "sha256": "11b1cccd7334569913981be50d88cb07d81b6857f210ab14860bce44744cebac",
+          "size": 218828,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm/E8_log03",
+          "gitBlob": "27fa498eb5957add6afeafce6f706b2a16c0c94b",
+          "sha256": "d277143c6a511f37299bb2517b617155e04eb779775a4c28d9657432a2943ccb",
+          "size": 218828,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm/E9_log00",
+          "gitBlob": "97d8c17fe7097d28147fd8fb40893871f3a5e859",
+          "sha256": "a8eb74fb11909d2046a8a235ad4f7fe5d37d8257bb636a5980664458021487ae",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm/E9_log01",
+          "gitBlob": "fce0b28d969ca7c287c05d5a1df813ff293a6fdb",
+          "sha256": "b4f1c72b116bf8c72ad434833f8fbf63a836f43b9b22f76b946decfcefbd2701",
+          "size": 228585,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm/E9_log02",
+          "gitBlob": "fe8f6733da058365568980818c4240e56d387e8b",
+          "sha256": "eada715fe7927cb9f8ea1eee04fb16ecfce385f3210a87128cb9063fa7a4358a",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm_2.5mm_41.5mm/E8_log00",
+          "gitBlob": "61fd6968de41f4402b8a208b8bb06e1c036123c8",
+          "sha256": "01315f4256ab227cd1dd1bd211bdf73fd3ab2788428d0a1a2e60508457b34cf7",
+          "size": 229641,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm_2.5mm_41.5mm/E8_log01",
+          "gitBlob": "affdeeb4996f40c6c4e3b32a18e99595de9b6654",
+          "sha256": "3fb5d4333e385a04ecfa58c9218dcbe2c7ec92866da742f2dd41f9d2992f6f94",
+          "size": 228673,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm_2.5mm_41.5mm/E8_log02",
+          "gitBlob": "d23a8581e5825b62a4d5c21af9623d5aab77d777",
+          "sha256": "48d0411a2263431dfea386428442406ec4c1baffb5004795dd31bdf73874b4a3",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm_3mm_41mm/E8_log00",
+          "gitBlob": "0bc14d614e93c85843c063b806ec14218817520a",
+          "sha256": "c015692b7b6a0141abc7bb4c2194a907283e6551a06c1adeaf617cf4bdf8bc32",
+          "size": 229905,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm_3mm_41mm/E8_log01",
+          "gitBlob": "3241e88c8e097e2e26f16c817eec0e9fb956e1d7",
+          "sha256": "53095f10c228db77f8f5cfc94a9c590435fbd140bb0452f03fa752fe5e2e37d4",
+          "size": 229289,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_3mm_3mm_41mm/E8_log02",
+          "gitBlob": "5e8d19d13f84c46afb3bf822122247a1b2186b66",
+          "sha256": "028e5dd571a21aec2d0e860fad025c4eb248f4e8c0366ee69151e6a48871399e",
+          "size": 228585,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_4mm_3.5mm_39.5mm/E8_log00",
+          "gitBlob": "bdbfcade6d481774f63089cbe35065ff3c9bad83",
+          "sha256": "8187ed419aa8c401ae57034a14e9397014d92cf33c21df3c601a0023a4a3b4f6",
+          "size": 229905,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_4mm_3.5mm_39.5mm/E8_log01",
+          "gitBlob": "5877120571d3fed45e895c30520eb518b0da0f1a",
+          "sha256": "45bd69856773b63ce8c55f96d9c95888c969383d839750eda35f48aeb6cd9dd8",
+          "size": 228849,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_4mm_3.5mm_39.5mm/E8_log02",
+          "gitBlob": "f0e0b169780fe9a6f10194f5194bb8b014fe3f39",
+          "sha256": "e25d47ee5ecc717afafa0c54339b838fd7a58ad580528e0546fdc4bc78ee485a",
+          "size": 228409,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_4mm_4mm_39mm/E8_log00",
+          "gitBlob": "021f64bc93a48286093971e4c75bc526e77f2ea2",
+          "sha256": "3bb4e7324475fd8a3e1d4dfdee48a88877df10de4894d19673eadd4e9c186084",
+          "size": 229817,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_4mm_4mm_39mm/E8_log01",
+          "gitBlob": "859ab7f7edb582021c7083335a2b8d564e9853bc",
+          "sha256": "a4c032080c10f724f151fa1302d674112d90c27e9f408b4630930b867123ebdb",
+          "size": 228585,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/cut_propeller_M3_4mm_4mm_39mm/E8_log02",
+          "gitBlob": "0b19c964871ac106899905dd1ba09e9b6194052f",
+          "sha256": "3dd3015d8f3b64cba7968f52ba512889362bc2125758f7462b1f5cac1f527c21",
+          "size": 228409,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E8_log00",
+          "gitBlob": "c91867d6ee472c23d024d3183822cd1475251ef2",
+          "sha256": "0c883ca97a50cfe097c6226f878676120a3a3ac8fa64d9060a7171ee6137a6ce",
+          "size": 229553,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E8_log01",
+          "gitBlob": "dd38bc2ed77a5295fc798adcc3cc742987a7d5fe",
+          "sha256": "dcaeb0aa3a020aba8e47645283af0e06fc2f29c07c235423ef45ebc1d9f16b3b",
+          "size": 229465,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E8_log02",
+          "gitBlob": "78c1315f945294863199bf18f50e9a2ab5b78b4d",
+          "sha256": "e1651d750a532b5bc51b0f2d6ec56719c057fe2074d0c1a114e736d0ae7e1d3a",
+          "size": 229641,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E8_log03",
+          "gitBlob": "891154e2f5607ac05e705cc25989b648a70d6101",
+          "sha256": "9807114093de0abd6bcd284a2857a98d8648039084ca0a95e7392f41fe03ca67",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E8_log04",
+          "gitBlob": "cb907bf341a9715fbff82da197dddba11f44782e",
+          "sha256": "51e3d6a77b8ce87ae7b39645f258b033754faf194e38b7750c87817239b2d5b4",
+          "size": 229113,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E8_log05",
+          "gitBlob": "3c4565090e114d6b5564adc721860e5023fd667b",
+          "sha256": "9bdee614cf5ff14c77220909959deeca433b5cb34323fc3283f68051ac767049",
+          "size": 228233,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E8_log06",
+          "gitBlob": "44e1d0254f83f5dadec0700e27afe66704e4f5f2",
+          "sha256": "5e71874c8fce83621acd4cd06ecc6807ec00b6820a61e4e3595fc66909d0298c",
+          "size": 228145,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E9_log00",
+          "gitBlob": "1a693a0dddef16562a5fdd5b3ef0283486ad2b6a",
+          "sha256": "b4f69773a37416557189a525b528855042b7dbad13e2a56c1b9fd41a1231ee2e",
+          "size": 228585,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E9_log01",
+          "gitBlob": "a88b324fc3c99c053654bcc1d24ddab197a34f56",
+          "sha256": "0328acf2098747e88f9ab1e2305ac55c79af12e5eaf6c5a9df45bc60cb2dbf8b",
+          "size": 228409,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E9_log02",
+          "gitBlob": "a40d1a2fbcdfeea560b8f406b1180688b6d253c7",
+          "sha256": "c3087362de9de3e096e9b478370f1ea55bc152e6cf125874800a337c56dc54b4",
+          "size": 228497,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E9_log03",
+          "gitBlob": "6bf9a606d24f186a601f5b60aaa218415567eaf3",
+          "sha256": "90fbf5bb69cedadcc82b96272c011a95bd6e9b545b8ff80f540089159ef6affe",
+          "size": 226561,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/normal_flight/E9_log04",
+          "gitBlob": "0f1d5613d5105d65ec4f97c1a7e22879ca5e7b0f",
+          "sha256": "21d9c0f6d76e3dd7da83423e6784c770213a47c35c30b3b3ea720a1d75b823a2",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M1_M3/E9_log00",
+          "gitBlob": "a70bfc07c1208fccdcc4495fd429eb4bc064a38c",
+          "sha256": "1f10b44fc47c0de1155da80b542c2e81a506c74fee2ce36e97db22a63b1c8db1",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M1_M3/E9_log01",
+          "gitBlob": "a732f40010c065a070feafd18fa588ba46e6c4bd",
+          "sha256": "4d91a7ba66715eb38b3925f175593660cd00566ac7e5ffd31c37c76ef5d79aa2",
+          "size": 228321,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M1_M3/E9_log02",
+          "gitBlob": "2ec1eb99dcb047b6e9f0e7530003ab1272127584",
+          "sha256": "f87a69f498d57aae29f55185e3986ab01597478fdbc87c665ec7749833735bf2",
+          "size": 228321,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M1_M3_M4/E8_log01",
+          "gitBlob": "de802482750a5f72bf90d5a6023887572875134c",
+          "sha256": "2f9b3513349773052de9af794de7be63a259611c5f9b3dc9b5297b24369921ee",
+          "size": 229553,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M1_M3_M4/E8_log02",
+          "gitBlob": "b8f6bbef46dde1ef8d0b390b08c4ca5d5a208f08",
+          "sha256": "ae721372049511e19ee1f1273b4654f2c83f7b94fab5c40b9c6c47a97e77084c",
+          "size": 229641,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M1_M3_M4/E8_log03",
+          "gitBlob": "c28587ef45ba03b7a8094527cc02bbb53aceba50",
+          "sha256": "850c55f9e131c2720be540e62d325a24c4b899994281e259d09dcbcb17357c04",
+          "size": 229641,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M3/E8_log00",
+          "gitBlob": "abaef4bff94fc54e536d50854dddfc855a6ba197",
+          "sha256": "3457bf07e9aaaf8db1ba418038f0fce9577f449c2f2b5f879aac4635bb77904e",
+          "size": 229641,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M3/E8_log01",
+          "gitBlob": "f2ac803d7d3393a1abbdf2df7d4e19428d213422",
+          "sha256": "b4ddb72c38d00d00b9d515a313ea898bbf73df90ef6a17bb40cddbe15773956f",
+          "size": 229817,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M3/E8_log02",
+          "gitBlob": "9929a8b6bb3c5380ff3250d8e69299131b2cefe0",
+          "sha256": "1b9e9cd7548835e1b62d11e61805f281e0084217b0710d892a80278dc0b89544",
+          "size": 229729,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M3/E9_log00",
+          "gitBlob": "6e3ad53dca9c908964ccbba29ba7d2e32e16c529",
+          "sha256": "fce68231ae8e476afea85358c9fd871b6ccaf8f43a4f627474e05b36658d840c",
+          "size": 228233,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M3/E9_log01",
+          "gitBlob": "aceb21e3987e1eb17d1bd8dd67eaefc5f23b3e06",
+          "sha256": "972f78c438f3d3c26ee37aafc6b984464193917e7f68f66c70a1d5dd0a1646d6",
+          "size": 228409,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M3/E9_log02",
+          "gitBlob": "d93faf5707eeaca5d612e4961b19f3d7c7feab5d",
+          "sha256": "674c155dc7bb003ceb9d1a8413f75e54033a8d9783f8850684a061f1fd78ca39",
+          "size": 228321,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M3_M4/E8_log00",
+          "gitBlob": "6d6dae2562d1f9061f5f8f3c6c65b77d1278ffb1",
+          "sha256": "31b4f26cd1770bc5d2a5f7cd4c3b5809c08df646ea485b87462d328e036d85a7",
+          "size": 229465,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M3_M4/E8_log01",
+          "gitBlob": "0f7ca885fb614a4568cd7768455f052abcc204e7",
+          "sha256": "42acbc2d191ca908ca1a626498826191adf73f3104aa89f763bea27ffb24520c",
+          "size": 229641,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/tape_on_propeller_M3_M4/E8_log02",
+          "gitBlob": "e20bd966bd51ba7fbb3855c9b68f209a22375c52",
+          "sha256": "b40fd1f4f3d868863691f705a564e513dceb42020d59e9bdd057691343e6abfd",
+          "size": 229553,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W2_near_M3/E8_log00",
+          "gitBlob": "d9ff3a21c2f2c6aa0bad08a0c8abb4f9077c15bc",
+          "sha256": "9619ec8eebe93b57eebc7b65fef2966505e56c35828ef96de0792d1733a06d44",
+          "size": 229465,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W2_near_M3/E8_log01",
+          "gitBlob": "6a2a7335c3b78cb42e2856904f415e88c654fbc5",
+          "sha256": "81d0d524fba04be7506198b858171e96b2480e39959547d40973cacb4fd02ec9",
+          "size": 229377,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W2_near_M3/E8_log02",
+          "gitBlob": "00c25074f3812dcb685d77056342aedd393f09cd",
+          "sha256": "6d4d0292d1665bae3c2888b0a7bcf0736fc516de391184fad7e9a53bec6543fa",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W2_near_M3/E9_log01",
+          "gitBlob": "78b99b6fe742880a70219949423d5ef5c11995f9",
+          "sha256": "dc0d7ef74077423e56fb2f7d692cf31e93cfe3a4da032bf4b4845d5cae939d20",
+          "size": 227881,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W2_near_M3/E9_log02",
+          "gitBlob": "9b3f1b5ac24036cc8c5935950b79a446d5495b9c",
+          "sha256": "d3a84fbe6037e8b8a558931c1aa5e47896e27ccb31d1a0515b78dc41f11bb0b0",
+          "size": 228761,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W2_near_M3/E9_log03",
+          "gitBlob": "294d4a7efe8c9fd36dd8805aabbb398efcefc5c0",
+          "sha256": "79c649d3d85f3533fde61c5fea07d6f929b05792433ac9d7ca285c937ecc63a2",
+          "size": 228585,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W3_near_M3/E8_log00",
+          "gitBlob": "6e4594f67457925e5d41233f87b08d0643f2530e",
+          "sha256": "58a41e1f83d039394bb8a5bde6af3406796603f481603a4d9bd6590ca40c86a4",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W3_near_M3/E8_log01",
+          "gitBlob": "616223d1063e895118ed1d741016c23d22df1a0b",
+          "sha256": "7c67018f93327806882cfebfddf6ae48897e14f3dfc652c02fc1a4490f9dcf81",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W3_near_M3/E8_log02",
+          "gitBlob": "017827f20812b4567166246eab8c4c1f15247a3e",
+          "sha256": "7836ff86102c383848c756f8bf02440435d58ec4eca6dd5c63d46f70e9eaf6e2",
+          "size": 229201,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W3_near_M3/E9_log00",
+          "gitBlob": "20ea4e3f34451d4da785ccb71b53557e331e9651",
+          "sha256": "79ee638f5aeb67f85f27df71953ad98433cf2f325023a253001d1bed7db4a1ea",
+          "size": 229025,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W3_near_M3/E9_log01",
+          "gitBlob": "08acdee5e815365db28f7733c1560e79e468ac1a",
+          "sha256": "5786a5e7b29c665cae247bb327015b4b307003100b59f214de9c9d69c7588b1d",
+          "size": 227969,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "data/motor_data/weight_on_string_W3_near_M3/E9_log02",
+          "gitBlob": "420ff01b56d1760a324af91ed172fc40ab5a207b",
+          "sha256": "518944825c879c6b379cd7813ff84994a84dd0af3b4ae76175f9befac1caf6ee",
+          "size": 228937,
+          "mediaType": "application/octet-stream"
+        },
+        {
+          "path": "src/decrypt_data/cfusdlog.py",
+          "gitBlob": "5b00aa9c350109d52b22d25266ba93e98527167f",
+          "sha256": "d83dfebb5d4287bb1acfa83ad705e9f89c4c343d53099a55c6986f31aeb3c945",
+          "size": 3230,
+          "mediaType": "text/x-python"
+        },
+        {
+          "path": "src/decrypt_data/decrypt_controller_data.py",
+          "gitBlob": "ffdf82f7e3aba675aaeaa44bbe498748ae040f60",
+          "sha256": "5f339eb3f7d515ecb45c41b59d22d2ad1706277ae120289bf375227a1ce078cc",
+          "size": 3446,
+          "mediaType": "text/x-python"
+        },
+        {
+          "path": "src/decrypt_data/decrypt_motor_data.py",
+          "gitBlob": "6c137225dcf9a96082567913c6f13baf600bad02",
+          "sha256": "651b196c2023a709a1bbae68d8ca677624ff84aacc8d414960eea0e107b43d87",
+          "size": 3302,
+          "mediaType": "text/x-python"
+        },
+        {
+          "path": "src/decrypt_data/readme.md",
+          "gitBlob": "da6fe08fdcbdf0ec27934265ddb202cb199a2109",
+          "sha256": "fa36b7b2971f06b5090508dc7c438d2e6e465c948f4fa3ef76460b82d0914973",
+          "size": 2845,
+          "mediaType": "text/markdown"
         }
       ],
       "license": {
@@ -128,14 +3315,22 @@
         "derivative": "allowed",
         "redistribution": "allowed"
       },
-      "purpose": "Reference metadata for public Crazyflie 2.1 flight observations; telemetry payload is not acquired automatically.",
-      "download": false,
+      "purpose": "Direct Crazyflie 2.1 binary flight-controller and motor observations for normal, propeller-defect, tape, and added-weight runs; decoding tools are preserved but no automatic scientific pass is granted.",
+      "download": true,
       "limits": {
-        "maxFiles": 16,
+        "maxFiles": 512,
         "maxFileBytes": 1048576,
-        "maxTotalBytes": 4194304
+        "maxTotalBytes": 150000000
       },
-      "notes": "The data/ tree is about 120 MB at the pinned commit. It is metadata-only here to keep automated acquisition small; exact downloadable allowlist is intentionally empty beyond provenance files, and fetch is disabled."
+      "notes": "Pinned commit/tree and every allowlisted blob/size/SHA-256 were verified on 2026-07-26. Includes complete controller_data and motor_data runs plus decrypt_data scripts, LICENSE, and README; photos, translated READMEs, and collection/config files are excluded.",
+      "descriptor": {
+        "dataType": "Crazyflie binary logs",
+        "evidenceGrade": "direct-observational",
+        "observationLevel": "vehicle telemetry",
+        "automaticPass": false,
+        "sparseDiffSemantics": false,
+        "attribution": "Masalimov, Muslimov, Kozlov, and Munasypov; Data 2024, 9, 79"
+      }
     },
     {
       "id": "nanodrone-sysid-observations",
@@ -161,7 +3356,15 @@
         "maxFileBytes": 1048576,
         "maxTotalBytes": 4194304
       },
-      "notes": "No repository license was declared through the GitHub API on 2026-07-26. Fail-closed: runtime, derivative, and redistribution permissions remain unknown and no files are fetched."
+      "notes": "No repository license was declared through the GitHub API on 2026-07-26. Fail-closed: runtime, derivative, and redistribution permissions remain unknown and no files are fetched.",
+      "descriptor": {
+        "dataType": "reference metadata",
+        "evidenceGrade": "direct-observational",
+        "observationLevel": "reference-only; no accepted observations",
+        "automaticPass": false,
+        "sparseDiffSemantics": false,
+        "attribution": "Busetto et al., Nonlinear system identification for a nano-drone benchmark"
+      }
     },
     {
       "id": "uiuc-propeller-method-reference",
@@ -187,7 +3390,15 @@
         "maxFileBytes": 1048576,
         "maxTotalBytes": 4194304
       },
-      "notes": "The public site offers downloads but states copyright and no explicit data license was found on 2026-07-26. Fail closed: no automatic download and no pass evidence. This source is lineage-independent and is not Crazyflie truth."
+      "notes": "The public site offers downloads but states copyright and no explicit data license was found on 2026-07-26. Fail closed: no automatic download and no pass evidence. This source is lineage-independent and is not Crazyflie truth.",
+      "descriptor": {
+        "dataType": "reference metadata",
+        "evidenceGrade": "direct-observational",
+        "observationLevel": "reference-only; no accepted observations",
+        "automaticPass": false,
+        "sparseDiffSemantics": false,
+        "attribution": "UIUC Applied Aerodynamics Group; cite the applicable volume and publication"
+      }
     },
     {
       "id": "calce-battery-method-reference",
@@ -213,7 +3424,15 @@
         "maxFileBytes": 1048576,
         "maxTotalBytes": 4194304
       },
-      "notes": "CALCE describes open access and citation duties but no explicit redistribution license was located on 2026-07-26. Platform/cell lineage is independent; never Crazyflie battery truth and never affects a Crazyflie observational pass."
+      "notes": "CALCE describes open access and citation duties but no explicit redistribution license was located on 2026-07-26. Platform/cell lineage is independent; never Crazyflie battery truth and never affects a Crazyflie observational pass.",
+      "descriptor": {
+        "dataType": "reference metadata",
+        "evidenceGrade": "direct-observational",
+        "observationLevel": "reference-only; no accepted observations",
+        "automaticPass": false,
+        "sparseDiffSemantics": false,
+        "attribution": "University of Maryland CALCE; cite the experiment-specific CALCE articles"
+      }
     },
     {
       "id": "ctu-uas-method-reference",
@@ -239,7 +3458,15 @@
         "maxFileBytes": 1048576,
         "maxTotalBytes": 4194304
       },
-      "notes": "No uniquely identified, versioned, licensed Crazyflie-compatible dataset was verified. Metadata-only, lineage-independent, not Crazyflie truth."
+      "notes": "No uniquely identified, versioned, licensed Crazyflie-compatible dataset was verified. Metadata-only, lineage-independent, not Crazyflie truth.",
+      "descriptor": {
+        "dataType": "reference metadata",
+        "evidenceGrade": "direct-observational",
+        "observationLevel": "reference-only; no accepted observations",
+        "automaticPass": false,
+        "sparseDiffSemantics": false,
+        "attribution": "Czech Technical University source-specific attribution required"
+      }
     },
     {
       "id": "vid-uas-method-reference",
@@ -265,7 +3492,15 @@
         "maxFileBytes": 1048576,
         "maxTotalBytes": 4194304
       },
-      "notes": "VID is ambiguous and no immutable licensed source was verified. Unknown license means no download and no pass; lineage-independent and not Crazyflie truth."
+      "notes": "VID is ambiguous and no immutable licensed source was verified. Unknown license means no download and no pass; lineage-independent and not Crazyflie truth.",
+      "descriptor": {
+        "dataType": "reference metadata",
+        "evidenceGrade": "direct-observational",
+        "observationLevel": "reference-only; no accepted observations",
+        "automaticPass": false,
+        "sparseDiffSemantics": false,
+        "attribution": "Source-specific attribution required after an immutable dataset is identified"
+      }
     }
   ]
 }
