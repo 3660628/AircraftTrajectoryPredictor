@@ -1,0 +1,32 @@
+{
+  "coverage": {
+    "confidence_interval": 0.95,
+    "prediction_interval_min": 0.9
+  },
+  "development_locked": true,
+  "failure_wilson_high_max": 0.1,
+  "metrics": {
+    "battery": {
+      "energy_nrmse": 0.08,
+      "soc_nrmse": 0.08,
+      "temperature_nrmse": 0.1,
+      "voltage_nrmse": 0.05
+    },
+    "flight": {
+      "attitude_nrmse": 0.12,
+      "forward_position_nrmse": 0.2,
+      "gust_settling_s": 2.0,
+      "hover_position_nrmse": 0.15,
+      "rpm_step_nrmse": 0.15
+    },
+    "prop_motor": {
+      "current_nrmse": 0.15,
+      "rise_time_s": 0.2,
+      "rpm_nrmse": 0.1,
+      "thrust_nrmse": 0.12,
+      "torque_nrmse": 0.15
+    }
+  },
+  "preregistered": "2026-07-26",
+  "schema_version": "crazyflie-observational-thresholds-v1"
+}

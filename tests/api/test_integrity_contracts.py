@@ -16,6 +16,7 @@ from .test_api_contract import FakeSimulationService, wait_for_job
 
 pytestmark = pytest.mark.api
 
+
 def _result(*, completed=True, termination="completed"):
     return SimulationResult(completed, "test", 1.0, 2.0, 3.0, 2.0, terminationReason=termination)
 
@@ -36,7 +37,7 @@ def test_runner_writes_versioned_reproducibility_manifest(tmp_path):
         )
     )
     manifest = json.loads((run.directory / "manifest.json").read_text())
-    assert manifest["schemaVersion"] == "1.0.0"
+    assert manifest["schemaVersion"] == "2.0.0"
     assert manifest["runId"] == "manifest-test"
     assert manifest["context"]["seed"] == 42
     assert manifest["termination"] == "completed"

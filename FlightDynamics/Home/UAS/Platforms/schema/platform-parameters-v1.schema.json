@@ -1,0 +1,213 @@
+{
+  "$defs": {
+    "jsonValue": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/jsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/jsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "record": {
+      "additionalProperties": false,
+      "properties": {
+        "bounds": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ]
+        },
+        "effective": {
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "reason": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "enabled",
+            "reason"
+          ],
+          "type": "object"
+        },
+        "record_id": {
+          "pattern": "^[a-z][a-z0-9_.-]+$",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "uncertainty": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "fraction": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "lower": {
+                  "type": "number"
+                },
+                "type": {
+                  "enum": [
+                    "interval",
+                    "relative",
+                    "absolute"
+                  ]
+                },
+                "upper": {
+                  "type": "number"
+                },
+                "value": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "unit": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/jsonValue"
+        }
+      },
+      "required": [
+        "record_id",
+        "value",
+        "unit",
+        "bounds",
+        "uncertainty",
+        "source",
+        "effective"
+      ],
+      "type": "object"
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "classification": {
+          "enum": [
+            "manufacturer-public",
+            "upstream-open-source",
+            "observational-fit",
+            "engineering-assumption",
+            "calibration-required"
+          ]
+        },
+        "digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "locator": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "parent_digest": {
+          "pattern": "^[0-9a-f]{40}$|^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$)).+$",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "classification",
+        "digest",
+        "path",
+        "locator",
+        "parent_digest"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "platform-parameters-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "component": {
+      "enum": [
+        "platform",
+        "rigid_body",
+        "geometry",
+        "aerodynamics",
+        "propulsion",
+        "battery",
+        "controller",
+        "sensors"
+      ]
+    },
+    "platform_id": {
+      "pattern": "^[a-z0-9_]+$",
+      "type": "string"
+    },
+    "records": {
+      "items": {
+        "$ref": "#/$defs/record"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "platform-parameters-v1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "platform_id",
+    "component",
+    "records"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "classification": "project-regression-not-ground-truth",
+  "scenario": {
+    "id": "a320-local-bada-departure",
+    "vehicle_family": "commercial",
+    "aircraft": "A320",
+    "phase": "departure"
+  },
+  "model": {
+    "dynamics": "legacy-bada3-point-mass",
+    "scope": "opt-in-local-validation"
+  },
+  "data": {
+    "licensed_data": true,
+    "required_logical_files": [
+      "A320 OPF",
+      "A320 APF"
+    ],
+    "content_embedded": false
+  },
+  "numerics": {
+    "time_step_s": 1.0
+  },
+  "events": [],
+  "metrics": {
+    "required": [
+      "elapsed_s",
+      "distance_m",
+      "fuel_burn_kg",
+      "terminal_altitude_m"
+    ]
+  },
+  "provenance": {
+    "generator": "scripts/manage_scientific_baselines.py",
+    "generator_version": 1,
+    "opt_in": true,
+    "required_environment": "ATP_BADA_DIR",
+    "path_storage": "forbidden; record logical ids and hashes only"
+  }
+}

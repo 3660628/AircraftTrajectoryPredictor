@@ -338,7 +338,7 @@ def defaultBadaSources(projectRoot: str | Path) -> tuple[BadaSourceDescriptor, .
         BadaSourceDescriptor(
             "nasa-nats",
             "BADA3",
-            "3.8.1",
+            "unknown-nats-libbada",
             base / "ExternalDataLake/sources/nasa-nats-aa221380/libbada",
         ),
         BadaSourceDescriptor(

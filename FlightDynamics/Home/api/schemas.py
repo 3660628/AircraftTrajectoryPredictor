@@ -6,7 +6,14 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 
 class ApiModel(BaseModel):
@@ -114,14 +121,91 @@ class UASMissionConfig(ApiModel):
     geofence_min: Point3D | None = None
     geofence_max: Point3D | None = None
     obstacles: list[UASObstacle] = Field(default_factory=list, max_length=1000)
+    dynamics: Literal["point_mass_v1", "six_dof_v1"] = "point_mass_v1"
+    model_id: str | None = None
+    platform_id: str | None = None
+    truth_in_loop: bool = False
 
     @model_validator(mode="after")
     def validate_configuration(self):
+        if self.dynamics == "point_mass_v1" and (
+            self.model_id is not None or self.platform_id is not None or self.truth_in_loop
+        ):
+            raise ValueError("model_id, platform_id and truth_in_loop require six_dof_v1")
         if self.initial_charge_c is not None and self.initial_charge_c > self.battery_capacity_c:
             raise ValueError("initial_charge_c exceeds capacity")
         if (self.geofence_min is None) != (self.geofence_max is None):
             raise ValueError("both geofence bounds are required")
         return self
+
+
+class AtmosphereConfig(ApiModel):
+    @model_validator(mode="before")
+    @classmethod
+    def reject_pressure_alias_collision(cls, value):
+        if (
+            isinstance(value, dict)
+            and {
+                "reference_sea_level_pressure_pascal",
+                "sea_level_pressure_pascal",
+            }
+            <= value.keys()
+        ):
+            raise ValueError(
+                "atmosphere cannot specify both reference and legacy sea-level pressure"
+            )
+        return value
+
+    delta_isa_kelvin: float = Field(default=0.0, ge=-100.0, le=100.0)
+    reference_sea_level_pressure_pascal: float = Field(
+        default=101325.0,
+        ge=10000.0,
+        le=120000.0,
+        validation_alias=AliasChoices(
+            "reference_sea_level_pressure_pascal", "sea_level_pressure_pascal"
+        ),
+    )
+    pressure_profile_mode: Literal[
+        "standard_isa", "bada_isa_deviation", "hydrostatic_delta_isa"
+    ] = "bada_isa_deviation"
+
+    @model_validator(mode="after")
+    def validate_standard_profile(self):
+        if self.pressure_profile_mode == "standard_isa":
+            if self.delta_isa_kelvin != 0.0:
+                raise ValueError("standard_isa requires delta_isa_kelvin == 0")
+            if abs(self.reference_sea_level_pressure_pascal - 101_325.0) > 1e-6:
+                raise ValueError(
+                    "standard_isa requires reference_sea_level_pressure_pascal == 101325"
+                )
+        return self
+
+
+class PhysicsConfig(ApiModel):
+    mode: Literal["corrected", "legacy", "hybrid"] = "legacy"
+    integrator: Literal["midpoint"] = "midpoint"
+    event_tolerance_seconds: float = Field(default=1e-6, ge=1e-12, le=1.0)
+    event_tolerance_meters: float = Field(default=1e-3, ge=1e-9, le=1000.0)
+    event_max_iterations: int = Field(default=40, ge=1, le=10000)
+    atmosphere: AtmosphereConfig = Field(default_factory=AtmosphereConfig)
+
+
+class DatasetKeyModel(ApiModel):
+    domain: str = Field(min_length=1)
+    source_id: str = Field(min_length=1)
+    dataset_id: str = Field(min_length=1)
+    version: str = Field(min_length=1)
+
+
+class DomainSelectionModel(ApiModel):
+    domain: str = Field(min_length=1)
+    keys: list[DatasetKeyModel] = Field(min_length=1)
+    merge_policy: Literal["exclusive", "retain-conflicts", "overlay-explicit"] = "exclusive"
+    overlays: list[DatasetKeyModel] = Field(default_factory=list)
+
+
+class DataSelectionModel(ApiModel):
+    domains: list[DomainSelectionModel]
 
 
 class SimulationRequest(ApiModel):
@@ -142,6 +226,8 @@ class SimulationRequest(ApiModel):
     weather_boundary_policy: str = Field(default="error", pattern=r"^(error|clamp)$")
     weather_missing_data_policy: str = Field(default="error", pattern=r"^(error|nearest)$")
     uas: UASMissionConfig | None = None
+    physics: PhysicsConfig | None = None
+    data: DataSelectionModel | None = None
 
     @field_validator("route", "aircraft")
     @classmethod
@@ -160,10 +246,13 @@ class SimulationRequest(ApiModel):
                 raise ValueError("UAS simulation requires uas")
             if self.route is not None:
                 raise ValueError("UAS simulation does not accept route")
+            if self.physics is not None:
+                raise ValueError("UAS simulations do not accept physics")
         return self
 
 
 UASSimulationRequest = SimulationRequest
+
 
 class Artifact(ApiModel):
     id: str
@@ -191,6 +280,16 @@ class SimulationOutput(ApiModel):
     artifacts: list[Artifact] = Field(default_factory=list)
 
 
+class ImplementationStatus(ApiModel):
+    implementation: str
+    experimental: bool
+    ground_truth: bool
+    runnable: str = "not_run"
+    bada_consistency: str = "not_run"
+    external_consistency: str = "not_run"
+    reality_accuracy: str = "not_run"
+
+
 class JobResponse(ApiModel):
     id: str
     state: JobState
@@ -198,6 +297,7 @@ class JobResponse(ApiModel):
     updated_at: datetime
     request: SimulationRequest
     error: ErrorBody | None = None
+    implementation_status: ImplementationStatus | None = None
 
 
 class JobListResponse(ApiModel):

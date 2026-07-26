@@ -143,7 +143,7 @@ def test_level_constraints_keep_pressure_and_altitude_datums_distinct():
     _, flight_level, _ = analyseConstraint(1, 'F080')
     _, altitude, _ = analyseConstraint(1, 'A080')
     assert flight_level.datum == 'pressure'
-    assert altitude.datum == 'altitude'
+    assert altitude.datum == 'msl'
     assert flight_level.evaluate(altitudeMeters=2000.0, pressureAltitudeMeters=2438.4).satisfied
     assert altitude.evaluate(altitudeMeters=2438.4, pressureAltitudeMeters=2000.0).satisfied
 

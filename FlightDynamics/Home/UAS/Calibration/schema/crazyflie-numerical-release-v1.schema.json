@@ -1,0 +1,63 @@
+{
+  "$id": "crazyflie-numerical-release-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "artifact_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "evaluator_config": {
+      "type": "object"
+    },
+    "evaluator_version": {
+      "const": "crazyflie-numerical-evaluator-v2"
+    },
+    "gates": {
+      "type": "object"
+    },
+    "input_hashes": {
+      "additionalProperties": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "minProperties": 1,
+      "type": "object"
+    },
+    "measurements": {
+      "type": "object"
+    },
+    "platform_id": {
+      "const": "crazyflie_2_1_public_v1"
+    },
+    "schema_version": {
+      "const": "crazyflie-numerical-release-v1"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "thresholds": {
+      "type": "object"
+    },
+    "verdict": {
+      "enum": [
+        "pass",
+        "fail"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "platform_id",
+    "seed",
+    "evaluator_version",
+    "evaluator_config",
+    "input_hashes",
+    "measurements",
+    "thresholds",
+    "gates",
+    "verdict",
+    "artifact_digest"
+  ],
+  "type": "object"
+}

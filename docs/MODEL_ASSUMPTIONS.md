@@ -1,25 +1,43 @@
-# 模型假设与数据边界
+# 民航 BADA 模型假设与数据边界
 
-本项目是研究与软件测试用途的点质量飞机轨迹预测器，不是经认证的飞行规划、导航或性能计算系统。外部数据、模型间一致性或测试通过均不构成科学正确性、适航性或真实世界精度的承诺。
+> 用途：说明民航点质量 BADA 路径的假设、能力和证据边界。适用对象：解释 legacy/corrected 结果的研究人员与开发者。
 
-## 主要假设
+本文只讨论民航 BADA。UAS 模型见 [UAS_SIX_DOF.md](UAS_SIX_DOF.md)。项目不作适航、导航或现实精度承诺。
 
-- 飞机性能由用户另行取得的 EUROCONTROL BADA 数据驱动；代码仓库中的适配器不改变 BADA 的许可边界。
-- 当前模型重点覆盖喷气式固定翼飞机，使用离散时间步推进爬升、巡航、下降及地面航段。
-- 大气、重力、速度换算和转弯计算采用代码中注明的标准模型或工程近似；输入质量、巡航马赫数和请求高度层由调用者负责确认。
-- 机场、跑道、航点、气象和雷达数据可能过时、不完整或存在误差，不得用于真实世界导航。
-- 未能解析的航点会报错；尚未建立数值基线的机型、极端输入和历史航路不保证结果精度。
+## 共同边界
 
-## 运行时性能权威
+- 运行依赖用户合法取得的 EUROCONTROL BADA 数据。
+- 输入质量、请求高度、速度、大气条件和航路有效性由调用者核验。
+- 机场、跑道、航点和天气可能不完整或过时，不能替代权威航空资料。
+- 点质量与工程近似不覆盖结构载荷、完整飞控、机组程序或认证性能计算。
+- 未解析航点会明确失败，避免静默生成错误航迹。
 
-统一 BADA 注册器使用完整的 `sourceId + family + version` 三元组显式选择数据源，禁止仅凭文件名或机型名跨来源猜测。项目唯一的 `runtime-authority` 是项目目录中的 BADA3 3.8.1（`project-bada-381`）；外部 BADA 树均为 `reference-only`，pyBADA 为隔离执行的 `external-oracle`。BADA4 和 BADAH 当前只有 `DUMMY` 数据，标记为 `dummy-only`，不得解释为真实机型覆盖。
+## Legacy 与 corrected
 
-主运行时仍由项目 BADA3 3.8.1 的 `SYNONYM.NEW` 与 `OPF` 驱动。`APF`、`PTF`、`PTD` 当前主要用于覆盖统计、指纹比对或独立验证证据；它们的存在或与其他来源一致，不表示已进入主求解路径，也不证明模型科学正确。
+| 项目 | legacy | corrected |
+|---|---|---|
+| 默认 CLI 模式 | 是 | 否，需 `--physics-mode corrected` 或场景配置 |
+| 主要数据 | `SYNONYM.NEW` + OPF | OPF + APF |
+| APF 用途 | 不作为主求解的程序速度权威 | 解析质量档与阶段 CAS/Mach 目标；缺失能力会 typed failure |
+| 数值路径 | 既有航段推进 | 独立大气、forces/energy、midpoint/RK2 与事件协调 |
+| 能力声明 | 完整传统主路径 | clean Mach cruise 有较强项目证据；完整阶段仅 experimental-supported |
+| 回退 | 不适用 | corrected 不静默回退；hybrid 只在显式 capability 拒绝时记录回退 |
 
-NASA NATS 的 `rg`/`tg` 气象资料与 KAU 的 `RadarData` 当前仅为 `reference-only`，不会自动注入轨迹求解。Bird Strike fork 中筛选出的内容实际是 BlueSky 性能系数和全球导航资源，不是鸟击或鸟类观测真值。
+corrected 完整阶段可执行 departure ground run、takeoff、initial/clean climb、cruise、clean descent、approach、landing 和 arrival ground run，但这只表示实验实现、确定性和项目级数值检查。它不能与已建立合成 golden、公式和收敛证据的 **Jet / clean / 高于 CAS-Mach crossover 的 Mach cruise** 等量齐观。
 
-## BADA 外置要求
+Turboprop、Piston、数据不完整或越出包线的 corrected 请求会明确拒绝。实际内核写入样本与运行 manifest，不能用请求模式代替实际实现。
 
-发布的 wheel 和 sdist **不包含** `*.OPF`、`*.APF`、`*.PTD`、`*.PTF`、`SYNONYM.NEW` 或本地 `ExternalDataLake`。完整轨迹计算前，用户必须从 EUROCONTROL 合法取得兼容的 BADA 数据，并按项目既有目录约定在本地部署。`aircraft-trajectory --help` 和 `--version` 不需要 BADA 数据。
+## 数据权威
 
-BADA 数据及其许可不属于本项目 GPL-3.0-or-later 授权范围。来自无许可证仓库或受限制许可来源的 BADA 内容，不得因其可访问、可扫描或哈希相同而推定为可复制或再分发。详见根目录 `THIRD_PARTY_NOTICES` 及 [外部数据与统一 BADA 注册器](EXTERNAL_DATA.md)。
+常规运行目录由 `AIRCRAFT_TRAJECTORY_BADA_DIR` 或 `--bada-dir` 指定。统一 BADA registry 使用 `sourceId + family + version`，并区分：
+
+- `runtime-authority`：允许进入运行时；
+- `reference-only`：只用于来源、覆盖、指纹或比较；
+- `external-oracle`：隔离外部实现，不是真值；
+- `dummy-only`：只表示占位覆盖。
+
+来源、版本、文件摘要和角色以 registry 与机器 manifest 为准，详见 [EXTERNAL_DATA.md](EXTERNAL_DATA.md)。wheel 与 sdist 不包含 BADA 文件。
+
+## 证据解释
+
+可运行、项目回归、BADA 交叉一致和观测准确是不同结论。外部实现共享数据或假设时，误差可能相关。没有独立观测与不确定度报告时，不得宣称现实正确。统一矩阵见 [VALIDATION.md](VALIDATION.md)。

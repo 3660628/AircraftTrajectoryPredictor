@@ -25,10 +25,34 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cruise-mach", type=float, default=0.78, help="巡航马赫数")
     parser.add_argument("--mass-kg", type=float, default=62000.0, help="起飞质量（千克）")
     parser.add_argument("--time-step", type=float, default=1.0, help="仿真时间步长（秒）")
-    parser.add_argument("--initial-altitude-m", type=float, default=None,
-                        help="inbound/overflight 初始海拔高度（米，必填）")
-    parser.add_argument("--initial-speed-mps", type=float, default=None,
-                        help="inbound/overflight 初始真空速（米/秒，必填）")
+    parser.add_argument(
+        "--physics-mode",
+        choices=("corrected", "legacy", "hybrid"),
+        default="legacy",
+        help="物理模型模式（默认：legacy）",
+    )
+    parser.add_argument("--delta-isa-k", type=float, default=0.0, help="ISA 温差（K）")
+    parser.add_argument(
+        "--sea-level-pressure-pa", type=float, default=101325.0, help="参考海平面压力边界（Pa）"
+    )
+    parser.add_argument(
+        "--atmosphere-profile-mode",
+        choices=("standard_isa", "bada_isa_deviation", "hydrostatic_delta_isa"),
+        default="bada_isa_deviation",
+        help="大气压力剖面语义（默认：bada_isa_deviation）",
+    )
+    parser.add_argument(
+        "--initial-altitude-m",
+        type=float,
+        default=None,
+        help="inbound/overflight 初始海拔高度（米，必填）",
+    )
+    parser.add_argument(
+        "--initial-speed-mps",
+        type=float,
+        default=None,
+        help="inbound/overflight 初始真空速（米/秒，必填）",
+    )
     parser.add_argument(
         "--bada-dir",
         type=Path,
@@ -41,12 +65,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_OUTPUT_DIRECTORY,
         help=f"输出目录（默认：{DEFAULT_OUTPUT_DIRECTORY}）",
     )
-    parser.add_argument("--scenario", type=Path, default=None, help="Scenario v1 JSON 文件")
-    parser.add_argument("--export", dest="exporters", action="append", default=None,
-                        help="导出格式，可重复指定（json/csv/geojson/kml/xlsx/parquet）")
+    parser.add_argument("--scenario", type=Path, default=None, help="Scenario v1/v2 JSON 文件")
+    parser.add_argument(
+        "--export",
+        dest="exporters",
+        action="append",
+        default=None,
+        help="导出格式，可重复指定（json/csv/geojson/kml/xlsx/parquet）",
+    )
     parser.add_argument("--run-id", default=None, help="可恢复批任务使用的稳定运行 ID")
     parser.add_argument(
-        "--database", type=Path, default=DEFAULT_DATABASE_PATH,
+        "--database",
+        type=Path,
+        default=DEFAULT_DATABASE_PATH,
         help=f"SQLite 运行记录数据库（默认：{DEFAULT_DATABASE_PATH}）",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -62,7 +93,12 @@ def run(args: argparse.Namespace) -> Path:
     # 保留旧 Namespace 契约；新增选项通过 getattr 读取以兼容现有调用方。
     from Home.Persistence import SQLiteRunRepository
     from Home.Scenarios import ScenarioRepository
-    from Home.Simulation import SimulationRequest, SimulationRunner
+    from Home.Simulation import (
+        AtmosphereConfig,
+        PhysicsConfig,
+        SimulationRequest,
+        SimulationRunner,
+    )
 
     scenario_path = getattr(args, "scenario", None)
     if scenario_path:
@@ -74,6 +110,8 @@ def run(args: argparse.Namespace) -> Path:
         exporters = tuple(getattr(args, "exporters", None) or scenario.exports)
         metadata = scenario.metadata
         vehicle_family, uas, seed = scenario.vehicle_family, scenario.uas, scenario.seed
+        physics = scenario.physics
+        data_selection = scenario.data
     else:
         route, aircraft = args.route, args.aircraft
         flight_level, cruise_mach = args.flight_level, args.cruise_mach
@@ -82,18 +120,50 @@ def run(args: argparse.Namespace) -> Path:
         exporters = tuple(getattr(args, "exporters", None) or ("kml", "xlsx"))
         metadata = {}
         vehicle_family, uas, seed = "commercial", None, 0
+        data_selection = None
+        physics = PhysicsConfig(
+            mode=getattr(args, "physics_mode", "legacy"),
+            atmosphere=AtmosphereConfig(
+                delta_isa_kelvin=getattr(args, "delta_isa_k", 0.0),
+                reference_sea_level_pressure_pascal=getattr(
+                    args, "sea_level_pressure_pa", 101325.0
+                ),
+                pressure_profile_mode=getattr(
+                    args, "atmosphere_profile_mode", "bada_isa_deviation"
+                ),
+            ),
+        )
     database = getattr(args, "database", None)
     repository = SQLiteRunRepository(database) if database else None
-    request = SimulationRequest(route=route, aircraft=aircraft, flight_level=flight_level,
-        cruise_mach=cruise_mach, mass_kg=mass_kg, time_step_seconds=time_step,
-        initial_altitude_m=initial_altitude, initial_speed_mps=initial_speed,
-        bada_dir=args.bada_dir, output_root=output_dir, exporters=exporters,
-        run_id=getattr(args, "run_id", None), metadata=metadata,
-        vehicle_family=vehicle_family, uas=uas, seed=seed)
+    request = SimulationRequest(
+        route=route,
+        aircraft=aircraft,
+        flight_level=flight_level,
+        cruise_mach=cruise_mach,
+        mass_kg=mass_kg,
+        time_step_seconds=time_step,
+        initial_altitude_m=initial_altitude,
+        initial_speed_mps=initial_speed,
+        bada_dir=args.bada_dir,
+        output_root=output_dir,
+        exporters=exporters,
+        run_id=getattr(args, "run_id", None),
+        vehicle_family=vehicle_family,
+        uas=uas,
+        seed=seed,
+        physics=physics if vehicle_family == "commercial" else None,
+        metadata={
+            **dict(metadata),
+            **({"dataSelectionDigest": data_selection.digest} if data_selection else {}),
+        },
+    )
     simulation_run = SimulationRunner(repository=repository).run(request)
     if not simulation_run.completed:
-        reason = (simulation_run.result.terminationReason if simulation_run.result else
-                  simulation_run.error or "unknown reason")
+        reason = (
+            simulation_run.result.terminationReason
+            if simulation_run.result
+            else simulation_run.error or "unknown reason"
+        )
         raise SimulationIncompleteError(f"simulation did not complete: {reason}")
     return simulation_run.directory
 

@@ -1,0 +1,37 @@
+{
+  "schema_version": "uas-sixdof-parameters-v1",
+  "model_id": "research_quadrotor_v1",
+  "vehicle_type": "quadrotor",
+  "provenance": {
+    "source": "synthetic-research-baseline/not-real-aircraft",
+    "sha256": "32bc4dfb5ed6a11b3f56ee8878525627acb434f79b3d2a6af80eec63f37c0513"
+  },
+  "units": "SI",
+  "frames": "ENU/FRD",
+  "valid_ranges": {
+    "altitude_m": [
+      -500,
+      10000
+    ]
+  },
+  "parameters": {
+    "mass_kg": 1.5,
+    "inertia_body_kg_m2": [
+      [
+        0.03,
+        0,
+        0
+      ],
+      [
+        0,
+        0.03,
+        0
+      ],
+      [
+        0,
+        0,
+        0.05
+      ]
+    ]
+  }
+}

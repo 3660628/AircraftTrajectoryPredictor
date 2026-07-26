@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "uas-sixdof-parameters-v1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "model_id",
+    "vehicle_type",
+    "provenance",
+    "units",
+    "frames",
+    "parameters"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "uas-sixdof-parameters-v1"
+    },
+    "model_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_\\-]+$"
+    },
+    "vehicle_type": {
+      "enum": [
+        "fixed_wing",
+        "quadrotor"
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "source",
+        "sha256"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "synthetic-research-baseline/not-real-aircraft",
+            "public-manufacturer-specification/research-baseline"
+          ]
+        },
+        "sha256": {
+          "type": "string"
+        }
+      }
+    },
+    "units": {
+      "const": "SI"
+    },
+    "frames": {
+      "const": "ENU/FRD"
+    },
+    "valid_ranges": {
+      "type": "object"
+    },
+    "parameters": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

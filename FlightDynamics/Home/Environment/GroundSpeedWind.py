@@ -80,10 +80,26 @@ class LayeredWindField:
 
 @dataclass(frozen=True)
 class WindTriangleResult:
+    """Explicit air/ground velocity solution in the local ENU frame."""
+
+    trueAirSpeedMetersPerSecond: float
     groundSpeedMetersPerSecond: float
-    groundTrackDegrees: float
-    headingDegrees: float
+    airHeadingDegrees: float
+    commandedGroundTrackDegrees: float | None
+    resultingGroundTrackDegrees: float
     windCorrectionAngleDegrees: float
+    groundVelocityEastMetersPerSecond: float
+    groundVelocityNorthMetersPerSecond: float
+
+    @property
+    def headingDegrees(self) -> float:
+        """Deprecated compatibility alias for ``airHeadingDegrees``."""
+        return self.airHeadingDegrees
+
+    @property
+    def groundTrackDegrees(self) -> float:
+        """Deprecated compatibility alias for ``resultingGroundTrackDegrees``."""
+        return self.resultingGroundTrackDegrees
 
 
 class GroundSpeed:
@@ -108,8 +124,11 @@ class GroundSpeed:
         groundSpeed = TasMetersPerSecond * math.cos(correction) + alongWind
         if groundSpeed <= 0.0:
             raise ValueError("requested track has no positive along-track ground speed")
-        return WindTriangleResult(groundSpeed, trackDegrees % 360.0, heading,
-                                  math.degrees(correction))
+        ground_east = groundSpeed * math.sin(track)
+        ground_north = groundSpeed * math.cos(track)
+        return WindTriangleResult(
+            TasMetersPerSecond, groundSpeed, heading, trackDegrees % 360.0,
+            trackDegrees % 360.0, math.degrees(correction), ground_east, ground_north)
 
     def solve(self, TasMetersPerSecond: float, headingDegrees: float) -> WindTriangleResult:
         if TasMetersPerSecond < 0.0:
@@ -124,7 +143,9 @@ class GroundSpeed:
         track = math.degrees(math.atan2(east, north)) % 360.0
         correction = math.degrees(math.atan2(math.sin(math.radians(track-headingDegrees)),
                                               math.cos(math.radians(track-headingDegrees))))
-        return WindTriangleResult(speed, track, headingDegrees % 360.0, correction)
+        return WindTriangleResult(
+            TasMetersPerSecond, speed, headingDegrees % 360.0, None, track,
+            correction, east, north)
 
     def computeGroundSpeedMetersPerSecond(self, TasMetersPerSecond, velocityAzimuthDegrees):
         return self.solve(TasMetersPerSecond, velocityAzimuthDegrees).groundSpeedMetersPerSecond

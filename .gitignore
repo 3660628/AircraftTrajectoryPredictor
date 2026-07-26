@@ -100,6 +100,9 @@ $RECYCLE.BIN/
 # Windows shortcuts
 *.lnk
 
+# Local agent runtime state
+.omc/
+
 # Modern Python tooling
 .venv/
 venv/
@@ -120,3 +123,21 @@ web/node_modules/
 web/dist/
 web/test-results/
 web/playwright-report/
+
+# UAS public-data raw/normalized/overlay caches (catalog only is tracked)
+uas-public-data/
+FlightDynamics/Home/UAS/PublicData/
+**/raw/
+**/normalized/
+**/overlays/
+*.tif
+*.tiff
+*.geotiff
+*.h5
+*.hdf5
+*.hdf
+*.ulg
+*.bag
+*.mcap
+*.binlog
+*.telemetry

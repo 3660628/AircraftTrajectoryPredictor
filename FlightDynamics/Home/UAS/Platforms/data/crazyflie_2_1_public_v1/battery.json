@@ -1,0 +1,216 @@
+{
+  "component": "battery",
+  "platform_id": "crazyflie_2_1_public_v1",
+  "records": [
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "battery.capacity_c",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Pack capacity/effective capacity not evidenced by pinned files"
+      },
+      "uncertainty": null,
+      "unit": "C",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "battery.ocv_soc",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "OCV SOC breakpoints require cell characterization"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "battery.ocv_v",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "OCV curve requires cell characterization"
+      },
+      "uncertainty": null,
+      "unit": "V",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "battery.resistance_ohm",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "ECM resistance requires identification"
+      },
+      "uncertainty": null,
+      "unit": "ohm",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "battery.rc_resistance_ohm",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "ECM RC branch requires identification"
+      },
+      "uncertainty": null,
+      "unit": "ohm",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "battery.rc_capacitance_f",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "ECM RC branch requires identification"
+      },
+      "uncertainty": null,
+      "unit": "F",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "battery.current_envelope_a",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Safe charge/discharge current envelope not present"
+      },
+      "uncertainty": null,
+      "unit": "A",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "battery.temperature_envelope_k",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Operating temperature envelope not present"
+      },
+      "uncertainty": null,
+      "unit": "K",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "battery.voltage_envelope_v",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Required electric-plant parameter lacks pinned observational evidence"
+      },
+      "uncertainty": null,
+      "unit": "V",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "battery.thermal_capacity_j_k",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Required electric-plant parameter lacks pinned observational evidence"
+      },
+      "uncertainty": null,
+      "unit": "J/K",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "battery.thermal_resistance_k_w",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Required electric-plant parameter lacks pinned observational evidence"
+      },
+      "uncertainty": null,
+      "unit": "K/W",
+      "value": null
+    }
+  ],
+  "schema_version": "platform-parameters-v1"
+}

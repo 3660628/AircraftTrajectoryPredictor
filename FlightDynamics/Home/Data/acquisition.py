@@ -1,0 +1,444 @@
+"""Fail-closed acquisition of immutable, catalog-allowlisted public data."""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import hashlib
+import io
+import json
+import os
+import stat
+import tarfile
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import Callable, Iterable, Mapping
+
+
+class AcquisitionError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Response:
+    body: bytes
+    headers: Mapping[str, str]
+
+
+Transport = Callable[[str, Mapping[str, str], int], Response]
+
+
+def strict_json(path: Path) -> dict[str, object]:
+    def hook(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise AcquisitionError(f"duplicate JSON key: {key}")
+            result[key] = value
+        return result
+
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=hook)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise AcquisitionError(f"cannot read {path}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise AcquisitionError("catalog must be an object")
+    return value
+
+
+def safe_relative(value: str) -> PurePosixPath:
+    path = PurePosixPath(value)
+    if (
+        not value
+        or path.is_absolute()
+        or "\\" in value
+        or any(p in ("", ".", "..") for p in path.parts)
+    ):
+        raise AcquisitionError(f"unsafe relative path: {value!r}")
+    return path
+
+
+def validate_catalog(value: dict[str, object]) -> dict[str, object]:
+    if (
+        set(value) != {"schemaVersion", "catalogId", "defaults", "sources"}
+        or value.get("schemaVersion") != "1.0.0"
+    ):
+        raise AcquisitionError("catalog root/schemaVersion is invalid")
+    defaults = value.get("defaults")
+    keys = {"maxFiles", "maxFileBytes", "maxTotalBytes"}
+    if (
+        not isinstance(defaults, dict)
+        or set(defaults) != keys
+        or any(not isinstance(defaults[k], int) or defaults[k] <= 0 for k in keys)
+    ):
+        raise AcquisitionError("catalog defaults are invalid")
+    sources = value.get("sources")
+    if not isinstance(sources, list) or not sources:
+        raise AcquisitionError("sources must be non-empty")
+    sk = {
+        "id",
+        "kind",
+        "title",
+        "upstream",
+        "revision",
+        "tree",
+        "include",
+        "license",
+        "purpose",
+        "download",
+        "limits",
+        "notes",
+    }
+    lk = {"spdx", "termsUrl", "attribution", "access", "runtime", "derivative", "redistribution"}
+    ik = {"path", "gitBlob", "sha256", "size", "mediaType"}
+    seen = set()
+    for source in sources:
+        if not isinstance(source, dict) or set(source) != sk:
+            raise AcquisitionError("source fields violate strict schema")
+        sid = source["id"]
+        if not isinstance(sid, str) or not sid or sid in seen:
+            raise AcquisitionError(f"invalid source id: {sid!r}")
+        seen.add(sid)
+        if source["kind"] not in {"github", "https"}:
+            raise AcquisitionError(f"{sid}: invalid kind")
+        for name, length in (("revision", 40), ("tree", 40)):
+            digest = source[name]
+            if (
+                not isinstance(digest, str)
+                or len(digest) != length
+                or any(c not in "0123456789abcdef" for c in digest)
+            ):
+                raise AcquisitionError(f"{sid}: invalid {name}")
+        parsed = urllib.parse.urlparse(str(source["upstream"]))
+        if (
+            parsed.scheme != "https"
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise AcquisitionError(f"{sid}: credential-free immutable HTTPS required")
+        if source["kind"] == "github" and parsed.netloc.lower() != "github.com":
+            raise AcquisitionError(f"{sid}: github.com required")
+        license_ = source["license"]
+        if not isinstance(license_, dict) or set(license_) != lk:
+            raise AcquisitionError(f"{sid}: invalid license")
+        if any(
+            license_[k] not in {"allowed", "prohibited", "unknown"}
+            for k in ("access", "runtime", "derivative", "redistribution")
+        ):
+            raise AcquisitionError(f"{sid}: invalid permission")
+        include = source["include"]
+        if not isinstance(include, list) or (source["download"] and not include):
+            raise AcquisitionError(f"{sid}: invalid include")
+        paths = set()
+        for item in include:
+            if not isinstance(item, dict) or set(item) != ik:
+                raise AcquisitionError(f"{sid}: invalid include fields")
+            path = safe_relative(str(item["path"])).as_posix()
+            if path in paths:
+                raise AcquisitionError(f"{sid}: duplicate include")
+            paths.add(path)
+            if not isinstance(item["size"], int) or item["size"] < 0:
+                raise AcquisitionError(f"{sid}: invalid size")
+            for key, length in (("gitBlob", 40), ("sha256", 64)):
+                d = item[key]
+                if (
+                    not isinstance(d, str)
+                    or len(d) != length
+                    or any(c not in "0123456789abcdef" for c in d)
+                ):
+                    raise AcquisitionError(f"{sid}: invalid {key}")
+        limits = source["limits"]
+        if not isinstance(limits, dict) or set(limits) != keys:
+            raise AcquisitionError(f"{sid}: invalid limits")
+
+        def cap(key: str) -> int:
+            return min(limits[key], defaults[key])
+
+        if (
+            len(include) > cap("maxFiles")
+            or sum(i["size"] for i in include) > cap("maxTotalBytes")
+            or any(i["size"] > cap("maxFileBytes") for i in include)
+        ):
+            raise AcquisitionError(f"{sid}: acquisition limit exceeded")
+    return value
+
+
+def load_catalog(path: Path):
+    return validate_catalog(strict_json(path))
+
+
+def redact_url(url: str) -> str:
+    p = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit((p.scheme, p.hostname or "", p.path, "", ""))
+
+
+def default_transport(url: str, headers: Mapping[str, str], limit: int) -> Response:
+    try:
+        with urllib.request.urlopen(
+            urllib.request.Request(url, headers=dict(headers)), timeout=60
+        ) as r:
+            declared = r.headers.get("Content-Length")
+            if declared and int(declared) > limit:
+                raise AcquisitionError("declared response exceeds size limit")
+            body = r.read(limit + 1)
+            if len(body) > limit:
+                raise AcquisitionError("response exceeds size limit")
+            return Response(body, dict(r.headers.items()))
+    except (OSError, urllib.error.HTTPError, ValueError) as exc:
+        if isinstance(exc, AcquisitionError):
+            raise
+        raise AcquisitionError(f"HTTPS request failed for {redact_url(url)}: {exc}") from exc
+
+
+def git_blob_digest(content: bytes) -> str:
+    return hashlib.sha1(
+        b"blob " + str(len(content)).encode() + b"\0" + content, usedforsecurity=False
+    ).hexdigest()
+
+
+def tree_digest(files: Iterable[Mapping[str, object]]) -> str:
+    inv = [[i["path"], i["size"], i["gitBlob"], i["sha256"]] for i in files]
+    return hashlib.sha256(
+        json.dumps(inv, separators=(",", ":"), ensure_ascii=True).encode()
+    ).hexdigest()
+
+
+def _github_parts(source):
+    parts = [p for p in urllib.parse.urlparse(str(source["upstream"])).path.split("/") if p]
+    if len(parts) != 2:
+        raise AcquisitionError("GitHub URL must contain owner/repository")
+    return parts[0], parts[1].removesuffix(".git")
+
+
+def _json(url, transport, limit):
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "AircraftTrajectoryPredictor-uas-data",
+    }
+    if token := os.environ.get("GITHUB_TOKEN"):
+        headers["Authorization"] = f"Bearer {token}"
+    response = transport(url, headers, limit)
+    try:
+        return json.loads(response.body), response.headers
+    except json.JSONDecodeError as exc:
+        raise AcquisitionError("invalid GitHub JSON") from exc
+
+
+def check_archive(content: bytes, path: str, max_files: int, max_total: int) -> None:
+    def check(items):
+        count = total = 0
+        for name, size in items:
+            safe_relative(name.rstrip("/"))
+            count += 1
+            total += size
+            if count > max_files or total > max_total:
+                raise AcquisitionError(f"archive bomb limits exceeded: {path}")
+
+    try:
+        if zipfile.is_zipfile(io.BytesIO(content)):
+            with zipfile.ZipFile(io.BytesIO(content)) as a:
+                check((i.filename, i.file_size) for i in a.infolist() if not i.is_dir())
+        elif tarfile.is_tarfile(io.BytesIO(content)):
+            with tarfile.open(fileobj=io.BytesIO(content)) as a:
+                for i in a.getmembers():
+                    if i.issym() or i.islnk() or i.isdev():
+                        raise AcquisitionError(f"unsafe archive member: {i.name}")
+                check((i.name, i.size) for i in a.getmembers() if i.isfile())
+    except (tarfile.TarError, zipfile.BadZipFile) as exc:
+        raise AcquisitionError(f"invalid archive: {path}") from exc
+
+
+def atomic_write(path: Path, content: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def safe_target(root: Path, relative: str) -> Path:
+    rel = safe_relative(relative)
+    root = root.absolute()
+    cursor = Path(root.anchor)
+    for part in root.parts[1:]:
+        cursor /= part
+        if cursor.is_symlink():
+            raise AcquisitionError(f"symbolic-link parent rejected: {cursor}")
+    target = root.joinpath(*rel.parts)
+    cursor = root
+    for part in rel.parts:
+        cursor /= part
+        if cursor.is_symlink():
+            raise AcquisitionError(f"symbolic link rejected: {cursor}")
+    return target
+
+
+def fetch_source(source, raw_root: Path, transport: Transport = default_transport):
+    if not source["download"]:
+        raise AcquisitionError(f"source {source['id']} is metadata-only")
+    digest = tree_digest(source["include"])
+    destination = raw_root / str(source["id"]) / str(source["revision"]) / digest
+    if destination.exists():
+        return verify_source(source, destination)
+    stage = destination.parent / f".{digest}.partial"
+    if stage.exists():
+        raise AcquisitionError(f"partial acquisition exists: {source['id']}")
+    stage.mkdir(parents=True, mode=0o700)
+    receipts = []
+    try:
+        owner = repo = ""
+        remote = {}
+        if source["kind"] == "github":
+            owner, repo = _github_parts(source)
+            commit, _ = _json(
+                f"https://api.github.com/repos/{owner}/{repo}/git/commits/{source['revision']}",
+                transport,
+                1024 * 1024,
+            )
+            if (
+                not isinstance(commit, dict)
+                or commit.get("sha") != source["revision"]
+                or not isinstance(commit.get("tree"), dict)
+                or commit["tree"].get("sha") != source["tree"]
+            ):
+                raise AcquisitionError("GitHub commit/tree digest drift")
+            value, _ = _json(
+                f"https://api.github.com/repos/{owner}/{repo}/git/trees/{source['tree']}?recursive=1",
+                transport,
+                8 * 1024 * 1024,
+            )
+            if (
+                not isinstance(value, dict)
+                or value.get("truncated")
+                or value.get("sha") != source["tree"]
+                or not isinstance(value.get("tree"), list)
+            ):
+                raise AcquisitionError("GitHub tree digest drift or truncation")
+            remote = {i.get("path"): i for i in value["tree"] if isinstance(i, dict)}
+        for item in source["include"]:
+            path = str(item["path"])
+            if source["kind"] == "github":
+                meta = remote.get(path)
+                if (
+                    not isinstance(meta, dict)
+                    or meta.get("type") != "blob"
+                    or meta.get("mode") == "120000"
+                ):
+                    raise AcquisitionError(f"symlink/submodule/non-blob rejected: {path}")
+                if meta.get("sha") != item["gitBlob"] or meta.get("size") != item["size"]:
+                    raise AcquisitionError(f"GitHub metadata drift: {path}")
+                value, headers = _json(
+                    f"https://api.github.com/repos/{owner}/{repo}/git/blobs/{item['gitBlob']}",
+                    transport,
+                    int(item["size"]) * 2 + 4096,
+                )
+                if (
+                    not isinstance(value, dict)
+                    or value.get("encoding") != "base64"
+                    or not isinstance(value.get("content"), str)
+                ):
+                    raise AcquisitionError(f"invalid blob: {path}")
+                try:
+                    content = base64.b64decode("".join(value["content"].split()), validate=True)
+                except binascii.Error as exc:
+                    raise AcquisitionError(f"invalid base64: {path}") from exc
+            else:
+                response = transport(
+                    str(source["upstream"]),
+                    {"User-Agent": "AircraftTrajectoryPredictor-uas-data"},
+                    int(item["size"]),
+                )
+                content, headers = response.body, response.headers
+            sha = hashlib.sha256(content).hexdigest()
+            if (
+                len(content) != item["size"]
+                or sha != item["sha256"]
+                or git_blob_digest(content) != item["gitBlob"]
+            ):
+                raise AcquisitionError(f"content digest drift: {path}")
+            check_archive(
+                content,
+                path,
+                int(source["limits"]["maxFiles"]),
+                int(source["limits"]["maxTotalBytes"]),
+            )
+            atomic_write(safe_target(stage, path), content)
+            receipts.append(
+                {
+                    "path": path,
+                    "size": len(content),
+                    "gitBlob": item["gitBlob"],
+                    "sha256": sha,
+                    "etag": headers.get("ETag"),
+                    "lastModified": headers.get("Last-Modified"),
+                }
+            )
+        receipt = {
+            "schemaVersion": "1.0.0",
+            "source": source["id"],
+            "revision": source["revision"],
+            "tree": source["tree"],
+            "treeSha256": digest,
+            "files": receipts,
+        }
+        atomic_write(
+            stage / "receipt.json", (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
+        )
+        os.replace(stage, destination)
+        return receipt
+    except BaseException:
+        if stage.exists():
+            for directory, _, files in os.walk(stage, topdown=False):
+                for name in files:
+                    Path(directory, name).unlink()
+                Path(directory).rmdir()
+        raise
+
+
+def verify_source(source, destination: Path):
+    if destination.is_symlink() or not destination.is_dir():
+        raise AcquisitionError(f"source directory missing: {source['id']}")
+    receipt = strict_json(destination / "receipt.json")
+    digest = tree_digest(source["include"])
+    if (
+        receipt.get("source") != source["id"]
+        or receipt.get("revision") != source["revision"]
+        or receipt.get("treeSha256") != digest
+    ):
+        raise AcquisitionError(f"receipt drift: {source['id']}")
+    expected = {i["path"]: i for i in source["include"]}
+    actual = set()
+    for directory, names, files in os.walk(destination, followlinks=False):
+        if any(Path(directory, n).is_symlink() for n in names):
+            raise AcquisitionError("symbolic-link directory rejected")
+        for name in files:
+            path = Path(directory, name)
+            if stat.S_ISLNK(path.lstat().st_mode) or not stat.S_ISREG(path.lstat().st_mode):
+                raise AcquisitionError("non-regular file rejected")
+            rel = path.relative_to(destination).as_posix()
+            if rel == "receipt.json":
+                continue
+            actual.add(rel)
+            item = expected.get(rel)
+            if (
+                item is None
+                or path.stat().st_size != item["size"]
+                or hashlib.sha256(path.read_bytes()).hexdigest() != item["sha256"]
+            ):
+                raise AcquisitionError(f"content digest drift: {rel}")
+    if actual != set(expected):
+        raise AcquisitionError(f"file inventory drift: {source['id']}")
+    return receipt

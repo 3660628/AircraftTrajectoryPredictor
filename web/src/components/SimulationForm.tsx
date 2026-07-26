@@ -1,29 +1,64 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import type { SimulationRequest } from '../api/types'
+import { api } from '../api/client'
+import type { DataSelection, DatasetDescriptor, Platform, Point3D, SimulationRequest } from '../api/types'
 
 const schema = z.object({
   vehicle_family: z.enum(['commercial','fixed-wing-uas','multirotor-uas']),
   route: z.string(), aircraft: z.string().min(2).max(8),
   flight_level: z.coerce.number().min(50).max(510), cruise_mach: z.coerce.number().min(0.3).max(0.95),
-  mass_kg: z.coerce.number().positive(), time_step_seconds: z.coerce.number().min(0.1).max(60),
-}).superRefine((value,ctx)=>{if(value.vehicle_family==='commercial'&&value.route.length<8)ctx.addIssue({code:'custom',path:['route'],message:'请输入有效航路'})})
-type Fields=z.input<typeof schema>;type Output=z.output<typeof schema>
+  dynamics: z.enum(['point_mass_v1','six_dof_v1']), platform_id: z.string(),
+  mass_kg: z.coerce.number().positive(), battery_capacity_c: z.coerce.number().positive(),
+  initial_charge_c: z.coerce.number().positive(), time_step_seconds: z.coerce.number().min(0.01).max(60), seed: z.coerce.number().int(),
+  speed_mps: z.coerce.number().positive(), max_duration_s: z.coerce.number().positive(), acceptance_radius_m: z.coerce.number().positive(),
+  initial_east_m: z.coerce.number(), initial_north_m: z.coerce.number(), initial_up_m: z.coerce.number(),
+  waypoints: z.string().min(1), wind_east_mps: z.coerce.number(), wind_north_mps: z.coerce.number(), terrain_elevation_m: z.coerce.number(),
+}).superRefine((value,ctx)=>{if(value.vehicle_family==='commercial'&&value.route.length<8)ctx.addIssue({code:'custom',path:['route'],message:'请输入有效航路'});if(value.initial_charge_c>value.battery_capacity_c)ctx.addIssue({code:'custom',path:['initial_charge_c'],message:'初始电量不能超过容量'})})
+type Fields=z.input<typeof schema>; type Output=z.output<typeof schema>
+const keyId=(d:DatasetDescriptor)=>`${d.key.domain}:${d.key.source_id}:${d.key.dataset_id}:${d.key.version}`
+const parseWaypoints=(value:string):Point3D[]=>value.split(/\n+/).filter(Boolean).map(line=>{const [east_m,north_m,up_m]=line.split(',').map(Number);if([east_m,north_m,up_m].some(Number.isNaN))throw new Error('航点格式应为 east,north,up，每行一个');return {east_m,north_m,up_m}})
+const firstNumber=(value: unknown): number|undefined => typeof value==='number'?value:undefined
+
+function platformSummary(platform?:Platform){
+ const raw=platform as Platform & {parameters?:Record<string,unknown>;parameter_summary?:Record<string,unknown>}
+ const p=raw?.parameter_summary??raw?.parameters??{}
+ return {mass:firstNumber(p.mass_kg??p['rigid_body.mass_kg']),battery:firstNumber(p.battery_capacity_c??p['battery.capacity_c']),geometry:p.geometry??p['geometry.rotor_positions_frd_m']}
+}
 
 export function SimulationForm({ defaults,disabled,onSubmit }:{defaults:SimulationRequest;disabled?:boolean;onSubmit:(value:SimulationRequest)=>void}){
- const initial={...defaults,vehicle_family:defaults.vehicle_family==='uas'?`${defaults.uas?.vehicle_type??'multirotor'}-uas`:defaults.vehicle_family}
- const {register,handleSubmit,watch,formState:{errors}}=useForm<Fields,unknown,Output>({resolver:zodResolver(schema),defaultValues:initial as Fields})
- const family=watch('vehicle_family')
- return <form className="simulation-form" onSubmit={handleSubmit(value=>{
-  if(value.vehicle_family==='commercial')onSubmit({...value,vehicle_family:'commercial'})
-  else onSubmit({vehicle_family:'uas',route:undefined,aircraft:value.aircraft,flight_level:value.flight_level,cruise_mach:value.cruise_mach,mass_kg:value.mass_kg,time_step_seconds:value.time_step_seconds,uas:{vehicle_type:value.vehicle_family==='fixed-wing-uas'?'fixed-wing':'multirotor',waypoints:[{east_m:500,north_m:0,up_m:20}],speed_mps:value.vehicle_family==='fixed-wing-uas'?12:8,mass_kg:value.mass_kg,max_duration_s:120}})
- })}>
-  <label><span>载具类别</span><select aria-label="载具类别" {...register('vehicle_family')}><option value="commercial">Commercial</option><option value="fixed-wing-uas">Fixed-wing UAS</option><option value="multirotor-uas">Multirotor UAS</option></select></label>
-  {family==='commercial'&&<label className="route-field"><span>航路</span><textarea rows={3} {...register('route')}/>{errors.route&&<small>{errors.route.message}</small>}</label>}
-  <div className="form-grid">
-   {family==='commercial'&&<><label><span>机型</span><input {...register('aircraft')}/></label><label><span>巡航高度 FL</span><input type="number" {...register('flight_level')}/></label><label><span>巡航马赫数</span><input type="number" step="0.01" {...register('cruise_mach')}/></label></>}
-   <label><span>初始质量 kg</span><input type="number" step="0.1" {...register('mass_kg')}/></label><label><span>时间步长 s</span><input type="number" step="0.5" {...register('time_step_seconds')}/></label>
-  </div><button className="primary" disabled={disabled} type="submit">{disabled?'正在提交…':'开始轨迹计算'} <span>→</span></button>
+ const initial={route:defaults.route??'',aircraft:defaults.aircraft??'A320',flight_level:defaults.flight_level??310,cruise_mach:defaults.cruise_mach??.78,mass_kg:defaults.mass_kg??defaults.uas?.mass_kg??2,time_step_seconds:defaults.time_step_seconds??1,...defaults,vehicle_family:defaults.vehicle_family==='uas'?`${defaults.uas?.vehicle_type??'multirotor'}-uas`:defaults.vehicle_family,dynamics:defaults.uas?.dynamics??'point_mass_v1',platform_id:defaults.uas?.platform_id??'',battery_capacity_c:defaults.uas?.battery_capacity_c??10000,initial_charge_c:defaults.uas?.initial_charge_c??defaults.uas?.battery_capacity_c??10000,speed_mps:defaults.uas?.speed_mps??8,max_duration_s:defaults.uas?.max_duration_s??120,acceptance_radius_m:defaults.uas?.acceptance_radius_m??2,initial_east_m:defaults.uas?.initial_position?.east_m??0,initial_north_m:defaults.uas?.initial_position?.north_m??0,initial_up_m:defaults.uas?.initial_position?.up_m??20,waypoints:(defaults.uas?.waypoints??[{east_m:500,north_m:0,up_m:20}]).map(p=>`${p.east_m},${p.north_m},${p.up_m}`).join('\n'),wind_east_mps:defaults.uas?.wind_east_mps??0,wind_north_mps:defaults.uas?.wind_north_mps??0,terrain_elevation_m:defaults.uas?.terrain_elevation_m??0,seed:defaults.seed??0}
+ const {register,handleSubmit,watch,setValue,formState:{errors}}=useForm<Fields,unknown,Output>({resolver:zodResolver(schema),defaultValues:initial as Fields})
+ const family=watch('vehicle_family'), dynamics=watch('dynamics'), platformId=watch('platform_id')
+ const platforms=useQuery({queryKey:['v2-platforms'],queryFn:api.listPlatforms,retry:false})
+ const detail=useQuery({queryKey:['v2-platform',platformId],queryFn:()=>api.getPlatform(platformId),enabled:Boolean(platformId),retry:false})
+ const compatible=useQuery({queryKey:['v2-platform-data',platformId],queryFn:()=>api.getCompatiblePlatformData(platformId),enabled:Boolean(platformId),retry:false})
+ const [baseId,setBaseId]=useState(''),[overlayIds,setOverlayIds]=useState<string[]>([]),[preflight,setPreflight]=useState<string[]>([]),[validating,setValidating]=useState(false)
+ const vehicleType=family==='fixed-wing-uas'?'fixed-wing':family==='multirotor-uas'?'multirotor':null
+ const dynamicsOptions=useMemo(()=>[...new Set((platforms.data??[]).filter(p=>vehicleType&&['any',vehicleType].includes(p.vehicle_type??'any')).map(p=>p.dynamics))],[platforms.data,vehicleType])
+ const filtered=useMemo(()=>(platforms.data??[]).filter(p=>vehicleType&&['any',vehicleType].includes(p.vehicle_type??'any')&&p.dynamics===dynamics),[platforms.data,vehicleType,dynamics])
+ const baseOptions=(compatible.data?.items??[]).filter(d=>d.role==='runtime-authority'), overlays=(compatible.data?.items??[]).filter(d=>d.role==='supplement'&&d.schema==='calibration-overlay-v1')
+ const selectedPlatform=detail.data??filtered.find(p=>p.platform_id===platformId), summary=platformSummary(selectedPlatform)
+ const missing=selectedPlatform?.parameter_coverage?.calibration_required??[]
+ const locked=platformId==='crazyflie_2_1_public_v1'
+ useEffect(()=>{if(vehicleType&&dynamicsOptions.length&&!dynamicsOptions.includes(dynamics))setValue('dynamics',dynamicsOptions[0] as 'point_mass_v1'|'six_dof_v1')},[vehicleType,dynamics,dynamicsOptions,setValue])
+ useEffect(()=>{if(platformId&&!filtered.some(p=>p.platform_id===platformId)){setValue('platform_id','');setBaseId('');setOverlayIds([])}},[filtered,platformId,setValue])
+ useEffect(()=>{if(!baseId&&baseOptions.length===1)setBaseId(keyId(baseOptions[0]))},[baseId,baseOptions])
+ useEffect(()=>{if(summary.mass)setValue('mass_kg',summary.mass);if(summary.battery){setValue('battery_capacity_c',summary.battery);setValue('initial_charge_c',summary.battery)}},[summary.mass,summary.battery,setValue])
+ const makeSelection=():DataSelection|undefined=>{const all=compatible.data?.items??[], base=all.find(d=>keyId(d)===baseId), chosen=all.filter(d=>overlayIds.includes(keyId(d)));const domains=[];if(base)domains.push({domain:base.key.domain,keys:[base.key],merge_policy:'exclusive' as const});for(const overlay of chosen)domains.push({domain:overlay.key.domain,keys:[overlay.key],overlays:[overlay.key],merge_policy:'overlay-explicit' as const});return domains.length?{domains}:undefined}
+ const submit=handleSubmit(async value=>{const issues:string[]=[];if(value.vehicle_family!=='commercial'){if(!platformId)issues.push('请选择已注册的平台');if(!baseId)issues.push('缺少匹配平台的 runtime-authority 基础参数数据集');if(missing.length&&!overlayIds.length)issues.push(`缺少 ${missing.length} 个 calibration-required 参数：${missing.slice(0,5).join('、')}${missing.length>5?'…':''}`)}let selection=makeSelection();if(!issues.length&&selection){setValidating(true);try{const result=await api.validateSelection(selection);if(!result.valid)issues.push(...result.conflicts);if(result.warnings.length)issues.push(...result.warnings)}catch(error){issues.push(`选择校验失败：${error instanceof Error?error.message:'未知错误'}`)}finally{setValidating(false)}}if(issues.length){setPreflight(issues);return}setPreflight([]);if(value.vehicle_family==='commercial'){onSubmit({...value,vehicle_family:'commercial',dynamics:undefined,platform_id:undefined} as SimulationRequest);return}let waypoints;try{waypoints=parseWaypoints(value.waypoints)}catch(error){setPreflight([error instanceof Error?error.message:'航点无效']);return}onSubmit({vehicle_family:'uas',aircraft:value.aircraft,flight_level:value.flight_level,cruise_mach:value.cruise_mach,mass_kg:value.mass_kg,time_step_seconds:value.time_step_seconds,seed:value.seed,data:selection,uas:{vehicle_type:value.vehicle_family==='fixed-wing-uas'?'fixed-wing':'multirotor',dynamics:value.dynamics,platform_id:platformId,model_id:selectedPlatform?.model_id??platformId,waypoints,initial_position:{east_m:value.initial_east_m,north_m:value.initial_north_m,up_m:value.initial_up_m},speed_mps:value.speed_mps,mass_kg:value.mass_kg,battery_capacity_c:value.battery_capacity_c,initial_charge_c:value.initial_charge_c,max_duration_s:value.max_duration_s,acceptance_radius_m:value.acceptance_radius_m,wind_east_mps:value.wind_east_mps,wind_north_mps:value.wind_north_mps,terrain_elevation_m:value.terrain_elevation_m}})})
+ return <form className="simulation-form platform-form" onSubmit={submit}>
+  <label><span>载具类别</span><select aria-label="载具类别" disabled={locked} {...register('vehicle_family')}><option value="commercial">Commercial</option><option value="fixed-wing-uas">Fixed-wing UAS</option><option value="multirotor-uas">Multirotor UAS</option></select></label>
+  {family==='commercial'?<><label className="route-field"><span>航路</span><textarea aria-label="航路" rows={3} {...register('route')}/>{errors.route&&<small>{errors.route.message}</small>}</label><div className="form-grid"><label><span>机型</span><input {...register('aircraft')}/></label><label><span>巡航高度 FL</span><input type="number" {...register('flight_level')}/></label><label><span>巡航马赫数</span><input type="number" step="0.01" {...register('cruise_mach')}/></label><label><span>初始质量 kg</span><input type="number" step="0.1" {...register('mass_kg')}/></label><label><span>时间步长 s</span><input type="number" step="0.5" {...register('time_step_seconds')}/></label></div></>:<>
+   <div className="cascade" aria-label="UAS 平台级联"><label><span>动力学</span><select aria-label="动力学" disabled={locked} {...register('dynamics')}>{dynamicsOptions.map(v=><option key={v} value={v}>{v==='six_dof_v1'?'Six-DOF':'Point mass'}</option>)}</select></label><label><span>平台注册项</span><select aria-label="平台注册项" {...register('platform_id')}><option value="">选择 platform…</option>{filtered.map(p=><option key={p.platform_id} value={p.platform_id}>{p.name}</option>)}</select></label></div>
+   {platforms.isError&&<p className="preflight">平台 registry API 不可用；不会以合成默认继续运行。</p>}
+   {selectedPlatform&&<section className="platform-lock"><div><span>LOCKED PLATFORM</span><strong>{selectedPlatform.name}</strong><small>{selectedPlatform.platform_id} · {selectedPlatform.dynamics}</small></div><dl><div><dt>Mass</dt><dd>{summary.mass??'由平台参数集固定'} kg</dd></div><div><dt>Battery</dt><dd>{summary.battery??'由平台参数集固定'} C</dd></div><div><dt>Geometry</dt><dd>{summary.geometry?JSON.stringify(summary.geometry):'由平台定义固定'}</dd></div><div><dt>Base digest</dt><dd><code>{selectedPlatform.parameter_digest?.slice(0,14)??'—'}</code></dd></div></dl></section>}
+   <fieldset className="data-binding"><legend>平台参数数据</legend><label><span>Base parameter dataset</span><select aria-label="基础参数数据集" value={baseId} onChange={e=>setBaseId(e.target.value)}><option value="">选择 runtime authority…</option>{baseOptions.map(d=><option key={keyId(d)} value={keyId(d)}>{d.key.dataset_id} / {d.key.version}</option>)}</select></label><div className="overlay-options"><span>兼容 calibration overlays</span>{overlays.length?overlays.map(d=><label key={keyId(d)}><input type="checkbox" checked={overlayIds.includes(keyId(d))} onChange={()=>setOverlayIds(x=>x.includes(keyId(d))?x.filter(v=>v!==keyId(d)):[...x,keyId(d)])}/>{d.key.source_id} / {d.key.version}</label>):<small>没有已安装的兼容 overlay</small>}</div></fieldset>
+   <div className="mission-block"><h3>任务与环境（可编辑）</h3><label className="wide"><span>航点 ENU（east,north,up；每行一个）</span><textarea aria-label="任务航点" rows={3} {...register('waypoints')}/></label><div className="form-grid"><label><span>Anchor East m</span><input type="number" {...register('initial_east_m')}/></label><label><span>Anchor North m</span><input type="number" {...register('initial_north_m')}/></label><label><span>Initial Up m</span><input type="number" {...register('initial_up_m')}/></label><label><span>任务速度 m/s</span><input type="number" step=".1" {...register('speed_mps')}/></label><label><span>最大时长 s</span><input type="number" {...register('max_duration_s')}/></label><label><span>接受半径 m</span><input type="number" step=".1" {...register('acceptance_radius_m')}/></label><label><span>Wind East m/s</span><input type="number" step=".1" {...register('wind_east_mps')}/></label><label><span>Wind North m/s</span><input type="number" step=".1" {...register('wind_north_mps')}/></label><label><span>Terrain m</span><input type="number" {...register('terrain_elevation_m')}/></label><label><span>Seed</span><input type="number" {...register('seed')}/></label><label><span>dt / s</span><input type="number" step=".01" {...register('time_step_seconds')}/></label><label><span>Initial charge C</span><input type="number" {...register('initial_charge_c')}/></label></div></div>
+  </>}
+  {preflight.length>0&&<div className="preflight" role="alert"><strong>Preflight 未通过</strong>{preflight.map(x=><span key={x}>{x}</span>)}</div>}
+  <button className="primary" disabled={disabled||validating} type="submit">{validating?'正在校验选择…':disabled?'正在提交…':'开始轨迹计算'} <span>→</span></button>
  </form>
 }

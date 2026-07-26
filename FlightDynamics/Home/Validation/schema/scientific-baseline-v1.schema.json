@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aircraft-trajectory-predictor.local/schema/scientific-baseline-v1.schema.json",
+  "title": "Scientific Regression Baseline v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "classification",
+    "scenario",
+    "model",
+    "data",
+    "numerics",
+    "events",
+    "metrics",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "classification": {
+      "const": "project-regression-not-ground-truth"
+    },
+    "scenario": {
+      "type": "object"
+    },
+    "model": {
+      "type": "object"
+    },
+    "data": {
+      "type": "object"
+    },
+    "numerics": {
+      "type": "object"
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "metrics": {
+      "type": "object"
+    },
+    "provenance": {
+      "type": "object"
+    }
+  }
+}

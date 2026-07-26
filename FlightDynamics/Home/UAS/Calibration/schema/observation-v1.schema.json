@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "not": {
+    "required": [
+      "values"
+    ]
+  },
+  "properties": {
+    "channel": {
+      "enum": [
+        "gnss",
+        "imu",
+        "rpm",
+        "current",
+        "voltage",
+        "thrust",
+        "torque",
+        "duty",
+        "temperature",
+        "attitude",
+        "quaternion",
+        "barometer",
+        "setpoint",
+        "wind"
+      ]
+    },
+    "clock_accuracy_s": {
+      "minimum": 0,
+      "type": "number"
+    },
+    "dimensions": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "dropout": {
+      "type": "boolean"
+    },
+    "experiment_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "fields": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "flight_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "frame": {
+      "enum": [
+        "ENU",
+        "NED",
+        "ECEF",
+        "WGS84",
+        "FRD",
+        "FLU",
+        "sensor",
+        "scalar"
+      ]
+    },
+    "quality_bitflags": {
+      "items": {
+        "enum": [
+          "valid",
+          "saturated",
+          "dropout",
+          "interpolated",
+          "clock_uncertain",
+          "sensor_fault"
+        ]
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "sample_rate_hz": {
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "samples": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "time_s": {
+            "type": "number"
+          },
+          "uncertainty": {
+            "items": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "time_s",
+          "data",
+          "uncertainty"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "saturation": {
+      "type": "boolean"
+    },
+    "sensor_calibration": {
+      "additionalProperties": false,
+      "properties": {
+        "bias": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "calibration_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "offset": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "scale": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "uncertainty": {
+          "items": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "calibration_id",
+        "offset",
+        "bias",
+        "scale",
+        "uncertainty"
+      ],
+      "type": "object"
+    },
+    "time_basis": {
+      "enum": [
+        "UTC",
+        "GPS",
+        "monotonic",
+        "device"
+      ]
+    },
+    "time_s": {
+      "type": "number"
+    },
+    "units": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "experiment_id",
+    "flight_id",
+    "channel",
+    "fields",
+    "dimensions",
+    "units",
+    "frame",
+    "time_basis",
+    "clock_accuracy_s",
+    "sample_rate_hz",
+    "sensor_calibration",
+    "quality_bitflags",
+    "saturation",
+    "dropout",
+    "samples"
+  ],
+  "title": "Strict UAS telemetry observation",
+  "type": "object"
+}

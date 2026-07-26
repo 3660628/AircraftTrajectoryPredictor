@@ -18,19 +18,39 @@ class TrajectorySample:
     trueAirSpeedMetersPerSecond: float | None = None
     groundSpeedMetersPerSecond: float | None = None
     groundTrackDegrees: float | None = None
+    commandedGroundTrackDegrees: float | None = None
+    resultingGroundTrackDegrees: float | None = None
+    airHeadingDegrees: float | None = None
     sampleId: str = ""
     headingDegrees: float | None = None
     windSpeedMetersPerSecond: float | None = None
     windDirectionDegrees: float | None = None
+    effectiveDeltaTimeSeconds: float = 0.0
+    massKilograms: float | None = None
+    phase: str | None = None
+    thrustNewtons: float | None = None
+    dragNewtons: float | None = None
+    liftNewtons: float | None = None
+    events: tuple[Any, ...] = field(default_factory=tuple)
+    eventIds: tuple[str, ...] = field(default_factory=tuple)
+    terminationReason: str | None = None
+    stateSequenceNumber: int | None = None
+    kernelImplementation: str | None = None
 
     def __post_init__(self) -> None:
         if not self.sampleId:
-            identity = [self.name, float(self.elapsedTimeSeconds),
-                        float(self.latitudeDegrees), float(self.longitudeDegrees)]
+            identity = [
+                self.name,
+                float(self.elapsedTimeSeconds),
+                float(self.latitudeDegrees),
+                float(self.longitudeDegrees),
+            ]
             payload = json.dumps(identity, ensure_ascii=False, separators=(",", ":"))
-            object.__setattr__(self, "sampleId",
-                               "trajectory-" + hashlib.sha256(
-                                   payload.encode("utf-8")).hexdigest()[:20])
+            object.__setattr__(
+                self,
+                "sampleId",
+                "trajectory-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:20],
+            )
 
     @property
     def trackDegrees(self) -> float | None:
@@ -57,6 +77,7 @@ class SimulationResult:
     context: Any | None = None
     energyUsedJoules: float | None = None
     finalBatteryStateOfCharge: float | None = None
+    fullStateSamples: tuple[Any, ...] = field(default_factory=tuple)
 
     @property
     def trackSamples(self) -> tuple[TrajectorySample, ...]:

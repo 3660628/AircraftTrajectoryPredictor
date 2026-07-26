@@ -155,7 +155,7 @@ def test_default_sources_use_exact_paths_below_repository_bada_root(tmp_path):
     base = tmp_path / "FlightDynamics" / "Home" / "Bada381DataFiles"
     expected = {
         ("project-bada-381", "BADA3", "3.8.1"): base,
-        ("nasa-nats", "BADA3", "3.8.1"): (
+        ("nasa-nats", "BADA3", "unknown-nats-libbada"): (
             base / "ExternalDataLake" / "sources" / "nasa-nats-aa221380" / "libbada"
         ),
         ("kau-tbosim", "BADA3", "3.11"): (

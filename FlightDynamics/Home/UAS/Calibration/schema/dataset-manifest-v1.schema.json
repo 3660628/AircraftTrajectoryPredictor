@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "channels": {
+      "items": {
+        "enum": [
+          "gnss",
+          "imu",
+          "rpm",
+          "current",
+          "voltage",
+          "thrust",
+          "torque",
+          "duty",
+          "temperature",
+          "attitude",
+          "quaternion",
+          "barometer",
+          "setpoint",
+          "wind"
+        ]
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "dataset_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "files": {
+      "items": {
+        "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "identity": {
+      "additionalProperties": false,
+      "properties": {
+        "battery_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "experiment_day": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "flight_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "hardware_config": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "platform_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "propeller_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "raw_parent_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "run_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "source_dataset": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_dataset",
+        "platform_id",
+        "hardware_config",
+        "battery_id",
+        "propeller_id",
+        "experiment_day",
+        "flight_id",
+        "run_id",
+        "raw_parent_digest"
+      ],
+      "type": "object"
+    },
+    "parent_dataset_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sha256": {
+      "additionalProperties": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "minProperties": 1,
+      "type": "object"
+    },
+    "source_kind": {
+      "enum": [
+        "synthetic",
+        "observational"
+      ]
+    },
+    "split": {
+      "enum": [
+        "identification",
+        "development",
+        "release"
+      ]
+    },
+    "synthetic": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "dataset_id",
+    "source_kind",
+    "files",
+    "sha256",
+    "synthetic",
+    "identity",
+    "split",
+    "parent_dataset_id",
+    "channels"
+  ],
+  "title": "Strict calibration dataset manifest",
+  "type": "object"
+}

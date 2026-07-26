@@ -24,6 +24,7 @@ from Home.Research.RunManifest import (
     DataFingerprint,
     RunManifest,
     canonicalJson,
+    readRunManifest,
     sha256File,
 )
 from Home.Research.SimulationContext import SimulationContext
@@ -50,4 +51,5 @@ __all__ = [
     "canonicalJson",
     "scanBlueSkyResources",
     "sha256File",
+    "readRunManifest",
 ]

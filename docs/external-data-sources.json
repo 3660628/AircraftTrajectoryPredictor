@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "1.0.0",
+  "dataLake": "FlightDynamics/Home/Bada381DataFiles/ExternalDataLake",
+  "lockFile": "manifests/external-data-lock.json",
+  "sources": [
+    {
+      "id": "nasa-nats",
+      "repositoryUrl": "https://github.com/ymlasu/NASA_ULI_InfoFusion",
+      "commit": "aa22138005469a227bf5eb69c867946a7be9d333",
+      "licenseStatus": "not-declared; BADA payload remains upstream-restricted",
+      "localDirectory": "sources/nasa-nats-aa221380",
+      "role": "reference-only NATS BADA, airport, route, traffic, and weather fixtures",
+      "include": [
+        {
+          "upstream": "src/NATS/Server/share/elevation",
+          "local": "elevation"
+        },
+        {
+          "upstream": "src/NATS/Server/share/libairport_layout",
+          "local": "libairport_layout"
+        },
+        {
+          "upstream": "src/NATS/Server/share/libbada",
+          "local": "libbada"
+        },
+        {
+          "upstream": "src/NATS/Server/share/rg",
+          "local": "rg"
+        },
+        {
+          "upstream": "src/NATS/Server/share/tg",
+          "local": "tg"
+        }
+      ],
+      "excluded": "NATS source code, binaries, build products, and examples are outside the data-comparison scope"
+    },
+    {
+      "id": "kau-tbosim",
+      "repositoryUrl": "https://github.com/91htjung/KAU-TBOSim",
+      "commit": "980bc183fdd29b2a3e2056cc5f65263a61299e87",
+      "licenseStatus": "not-declared; BADA payload remains upstream-restricted",
+      "localDirectory": "sources/kau-tbosim-980bc18",
+      "role": "reference-only BADA 3.11 and Korean TBO navigation/radar fixtures",
+      "include": [
+        {
+          "upstream": "RadarData",
+          "local": "RadarData"
+        },
+        {
+          "upstream": "Scenario",
+          "local": "Scenario"
+        },
+        {
+          "upstream": "aerodrome",
+          "local": "aerodrome"
+        },
+        {
+          "upstream": "airspace",
+          "local": "airspace"
+        },
+        {
+          "upstream": "bada_311",
+          "local": "bada_311"
+        },
+        {
+          "upstream": "procedure",
+          "local": "procedure"
+        }
+      ],
+      "excluded": "Simulator source, IDE metadata, executables, and generated outputs are not reference datasets"
+    },
+    {
+      "id": "bluesky-performance",
+      "repositoryUrl": "https://github.com/TwanvanDam/bluesky",
+      "commit": "54f15bc73fc9855e3171c92a9d8ed910da83758e",
+      "licenseStatus": "repository GPL-3.0; bundled BADA files remain separately upstream-restricted",
+      "localDirectory": "sources/bluesky-performance-54f15bc",
+      "role": "reference-only BlueSky, OpenAP, and evidenced BADA 3.12 performance resources",
+      "include": [
+        {
+          "upstream": "bluesky/resources/performance",
+          "local": "."
+        }
+      ],
+      "excluded": "BlueSky application source and non-performance resources are outside model comparison",
+      "parentRepositoryUrl": "https://github.com/TUDelft-CNS-ATM/bluesky"
+    },
+    {
+      "id": "bluesky-birdstrike",
+      "repositoryUrl": "https://github.com/tacaswell/BlueSky-Bird-Strike-Detection",
+      "commit": "947aa1c678bddb118366a3d74e2211c6ae17369e",
+      "licenseStatus": "not-declared; copied BADA metadata remains upstream-restricted",
+      "localDirectory": "sources/bluesky-birdstrike-947aa1c",
+      "role": "reference-only BlueSky coefficients and global navigation resources; not bird-event truth data",
+      "include": [
+        {
+          "upstream": "data/coefficients/BADA",
+          "local": "coefficients/BADA"
+        },
+        {
+          "upstream": "data/coefficients/BS_aircraft",
+          "local": "coefficients/BS_aircraft"
+        },
+        {
+          "upstream": "data/coefficients/BS_engines",
+          "local": "coefficients/BS_engines"
+        },
+        {
+          "upstream": "data/coefficients/BS_procedures",
+          "local": "coefficients/BS_procedures"
+        },
+        {
+          "upstream": "data/global/airports.dat",
+          "local": "global/airports.dat"
+        },
+        {
+          "upstream": "data/global/airportsTra.dat",
+          "local": "global/airportsTra.dat"
+        },
+        {
+          "upstream": "data/global/coastlines.dat",
+          "local": "global/coastlines.dat"
+        },
+        {
+          "upstream": "data/global/fir",
+          "local": "global/fir"
+        },
+        {
+          "upstream": "data/global/waypoints.dat",
+          "local": "global/waypoints.dat"
+        },
+        {
+          "upstream": "data/global/waypointsExp.dat",
+          "local": "global/waypointsExp.dat"
+        }
+      ],
+      "excluded": "Plugin/application code, bird-strike algorithms, validation documents, and data/global/apt.zip are excluded; selected tree contains no bird observations or strike-event ground truth",
+      "parentRepositoryUrl": "https://github.com/isabelmetz/BlueSky-Bird-Strike-Detection"
+    }
+  ]
+}

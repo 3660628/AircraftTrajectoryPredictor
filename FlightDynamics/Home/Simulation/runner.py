@@ -12,9 +12,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from Home.Data import data_selection_to_dict
 from Home.Guidance.SimulationResultFile import SimulationResult
 from Home.Research import Artifact, DataFingerprint, RunManifest, SimulationContext
 from Home.security import ensure_private_directory, make_private_file, user_state_directory
+from Home.UAS.Platforms.model import RunProvenance
 
 from .exporters import DEFAULT_EXPORTERS, ExporterRegistry
 from .models import ExportContext, SimulationRequest, SimulationRun, utc_now
@@ -32,23 +34,35 @@ class SimulationRunner:
         self.exporters = exporter_registry or DEFAULT_EXPORTERS
         self.repository = repository
         self.compute = compute or self._compute
+        self.compute_provider = "injected" if compute is not None else "production"
 
     def run(self, request: SimulationRequest, *, attempt: int = 1) -> SimulationRun:
+        default_physics = type(request.physics)()
+        if request.physics.mode == "legacy" and request.physics != default_physics:
+            raise ValueError("physics tuning parameters require the corrected kernel")
         run_id = _run_id(request.run_id)
         requested_root = Path(request.output_root).expanduser().resolve()
         default_root = (user_state_directory() / "runs").resolve()
         root = ensure_private_directory(requested_root, explicit=requested_root != default_root)
         run_directory = root / run_id
         run_directory.mkdir(mode=0o700, exist_ok=False)
-        request = replace(request, run_id=run_id, output_root=Path(request.output_root))
+        if request.data_bundle is not None:
+            request.data_bundle.validate()
+        request = replace(
+            request,
+            run_id=run_id,
+            output_root=Path(request.output_root),
+            physics=None if request.vehicle_family == "uas" else request.physics,
+        )
         started = utc_now()
         running = SimulationRun(run_id, request, run_directory, "running", started, started)
         if self.repository is not None:
             self.repository.start(running, attempt)
         try:
+            provenance = _run_provenance(request)
             result = self.compute(request)
             completed = bool(getattr(result, "completed", False))
-            context = ExportContext(run_id, run_directory, request, result)
+            context = ExportContext(run_id, run_directory, request, result, provenance)
             artifacts = self.exporters.export(request.exporters, context) if completed else ()
             for artifact in artifacts:
                 make_private_file(artifact.path)
@@ -64,6 +78,7 @@ class SimulationRunner:
                 result,
                 artifacts,
                 tuple(getattr(result, "warnings", ())),
+                provenance=provenance,
             )
         except Exception as exception:
             run = SimulationRun(
@@ -92,52 +107,52 @@ class SimulationRunner:
 
         from Home.Guidance.FlightPathFile import FlightPath
 
-        context = request.context or SimulationContext(
-            datetime.now(timezone.utc),
-            seed=request.seed,
-            numericalSettings={"timeStepSeconds": request.time_step_seconds},
-        )
-        wind_field = None
-        if request.weather_path is not None:
-            from Home.Environment.weather import (
-                CfgribWeatherSource,
-                GriddedWindField,
-                NetCDFWeatherSource,
-            )
+        context = _context_for(request, datetime.now(timezone.utc))
+        bada_dir = request.bada_dir
+        if bada_dir is None:
+            import os
 
-            weather_format = (
-                request.weather_format or request.weather_path.suffix.lstrip(".")
-            ).lower()
-            source = (
-                CfgribWeatherSource()
-                if weather_format in {"grib", "grib2", "grb", "grb2"}
-                else NetCDFWeatherSource()
+            from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BADA_DIRECTORY_ENV
+
+            configured = os.environ.get(BADA_DIRECTORY_ENV)
+            bada_dir = Path(configured) if configured else None
+        from .providers import build_provider_bundle, legacy_provider_bundle
+
+        providers = (
+            build_provider_bundle(
+                request.data_bundle,
+                boundary_policy=request.weather_boundary_policy,
+                missing_data_policy=request.weather_missing_data_policy,
             )
-            wind_field = GriddedWindField(
-                source.load(request.weather_path),
-                boundaryPolicy=request.weather_boundary_policy,
-                missingDataPolicy=request.weather_missing_data_policy,
+            if request.data_bundle is not None
+            else legacy_provider_bundle(
+                bada_dir=bada_dir,
+                weather_path=request.weather_path,
+                weather_format=request.weather_format,
+                boundary_policy=request.weather_boundary_policy,
+                missing_data_policy=request.weather_missing_data_policy,
             )
+        )
+        wind_field = providers.wind_field
         flight_path = FlightPath(
             route=request.route,
             aircraftICAOcode=request.aircraft,
             RequestedFlightLevel=request.flight_level,
             cruiseMach=request.cruise_mach,
             takeOffMassKilograms=request.mass_kg,
-            bada_dir=request.bada_dir,
+            bada_dir=bada_dir,
             initialAltitudeMeters=request.initial_altitude_m,
             initialTrueAirSpeedMetersSecond=request.initial_speed_mps,
             simulationContext=context,
             windField=wind_field,
+            physics_config=request.physics,
+            provider_bundle=providers,
         )
         return flight_path.computeFlight(deltaTimeSeconds=request.time_step_seconds)
 
-    @staticmethod
-    def _write_manifest(run: SimulationRun) -> Path:
+    def _write_manifest(self, run: SimulationRun) -> Path:
         request = run.request
-        context = request.context or SimulationContext(
-            run.started_at, seed=request.seed, numericalSettings={"timeStepSeconds": request.time_step_seconds}
-        )
+        context = _context_for(request, run.started_at)
         fingerprints = []
         for name, path in (("bada", request.bada_dir), ("weather", request.weather_path)):
             if path is None:
@@ -176,6 +191,33 @@ class SimulationRunner:
                 dependencies[distribution] = importlib.metadata.version(distribution)
             except importlib.metadata.PackageNotFoundError:
                 pass
+        bundle = request.data_bundle
+        descriptors = (
+            tuple(
+                {
+                    "key": {
+                        "domain": item.descriptor.key.domain,
+                        "source_id": item.descriptor.key.source_id,
+                        "dataset_id": item.descriptor.key.dataset_id,
+                        "version": item.descriptor.key.version,
+                    },
+                    "role": item.descriptor.role.value,
+                    "format": item.descriptor.format,
+                    "schema": item.descriptor.schema,
+                    "source_revision": item.descriptor.source_revision,
+                    "content_digest": item.descriptor.content_digest,
+                    "file_count": item.descriptor.file_count,
+                    "size_bytes": item.descriptor.size_bytes,
+                    "license": {
+                        "identifier": item.descriptor.license.identifier,
+                        "runtime_use": item.descriptor.license.runtime_use.value,
+                    },
+                }
+                for item in bundle.resolved.datasets
+            )
+            if bundle
+            else ()
+        )
         manifest = RunManifest(
             context=context,
             runId=run.run_id,
@@ -186,6 +228,19 @@ class SimulationRunner:
             dataFingerprints=tuple(fingerprints),
             artifacts=artifacts,
             dependencies=dependencies,
+            dataSelection=data_selection_to_dict(bundle.resolved.selection) if bundle else None,
+            dataDescriptors=descriptors,
+            dataBundleDigest=bundle.digest if bundle else None,
+            overlayDigests=tuple(
+                item.records_digest
+                for item in bundle.resolved.datasets
+                if item.records_digest is not None
+            )
+            if bundle
+            else (),
+            parserVersions={item.key.domain: item.parser_version for item in bundle.bindings}
+            if bundle
+            else {},
             metadata={
                 "request": {
                     "vehicleFamily": request.vehicle_family,
@@ -199,11 +254,42 @@ class SimulationRunner:
                     "uas": _uas_manifest(request),
                     "seed": request.seed,
                     "environment": _environment_manifest(request),
+                    **(
+                        {"physics": {
+                            **request.physics.to_dict(),
+                            "actualImplementations": sorted({
+                                sample.kernelImplementation
+                                for sample in getattr(run.result, "samples", ())
+                                if sample.kernelImplementation
+                            }),
+                        }}
+                        if request.vehicle_family == "commercial"
+                        else {}
+                    ),
+                    "computeProvider": self.compute_provider,
                 },
                 "warnings": list(run.warnings),
+                "runProvenance": run.provenance.to_dict() if run.provenance else None,
             },
         )
         return manifest.writeAtomic(run.directory / "manifest.json")
+
+
+def _context_for(request: SimulationRequest, default_start: datetime) -> SimulationContext:
+    if request.context is None:
+        return SimulationContext(
+            default_start, seed=request.seed, numericalSettings=_numerical_settings(request)
+        )
+    settings = dict(request.context.numericalSettings)
+    settings.update(_numerical_settings(request))
+    return replace(request.context, numericalSettings=settings)
+
+
+def _numerical_settings(request: SimulationRequest) -> dict:
+    settings = {"timeStepSeconds": request.time_step_seconds}
+    if request.vehicle_family == "commercial":
+        settings["physics"] = request.physics.to_dict()
+    return settings
 
 
 def _run_id(requested: str | None) -> str:
@@ -232,19 +318,60 @@ def _uas_manifest(request: SimulationRequest) -> dict | None:
     if request.uas is None:
         return None
     from dataclasses import asdict
+
     return asdict(request.uas)
 
 
 def _environment_manifest(request: SimulationRequest) -> dict:
     if request.uas is not None:
         return {
-            "frame": "local-ENU", "units": "SI",
+            "frame": "local-ENU",
+            "units": "SI",
             "windEastMps": request.uas.wind_east_mps,
             "windNorthMps": request.uas.wind_north_mps,
             "terrainElevationM": request.uas.terrain_elevation_m,
         }
     return {
-        "datum": "WGS84", "weatherPathConfigured": request.weather_path is not None,
+        "datum": "WGS84",
+        "weatherPathConfigured": request.weather_path is not None,
         "boundaryPolicy": request.weather_boundary_policy,
         "missingDataPolicy": request.weather_missing_data_policy,
     }
+
+
+def _run_provenance(request: SimulationRequest) -> RunProvenance | None:
+    if request.uas is None:
+        return None
+    from .platforms import resolve_request_platform
+
+    resolved = resolve_request_platform(request)
+    definition = resolved.definition
+    rates = {}
+    if resolved.parameters is not None:
+        rates = {
+            key.removeprefix("controller."): record["value"]
+            for key, record in resolved.parameters.records.items()
+            if key.startswith("controller.")
+            and key.endswith("_rate_hz")
+            and record["effective"]["enabled"]
+        }
+    return RunProvenance(
+        platform_id=definition.platform_id,
+        dynamics=definition.dynamics,
+        model_id=definition.model_id,
+        model_digest=resolved.model_digest,
+        model_card_digest=resolved.model_card_digest,
+        data_card_digest=resolved.data_card_digest,
+        platform_digest=resolved.platform_digest,
+        implementation=definition.implementation,
+        experimental=definition.experimental,
+        parameter_digest=resolved.parameter_digest,
+        overlay_digests=resolved.overlay_digests,
+        data_bundle_digest=request.data_bundle.digest if request.data_bundle else None,
+        controller_rates_hz=rates,
+        numerical_settings={
+            "time_step_seconds": request.time_step_seconds,
+            "seed": request.seed,
+            "truth_in_loop": request.uas.truth_in_loop,
+        },
+    )

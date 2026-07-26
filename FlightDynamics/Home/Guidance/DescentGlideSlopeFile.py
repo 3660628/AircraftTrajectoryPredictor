@@ -167,7 +167,7 @@ class DescentGlideSlope(Graph):
             distanceStillToFlyMeters -= deltaDistanceMeters
             distanceToLastFixMeters -= deltaDistanceMeters
             ''' update aircraft state vector '''
-            elapsedTimeSeconds += deltaTimeSeconds
+            elapsedTimeSeconds += getattr(self.aircraft, "lastFlyDeltaTimeSeconds", deltaTimeSeconds)
 
             Name = ''
             ''' only the first and the last point has a name '''

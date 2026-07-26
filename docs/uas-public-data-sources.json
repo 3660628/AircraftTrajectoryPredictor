@@ -1,0 +1,271 @@
+{
+  "schemaVersion": "1.0.0",
+  "catalogId": "crazyflie-public-evidence-v1",
+  "defaults": {
+    "maxFiles": 16,
+    "maxFileBytes": 1048576,
+    "maxTotalBytes": 4194304
+  },
+  "sources": [
+    {
+      "id": "crazyflie-firmware",
+      "kind": "github",
+      "title": "Crazyflie firmware: CF2 configuration and motor definitions",
+      "upstream": "https://github.com/bitcraze/crazyflie-firmware",
+      "revision": "581bc735360b172b967ff37b75569088c95f53af",
+      "tree": "ef0357de362b3523e9bc5c283c758f56e6877c0a",
+      "include": [
+        {
+          "path": "LICENSE.txt",
+          "gitBlob": "20d40b6bceca3a6c0237d7455ebf1820aeff3680",
+          "sha256": "c53a65c2fd561c87eaabf1072ef5dcab8653042bc15308465f52413585eb6271",
+          "size": 35146,
+          "mediaType": "text/plain"
+        },
+        {
+          "path": "configs/cf2_defconfig",
+          "gitBlob": "a8ff4d66006acf193d56a1f02fb8c8a5cf4a5ffb",
+          "sha256": "03077669f22903870b938dd5d4d26f840b118ced564f3333be306597c03b6c70",
+          "size": 22,
+          "mediaType": "text/plain"
+        },
+        {
+          "path": "src/drivers/src/motors_def.c",
+          "gitBlob": "552ea8b123765443a84f20e7644a8deaefacc86e",
+          "sha256": "874c47365cdb13f819a9e643edce608b0d03e8748129b7c85d54629c3e0c4182",
+          "size": 27947,
+          "mediaType": "text/x-c"
+        }
+      ],
+      "license": {
+        "spdx": "GPL-3.0-only",
+        "termsUrl": "https://github.com/bitcraze/crazyflie-firmware/blob/581bc735360b172b967ff37b75569088c95f53af/LICENSE.txt",
+        "attribution": "Bitcraze AB and Crazyflie firmware contributors; preserve license and notices",
+        "access": "allowed",
+        "runtime": "allowed",
+        "derivative": "allowed",
+        "redistribution": "allowed"
+      },
+      "purpose": "Firmware configuration and publicly implemented motor parameter evidence for Crazyflie 2.x.",
+      "download": true,
+      "limits": {
+        "maxFiles": 16,
+        "maxFileBytes": 1048576,
+        "maxTotalBytes": 4194304
+      },
+      "notes": "Pinned commit and Git tree verified through the GitHub API on 2026-07-26; this entry does not claim a named release version."
+    },
+    {
+      "id": "crazyflie-electronics",
+      "kind": "github",
+      "title": "Crazyflie electronics hardware design metadata",
+      "upstream": "https://github.com/bitcraze/crazyflie-electronics",
+      "revision": "5e8d0fcf343c9e1517c617a8fbd9576d63f45370",
+      "tree": "604a5fa984d7ddccd0e31fdc0c8046ace12c9a64",
+      "include": [
+        {
+          "path": "LICENSE.md",
+          "gitBlob": "98951c4720b9fc6fb52ccc066b55d6b6836a337f",
+          "sha256": "e3a1869a69f045877a0053cb8491f2074243a77c405152cc68fad41f9ca0b568",
+          "size": 95,
+          "mediaType": "text/markdown"
+        },
+        {
+          "path": "README.md",
+          "gitBlob": "9c3dc676e5518348788de39f9680b2cf4b7930f8",
+          "sha256": "ea5d7cfec710e28440996d464be20e50ca9b3039b71e081dd0293a8182f7c606",
+          "size": 189,
+          "mediaType": "text/markdown"
+        }
+      ],
+      "license": {
+        "spdx": "CC-BY-NC-SA-3.0",
+        "termsUrl": "https://github.com/bitcraze/crazyflie-electronics/blob/5e8d0fcf343c9e1517c617a8fbd9576d63f45370/LICENSE.md",
+        "attribution": "Bitcraze AB; attribution required; non-commercial and ShareAlike terms apply",
+        "access": "allowed",
+        "runtime": "allowed",
+        "derivative": "allowed",
+        "redistribution": "allowed"
+      },
+      "purpose": "Hardware provenance and licensing metadata; no manufacturing archive or large CAD payload is fetched.",
+      "download": true,
+      "limits": {
+        "maxFiles": 16,
+        "maxFileBytes": 1048576,
+        "maxTotalBytes": 4194304
+      },
+      "notes": "Repository license text explicitly states CC BY-NC-SA 3.0. Runtime means local research reference, not permission for commercial use."
+    },
+    {
+      "id": "crazypad-observations",
+      "kind": "github",
+      "title": "CrazyPAD Crazyflie 2.1 structural-defect observations",
+      "upstream": "https://github.com/AerialRoboticsUUST/CrazyPAD",
+      "revision": "5448265fa1bbb3ce983a73a9336cc6e887886360",
+      "tree": "316d828e48f3268bf323fd0be6701b496d05f8b4",
+      "include": [
+        {
+          "path": "LICENSE",
+          "gitBlob": "4deb1b34db02ede448aa75a58981f03d39ca6137",
+          "sha256": "f8c084d8b04403a35cf1a673df4752ff229e3f841eb888efba203672d5f5cfc1",
+          "size": 1088,
+          "mediaType": "text/plain"
+        },
+        {
+          "path": "README.md",
+          "gitBlob": "858d7cafd25ad0f505e04962cab270e01e962cf2",
+          "sha256": "d9e2b44c3c6a1eae4700f52c2f2dd0c9a0df2ff869136e9de269554a97056925",
+          "size": 2591,
+          "mediaType": "text/markdown"
+        }
+      ],
+      "license": {
+        "spdx": "MIT",
+        "termsUrl": "https://github.com/AerialRoboticsUUST/CrazyPAD/blob/5448265fa1bbb3ce983a73a9336cc6e887886360/LICENSE",
+        "attribution": "Masalimov, Muslimov, Kozlov, and Munasypov; cite Data 2024, 9, 79",
+        "access": "allowed",
+        "runtime": "allowed",
+        "derivative": "allowed",
+        "redistribution": "allowed"
+      },
+      "purpose": "Reference metadata for public Crazyflie 2.1 flight observations; telemetry payload is not acquired automatically.",
+      "download": false,
+      "limits": {
+        "maxFiles": 16,
+        "maxFileBytes": 1048576,
+        "maxTotalBytes": 4194304
+      },
+      "notes": "The data/ tree is about 120 MB at the pinned commit. It is metadata-only here to keep automated acquisition small; exact downloadable allowlist is intentionally empty beyond provenance files, and fetch is disabled."
+    },
+    {
+      "id": "nanodrone-sysid-observations",
+      "kind": "github",
+      "title": "Nano-drone system-identification benchmark reference",
+      "upstream": "https://github.com/idsia-robotics/nanodrone-sysid-benchmark",
+      "revision": "2d921b57d166fe2debe08a5d39bd07297c5abc39",
+      "tree": "3f857c98b262a3747d38f53a8728f45440705700",
+      "include": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "termsUrl": "https://github.com/idsia-robotics/nanodrone-sysid-benchmark",
+        "attribution": "Busetto et al., Nonlinear system identification for a nano-drone benchmark",
+        "access": "allowed",
+        "runtime": "unknown",
+        "derivative": "unknown",
+        "redistribution": "unknown"
+      },
+      "purpose": "Reference-only record of a Crazyflie 2.1 Brushless observation source.",
+      "download": false,
+      "limits": {
+        "maxFiles": 16,
+        "maxFileBytes": 1048576,
+        "maxTotalBytes": 4194304
+      },
+      "notes": "No repository license was declared through the GitHub API on 2026-07-26. Fail-closed: runtime, derivative, and redistribution permissions remain unknown and no files are fetched."
+    },
+    {
+      "id": "uiuc-propeller-method-reference",
+      "kind": "https",
+      "title": "UIUC Propeller Data Site method reference",
+      "upstream": "https://m-selig.ae.illinois.edu/props/propDB.html",
+      "revision": "0000000000000000000000000000000000000000",
+      "tree": "0000000000000000000000000000000000000000",
+      "include": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "termsUrl": "https://m-selig.ae.illinois.edu/props/propDB.html",
+        "attribution": "UIUC Applied Aerodynamics Group; cite the applicable volume and publication",
+        "access": "allowed",
+        "runtime": "unknown",
+        "derivative": "unknown",
+        "redistribution": "unknown"
+      },
+      "purpose": "Component-method reference for propeller test/reduction methods. Numeric data may affect a named platform only after exact propeller model and dimensions are independently matched.",
+      "download": false,
+      "limits": {
+        "maxFiles": 16,
+        "maxFileBytes": 1048576,
+        "maxTotalBytes": 4194304
+      },
+      "notes": "The public site offers downloads but states copyright and no explicit data license was found on 2026-07-26. Fail closed: no automatic download and no pass evidence. This source is lineage-independent and is not Crazyflie truth."
+    },
+    {
+      "id": "calce-battery-method-reference",
+      "kind": "https",
+      "title": "CALCE lithium-ion battery research data reference",
+      "upstream": "https://calce.umd.edu/data",
+      "revision": "0000000000000000000000000000000000000000",
+      "tree": "0000000000000000000000000000000000000000",
+      "include": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "termsUrl": "https://calce.umd.edu/data",
+        "attribution": "University of Maryland CALCE; cite the experiment-specific CALCE articles",
+        "access": "allowed",
+        "runtime": "unknown",
+        "derivative": "unknown",
+        "redistribution": "unknown"
+      },
+      "purpose": "Component-method reference for battery SOC, ageing, temperature, and energy evaluation on cells that are not asserted to be Crazyflie cells.",
+      "download": false,
+      "limits": {
+        "maxFiles": 16,
+        "maxFileBytes": 1048576,
+        "maxTotalBytes": 4194304
+      },
+      "notes": "CALCE describes open access and citation duties but no explicit redistribution license was located on 2026-07-26. Platform/cell lineage is independent; never Crazyflie battery truth and never affects a Crazyflie observational pass."
+    },
+    {
+      "id": "ctu-uas-method-reference",
+      "kind": "https",
+      "title": "CTU UAS telemetry method reference",
+      "upstream": "https://robotics.fel.cvut.cz/",
+      "revision": "0000000000000000000000000000000000000000",
+      "tree": "0000000000000000000000000000000000000000",
+      "include": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "termsUrl": "https://robotics.fel.cvut.cz/",
+        "attribution": "Czech Technical University source-specific attribution required",
+        "access": "allowed",
+        "runtime": "unknown",
+        "derivative": "unknown",
+        "redistribution": "unknown"
+      },
+      "purpose": "Reserved component-method reference for independently licensed CTU UAS datasets whose platform is not proven identical to Crazyflie 2.1.",
+      "download": false,
+      "limits": {
+        "maxFiles": 16,
+        "maxFileBytes": 1048576,
+        "maxTotalBytes": 4194304
+      },
+      "notes": "No uniquely identified, versioned, licensed Crazyflie-compatible dataset was verified. Metadata-only, lineage-independent, not Crazyflie truth."
+    },
+    {
+      "id": "vid-uas-method-reference",
+      "kind": "https",
+      "title": "VID UAS dataset method reference",
+      "upstream": "https://github.com/",
+      "revision": "0000000000000000000000000000000000000000",
+      "tree": "0000000000000000000000000000000000000000",
+      "include": [],
+      "license": {
+        "spdx": "NOASSERTION",
+        "termsUrl": "https://github.com/",
+        "attribution": "Source-specific attribution required after an immutable dataset is identified",
+        "access": "unknown",
+        "runtime": "unknown",
+        "derivative": "unknown",
+        "redistribution": "unknown"
+      },
+      "purpose": "Reserved method-only reference; no platform-compatible immutable source is accepted.",
+      "download": false,
+      "limits": {
+        "maxFiles": 16,
+        "maxFileBytes": 1048576,
+        "maxTotalBytes": 4194304
+      },
+      "notes": "VID is ambiguous and no immutable licensed source was verified. Unknown license means no download and no pass; lineage-independent and not Crazyflie truth."
+    }
+  ]
+}

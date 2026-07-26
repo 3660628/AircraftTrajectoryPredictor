@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "experiment_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "split_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "split_manifest": {
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$",
+      "type": "string"
+    },
+    "stages": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_parameter_paths": {
+            "items": {
+              "pattern": "^(rigid_body|geometry|propulsion|battery|controller|sensors)\\..*\\.$",
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "datasets": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "kind": {
+            "enum": [
+              "mass_properties",
+              "motor_prop",
+              "battery",
+              "hover_tethered",
+              "open_loop",
+              "controller"
+            ]
+          },
+          "stage_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage_id",
+          "kind",
+          "datasets",
+          "depends_on",
+          "allowed_parameter_paths"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "experiment_id",
+    "seed",
+    "split_manifest",
+    "split_hash",
+    "stages"
+  ],
+  "title": "Frozen hierarchical calibration experiment",
+  "type": "object"
+}

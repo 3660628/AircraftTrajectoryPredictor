@@ -103,6 +103,9 @@
         },
         "seed": {
           "type": "integer"
+        },
+        "physics": {
+          "$ref": "#/$defs/physics"
         }
       }
     },
@@ -217,6 +220,101 @@
               }
             }
           }
+        }
+      }
+    },
+    "physics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "corrected",
+            "legacy",
+            "hybrid"
+          ]
+        },
+        "integrator": {
+          "const": "midpoint"
+        },
+        "event_tolerance_seconds": {
+          "type": "number",
+          "minimum": 1e-12,
+          "maximum": 1.0
+        },
+        "event_tolerance_meters": {
+          "type": "number",
+          "minimum": 1e-09,
+          "maximum": 1000.0
+        },
+        "event_max_iterations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "atmosphere": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "delta_isa_kelvin": {
+              "type": "number",
+              "minimum": -100.0,
+              "maximum": 100.0
+            },
+            "reference_sea_level_pressure_pascal": {
+              "type": "number",
+              "minimum": 10000.0,
+              "maximum": 120000.0
+            },
+            "sea_level_pressure_pascal": {
+              "type": "number",
+              "minimum": 10000.0,
+              "maximum": 120000.0
+            },
+            "pressure_profile_mode": {
+              "type": "string",
+              "enum": [
+                "standard_isa",
+                "bada_isa_deviation",
+                "hydrostatic_delta_isa"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "not": {
+                "required": [
+                  "reference_sea_level_pressure_pascal",
+                  "sea_level_pressure_pascal"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "pressure_profile_mode": {
+                    "const": "standard_isa"
+                  }
+                },
+                "required": [
+                  "pressure_profile_mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "delta_isa_kelvin": {
+                    "const": 0.0
+                  },
+                  "reference_sea_level_pressure_pascal": {
+                    "const": 101325.0
+                  },
+                  "sea_level_pressure_pascal": {
+                    "const": 101325.0
+                  }
+                }
+              }
+            }
+          ]
         }
       }
     }

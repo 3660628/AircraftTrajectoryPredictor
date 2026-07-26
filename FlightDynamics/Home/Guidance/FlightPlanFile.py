@@ -66,13 +66,14 @@ class FlightPlan(object):
     arrivalAirportIcaoCode = ''
     arrivalAirport = None
 
-    def __init__(self, strRoute):
+    def __init__(self, strRoute, provider_bundle=None):
 
         self.className = self.__class__.__name__
 
         assert isinstance(strRoute, (str, six.text_type))
         print(self.className + ': route= ' + strRoute)
         self.strRoute = strRoute
+        self.provider_bundle = provider_bundle
         self.fixList = []
         self.wayPointsDict = {}
         self.constraintsList = []
@@ -97,12 +98,12 @@ class FlightPlan(object):
     def buildFixList(self):
         """Build the route and resolve duplicated fixes using whole-route continuity."""
         self.wayPointsDict = {}
-        wayPointsDb = WayPointsDatabase()
-        assert wayPointsDb.read()
-        airportsDb = AirportsDatabase()
-        assert airportsDb.read()
-        runwaysDb = RunWayDataBase()
-        assert runwaysDb.read()
+        if self.provider_bundle is None:
+            from Home.Simulation.providers import legacy_provider_bundle
+            self.provider_bundle = legacy_provider_bundle()
+        wayPointsDb = self.provider_bundle.waypoints
+        airportsDb = self.provider_bundle.airports
+        runwaysDb = self.provider_bundle.runways
 
         route_items = [str(item).strip() for item in self.strRoute.split("-")]
         self.fixList = []

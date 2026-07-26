@@ -25,16 +25,16 @@
 
 '''
 
+import hashlib
+import json
+
+from Home.BadaAircraftPerformance.BadaPhysicsFile import compute_load_factor
+from Home.Environment.Atmosphere import Atmosphere
+from Home.OutputFiles.XlsxOutputFile import XlsxOutput
+
 MeterSecond2Knots = 1.9438444924406
 Meter2Feet = 3.2808
 Meter2NauticalMiles = 0.000539956803
-from Home.BadaAircraftPerformance.BadaPhysicsFile import compute_load_factor
-
-from Home.OutputFiles.XlsxOutputFile import XlsxOutput
-from Home.Environment.Atmosphere import Atmosphere
-
-import hashlib
-import json
 
 
 class AircraftStateSample(dict):
@@ -54,9 +54,15 @@ class AircraftStateSample(dict):
         self.longitudeDegrees = metadata.get("longitudeDegrees")
         self.groundSpeedMetersPerSecond = metadata.get("groundSpeedMetersPerSecond")
         self.groundTrackDegrees = metadata.get("groundTrackDegrees")
+        self.commandedGroundTrackDegrees = metadata.get("commandedGroundTrackDegrees")
         self.headingDegrees = metadata.get("headingDegrees")
         self.windSpeedMetersPerSecond = metadata.get("windSpeedMetersPerSecond")
         self.windDirectionDegrees = metadata.get("windDirectionDegrees")
+        self.effectiveDeltaTimeSeconds = metadata.get("effectiveDeltaTimeSeconds", 0.0)
+        self.phase = metadata.get("phase")
+        self.events = tuple(metadata.get("events", ()))
+        self.terminationReason = metadata.get("terminationReason")
+        self.kernelImplementation = metadata.get("kernelImplementation")
         super().__init__({self.elapsedTimeSeconds: self._values})
 
     @staticmethod
@@ -86,11 +92,13 @@ class AircraftStateSample(dict):
     def bankAngleDegrees(self): return self._values[9]
 
     def setIntegrationResult(self, *, latitudeDegrees, longitudeDegrees, wind, solution):
+        """Bind step-end position metadata before exposing the canonical sample."""
         self.latitudeDegrees = float(latitudeDegrees)
         self.longitudeDegrees = float(longitudeDegrees)
         self.groundSpeedMetersPerSecond = float(solution.groundSpeedMetersPerSecond)
-        self.groundTrackDegrees = float(solution.groundTrackDegrees)
-        self.headingDegrees = float(solution.headingDegrees)
+        self.groundTrackDegrees = float(solution.resultingGroundTrackDegrees)
+        self.commandedGroundTrackDegrees = solution.commandedGroundTrackDegrees
+        self.headingDegrees = float(solution.airHeadingDegrees)
         self.windSpeedMetersPerSecond = float(wind.windSpeedMetersPerSecond)
         self.windDirectionDegrees = float(wind.windDirectionDegrees)
 
@@ -149,7 +157,8 @@ class StateVector(object):
                                     dragNewtons,
                                     liftNewtons,
                                     endOfSimulation,
-                                    bankAngleDegrees=0.0):
+                                    bankAngleDegrees=0.0,
+                                    **metadata):
 
         ''' need to store both TAS and altitude => compute CAS '''
         values = [altitudeMeanSeaLevelMeters,
@@ -163,7 +172,7 @@ class StateVector(object):
                                                  liftNewtons,
                                                  bankAngleDegrees ]
         self.aircraftStateHistory.append(AircraftStateSample(
-            elapsedTimeSeconds, values, len(self.aircraftStateHistory)))
+            elapsedTimeSeconds, values, len(self.aircraftStateHistory), **metadata))
 
 
     def getCurrentAltitudeSeaLevelMeters(self):

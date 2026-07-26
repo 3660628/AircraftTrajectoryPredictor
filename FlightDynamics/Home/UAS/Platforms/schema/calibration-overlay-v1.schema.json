@@ -1,0 +1,133 @@
+{
+  "$id": "calibration-overlay-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "allowed_paths": {
+      "items": {
+        "pattern": "^(rigid_body|geometry|propulsion|battery|controller|sensors)\\.",
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "base_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "operations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "add",
+              "replace",
+              "deprecate",
+              "delete"
+            ]
+          },
+          "base_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "old_value_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "record_id": {
+            "pattern": "^[a-z][a-z0-9_.-]+$",
+            "type": "string"
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "platform-parameters-v1#/$defs/record"
+              }
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "record_id",
+          "base_digest",
+          "old_value_digest",
+          "value"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "overlay_id": {
+      "pattern": "^[a-z0-9_.-]+$",
+      "type": "string"
+    },
+    "platform_id": {
+      "pattern": "^[a-z0-9_]+$",
+      "type": "string"
+    },
+    "provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "classification": {
+          "enum": [
+            "manufacturer-public",
+            "upstream-open-source",
+            "observational-fit",
+            "engineering-assumption",
+            "calibration-required"
+          ]
+        },
+        "digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "locator": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "parent_digest": {
+          "pattern": "^[0-9a-f]{40}$|^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$)).+$",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "classification",
+        "digest",
+        "path",
+        "locator",
+        "parent_digest"
+      ],
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "calibration-overlay-v1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "overlay_id",
+    "platform_id",
+    "base_digest",
+    "allowed_paths",
+    "operations",
+    "provenance"
+  ],
+  "type": "object"
+}

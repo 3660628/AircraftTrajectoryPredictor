@@ -1,0 +1,312 @@
+{
+  "component": "propulsion",
+  "platform_id": "crazyflie_2_1_public_v1",
+  "records": [
+    {
+      "bounds": [
+        4,
+        4
+      ],
+      "effective": {
+        "enabled": true,
+        "reason": "selected for effective configuration"
+      },
+      "record_id": "propulsion.motor_count",
+      "source": {
+        "classification": "upstream-open-source",
+        "digest": "874c47365cdb13f819a9e643edce608b0d03e8748129b7c85d54629c3e0c4182",
+        "locator": "lines:735-740 motorMapDefaultBrushed[NBR_OF_MOTORS]",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "src/drivers/src/motors_def.c"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": 4
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": true,
+        "reason": "selected for effective configuration"
+      },
+      "record_id": "propulsion.drive_type",
+      "source": {
+        "classification": "upstream-open-source",
+        "digest": "874c47365cdb13f819a9e643edce608b0d03e8748129b7c85d54629c3e0c4182",
+        "locator": "lines:28-114 drvType=BRUSHED",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "src/drivers/src/motors_def.c"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": "brushed"
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.motor.resistance_ohm",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Motor winding resistance absent from pinned files"
+      },
+      "uncertainty": null,
+      "unit": "ohm",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.motor.inductance_h",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Motor inductance absent from pinned files"
+      },
+      "uncertainty": null,
+      "unit": "H",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.motor.torque_constant_nm_a",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Motor torque constant absent from pinned files"
+      },
+      "uncertainty": null,
+      "unit": "N*m/A",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.motor.back_emf_v_per_radps",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Back-EMF constant absent from pinned files"
+      },
+      "uncertainty": null,
+      "unit": "V/(rad/s)",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.motor.inertia_kg_m2",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Rotor inertia absent from pinned files"
+      },
+      "uncertainty": null,
+      "unit": "kg*m^2",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.propeller.advance_ratio",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "No pinned propeller map"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.propeller.ct",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "No pinned thrust-coefficient map"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.propeller.cq",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "No pinned torque-coefficient map"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.esc.max_current_a",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Required electric-plant parameter lacks pinned observational evidence"
+      },
+      "uncertainty": null,
+      "unit": "A",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.esc.efficiency",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Required electric-plant parameter lacks pinned observational evidence"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.esc.deadband",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Required electric-plant parameter lacks pinned observational evidence"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.esc.voltage_drop_v",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Required electric-plant parameter lacks pinned observational evidence"
+      },
+      "uncertainty": null,
+      "unit": "V",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.propeller.diameter_m",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Required electric-plant parameter lacks pinned observational evidence"
+      },
+      "uncertainty": null,
+      "unit": "m",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "propulsion.propeller.rpm",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Required electric-plant parameter lacks pinned observational evidence"
+      },
+      "uncertainty": null,
+      "unit": "rpm",
+      "value": null
+    }
+  ],
+  "schema_version": "platform-parameters-v1"
+}

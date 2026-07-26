@@ -15,6 +15,10 @@ _SAMPLE_FIELDS = (
     "trueAirSpeedMetersPerSecond",
     "groundSpeedMetersPerSecond",
     "groundTrackDegrees",
+    "commandedGroundTrackDegrees",
+    "resultingGroundTrackDegrees",
+    "airHeadingDegrees",
+    "eventIds",
 )
 _RESULT_FIELDS = (
     "completed",

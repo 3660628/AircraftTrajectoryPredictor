@@ -174,7 +174,7 @@ class GroundRunLeg(Graph):
             newIntermediateWayPoint.setAltitudeMeanSeaLevelMeters(self.airport.getFieldElevationAboveSeaLevelMeters())
 
             ''' update route way-point '''
-            elapsedTimeSeconds += deltaTimeSeconds
+            elapsedTimeSeconds += getattr(self.aircraft, "lastFlyDeltaTimeSeconds", deltaTimeSeconds)
             newIntermediateWayPoint.setElapsedTimeSeconds(elapsedTimeSeconds)
 
             ''' insert in the route '''
@@ -279,7 +279,7 @@ class GroundRunLeg(Graph):
             newIntermediateWayPoint.setAltitudeMeanSeaLevelMeters(self.airport.getFieldElevationAboveSeaLevelMeters())
 
             ''' update route waypoint '''
-            elapsedTimeSeconds += deltaTimeSeconds
+            elapsedTimeSeconds += getattr(self.aircraft, "lastFlyDeltaTimeSeconds", deltaTimeSeconds)
             newIntermediateWayPoint.setElapsedTimeSeconds(elapsedTimeSeconds)
 
             ''' insert in the route '''

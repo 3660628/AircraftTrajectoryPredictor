@@ -1,0 +1,452 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aircraft-trajectory-predictor.local/schema/scenario-v2.schema.json",
+  "title": "Aircraft and UAS Trajectory Scenario v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "name",
+    "simulation",
+    "data"
+  ],
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "route": {
+      "type": "string",
+      "minLength": 1
+    },
+    "simulation": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/commercial"
+        },
+        {
+          "$ref": "#/$defs/uas"
+        }
+      ]
+    },
+    "exports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "legacy_profile": {
+      "const": "legacy-defaults-v1"
+    },
+    "data": {
+      "$ref": "#/$defs/dataSelection"
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "east_m",
+        "north_m",
+        "up_m"
+      ],
+      "properties": {
+        "east_m": {
+          "type": "number"
+        },
+        "north_m": {
+          "type": "number"
+        },
+        "up_m": {
+          "type": "number"
+        }
+      }
+    },
+    "commercial": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "vehicle_family": {
+          "const": "commercial"
+        },
+        "aircraft": {
+          "type": "string",
+          "minLength": 1
+        },
+        "flight_level": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 600
+        },
+        "cruise_mach": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1.5
+        },
+        "mass_kg": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "time_step_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 60
+        },
+        "initial_altitude_m": {
+          "type": "number",
+          "minimum": -1000
+        },
+        "initial_speed_mps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "physics": {
+          "$ref": "#/$defs/physics"
+        }
+      }
+    },
+    "uas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vehicle_family",
+        "uas"
+      ],
+      "properties": {
+        "vehicle_family": {
+          "const": "uas"
+        },
+        "time_step_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 60
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "uas": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "vehicle_type",
+            "waypoints"
+          ],
+          "properties": {
+            "vehicle_type": {
+              "enum": [
+                "fixed-wing",
+                "multirotor"
+              ]
+            },
+            "waypoints": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/point"
+              }
+            },
+            "initial_position": {
+              "$ref": "#/$defs/point"
+            },
+            "speed_mps": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "mass_kg": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "battery_capacity_c": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "initial_charge_c": {
+              "type": "number",
+              "minimum": 0
+            },
+            "max_duration_s": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "acceptance_radius_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "wind_east_mps": {
+              "type": "number"
+            },
+            "wind_north_mps": {
+              "type": "number"
+            },
+            "terrain_elevation_m": {
+              "type": "number"
+            },
+            "geofence_min": {
+              "$ref": "#/$defs/point"
+            },
+            "geofence_max": {
+              "$ref": "#/$defs/point"
+            },
+            "obstacles": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "center",
+                  "radius_m",
+                  "min_up_m",
+                  "max_up_m"
+                ],
+                "properties": {
+                  "center": {
+                    "$ref": "#/$defs/point"
+                  },
+                  "radius_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "min_up_m": {
+                    "type": "number"
+                  },
+                  "max_up_m": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "dynamics": {
+              "enum": [
+                "point_mass_v1",
+                "six_dof_v1"
+              ]
+            },
+            "model_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "platform_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "truth_in_loop": {
+              "type": "boolean"
+            },
+            "anchor": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "latitude_degrees",
+                "longitude_degrees"
+              ],
+              "properties": {
+                "latitude_degrees": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "longitude_degrees": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "altitude_msl_m": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "physics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "corrected",
+            "legacy",
+            "hybrid"
+          ]
+        },
+        "integrator": {
+          "const": "midpoint"
+        },
+        "event_tolerance_seconds": {
+          "type": "number",
+          "minimum": 1e-12,
+          "maximum": 1.0
+        },
+        "event_tolerance_meters": {
+          "type": "number",
+          "minimum": 1e-09,
+          "maximum": 1000.0
+        },
+        "event_max_iterations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "atmosphere": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "delta_isa_kelvin": {
+              "type": "number",
+              "minimum": -100.0,
+              "maximum": 100.0
+            },
+            "reference_sea_level_pressure_pascal": {
+              "type": "number",
+              "minimum": 10000.0,
+              "maximum": 120000.0
+            },
+            "sea_level_pressure_pascal": {
+              "type": "number",
+              "minimum": 10000.0,
+              "maximum": 120000.0
+            },
+            "pressure_profile_mode": {
+              "type": "string",
+              "enum": [
+                "standard_isa",
+                "bada_isa_deviation",
+                "hydrostatic_delta_isa"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "not": {
+                "required": [
+                  "reference_sea_level_pressure_pascal",
+                  "sea_level_pressure_pascal"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "pressure_profile_mode": {
+                    "const": "standard_isa"
+                  }
+                },
+                "required": [
+                  "pressure_profile_mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "delta_isa_kelvin": {
+                    "const": 0.0
+                  },
+                  "reference_sea_level_pressure_pascal": {
+                    "const": 101325.0
+                  },
+                  "sea_level_pressure_pascal": {
+                    "const": 101325.0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "datasetKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "domain",
+        "source_id",
+        "dataset_id",
+        "version"
+      ],
+      "properties": {
+        "domain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dataset_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "domainSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "domain",
+        "keys"
+      ],
+      "properties": {
+        "domain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "keys": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/datasetKey"
+          }
+        },
+        "merge_policy": {
+          "enum": [
+            "exclusive",
+            "retain-conflicts",
+            "overlay-explicit"
+          ]
+        },
+        "overlays": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/datasetKey"
+          }
+        }
+      }
+    },
+    "dataSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "domains"
+      ],
+      "properties": {
+        "domains": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/domainSelection"
+          }
+        }
+      }
+    }
+  }
+}

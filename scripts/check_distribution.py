@@ -13,14 +13,39 @@ BADA_NAMES = {"SYNONYM.NEW"}
 BADA_SUFFIXES = {".OPF", ".APF", ".PTD", ".PTF"}
 WEATHER_SUFFIXES = {".grib", ".grib2", ".grb", ".nc", ".nc4", ".netcdf", ".zarr"}
 DATABASE_SUFFIXES = {".sqlite", ".sqlite3", ".db", ".db-wal", ".db-shm"}
+UAS_DATA_SUFFIXES = {
+    ".tif",
+    ".tiff",
+    ".geotiff",
+    ".h5",
+    ".hdf5",
+    ".hdf",
+    ".ulg",
+    ".bag",
+    ".mcap",
+    ".binlog",
+    ".telemetry",
+}
 REQUIRED_BASENAMES = {"LICENSE", "THIRD_PARTY_NOTICES", "DATA_LICENSE.md"}
 STATIC_INDEX = "Home/static/index.html"
 REQUIRED_PATH_SUFFIXES = {
     "Home/Scenarios/schema/scenario-v1.schema.json",
+    "Home/Scenarios/schema/scenario-v2.schema.json",
     "examples/scenarios/toulouse-orly.json",
     "docs/TUTORIAL.zh-CN.md",
 }
-FORBIDDEN_COMPONENTS = {"node_modules", "dist", ".weather-cache", "weather-cache"}
+FORBIDDEN_COMPONENTS = {
+    "node_modules",
+    "dist",
+    ".omc",
+    ".weather-cache",
+    "weather-cache",
+    "raw",
+    "normalized",
+    "overlays",
+    "uas-public-data",
+    "publicdata",
+}
 LOCAL_SCENARIO_PATTERN = re.compile(r"(^|/)(scenarios|scenario-cache)(/|$)")
 
 
@@ -42,7 +67,7 @@ def _is_forbidden(name: str) -> bool:
     suffix = path.suffix.lower()
     if basename in BADA_NAMES or path.suffix.upper() in BADA_SUFFIXES:
         return True
-    if suffix in WEATHER_SUFFIXES or suffix in DATABASE_SUFFIXES:
+    if suffix in WEATHER_SUFFIXES or suffix in DATABASE_SUFFIXES or suffix in UAS_DATA_SUFFIXES:
         return True
     if parts & FORBIDDEN_COMPONENTS:
         return True
@@ -69,7 +94,11 @@ def validate(path: Path) -> list[str]:
     missing = sorted(REQUIRED_BASENAMES - basenames)
     if missing:
         errors.append(f"missing license notices: {', '.join(missing)}")
-    required_paths = {"Home/Scenarios/schema/scenario-v1.schema.json", STATIC_INDEX}
+    required_paths = {
+        "Home/Scenarios/schema/scenario-v1.schema.json",
+        "Home/Scenarios/schema/scenario-v2.schema.json",
+        STATIC_INDEX,
+    }
     if path.name.endswith(".tar.gz"):
         required_paths = REQUIRED_PATH_SUFFIXES | {STATIC_INDEX}
     missing_paths = sorted(

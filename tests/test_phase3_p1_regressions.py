@@ -47,22 +47,24 @@ def bare_bada_aircraft():
 def test_real_bada_constraint_protocol_tracks_gradually_and_verifies_mach():
     aircraft = bare_bada_aircraft()
     aircraft.setConstraintTrueAirSpeed(110.0)
-    aircraft._applyConstraintTargets(2.0, 100.0, 1000.0)
-    values = list(aircraft.StateVector.aircraftStateHistory[-1].values())[0]
-    assert values[1] == pytest.approx(102.0)
-    assert values[1] != 110.0
+    history_before = tuple(aircraft.StateVector.aircraftStateHistory[-1][0.0])
+    speed, altitude = aircraft._applyConstraintTargets(2.0, 100.0, 1000.0)
+    assert speed == pytest.approx(102.0)
+    assert altitude is None
+    assert tuple(aircraft.StateVector.aircraftStateHistory[-1][0.0]) == history_before
     aircraft.setConstraintMach(0.5)
-    aircraft._applyConstraintTargets(1.0, values[1], values[0])
-    assert values[1] == pytest.approx(103.0)
+    speed, _ = aircraft._applyConstraintTargets(1.0, speed, 1000.0)
+    assert speed == pytest.approx(103.0)
 
 
 def test_real_bada_constraint_protocol_tracks_altitude_without_teleporting():
     aircraft = bare_bada_aircraft()
     aircraft.setConstraintAltitude(2000.0)
-    aircraft._applyConstraintTargets(2.0, 100.0, 1000.0)
-    values = list(aircraft.StateVector.aircraftStateHistory[-1].values())[0]
-    assert values[0] == pytest.approx(1030.0)
-    assert values[0] != 2000.0
+    history_before = tuple(aircraft.StateVector.aircraftStateHistory[-1][0.0])
+    speed, altitude = aircraft._applyConstraintTargets(2.0, 100.0, 1000.0)
+    assert speed is None
+    assert altitude == pytest.approx(1030.0)
+    assert tuple(aircraft.StateVector.aircraftStateHistory[-1][0.0]) == history_before
 
 
 def test_real_bada_airborne_initialization_never_uses_departure_ground_run():

@@ -1,0 +1,114 @@
+{
+  "component": "geometry",
+  "platform_id": "crazyflie_2_1_public_v1",
+  "records": [
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": true,
+        "reason": "selected for effective configuration"
+      },
+      "record_id": "geometry.rotor_positions_frd_m",
+      "source": {
+        "classification": "engineering-assumption",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "assumption",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Approximate X-layout for numerical research only; CAD geometry not present in pinned files"
+      },
+      "uncertainty": {
+        "fraction": 0.5,
+        "type": "relative"
+      },
+      "unit": "m",
+      "value": [
+        [
+          0.0325,
+          -0.0325,
+          0
+        ],
+        [
+          0.0325,
+          0.0325,
+          0
+        ],
+        [
+          -0.0325,
+          0.0325,
+          0
+        ],
+        [
+          -0.0325,
+          -0.0325,
+          0
+        ]
+      ]
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": true,
+        "reason": "selected for effective configuration"
+      },
+      "record_id": "geometry.rotor_axes_frd",
+      "source": {
+        "classification": "engineering-assumption",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "assumption",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "FRD thrust-axis convention"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": [
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          0,
+          0,
+          -1
+        ],
+        [
+          0,
+          0,
+          -1
+        ]
+      ]
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": true,
+        "reason": "selected for effective configuration"
+      },
+      "record_id": "geometry.rotor_rotation_directions",
+      "source": {
+        "classification": "engineering-assumption",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "assumption",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Alternating directions assumed; pinned motor mapping does not state propeller direction"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": [
+        1,
+        -1,
+        1,
+        -1
+      ]
+    }
+  ],
+  "schema_version": "platform-parameters-v1"
+}

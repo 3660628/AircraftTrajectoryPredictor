@@ -1,0 +1,64 @@
+{
+  "component": "controller",
+  "platform_id": "crazyflie_2_1_public_v1",
+  "records": [
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "controller.base_rate_hz",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Controller build-time/runtime rate not captured in pinned files"
+      },
+      "uncertainty": null,
+      "unit": "Hz",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "controller.attitude_rate_hz",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Attitude loop rate not captured in pinned files"
+      },
+      "uncertainty": null,
+      "unit": "Hz",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "controller.position_rate_hz",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Position loop rate not captured in pinned files"
+      },
+      "uncertainty": null,
+      "unit": "Hz",
+      "value": null
+    }
+  ],
+  "schema_version": "platform-parameters-v1"
+}

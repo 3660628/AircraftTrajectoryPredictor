@@ -1,0 +1,20 @@
+{
+  "dataset_id": "synthetic-telemetry-contract-v1",
+  "evidence": {
+    "crazyflie_truth": false,
+    "level": "synthetic",
+    "lineage_independent": true,
+    "platform_id": "synthetic-contract-only"
+  },
+  "license": {
+    "redistributable": true,
+    "spdx": "GPL-3.0-or-later"
+  },
+  "limitations": [
+    "Synthetic parser contract fixture only; no measured values and no observational pass."
+  ],
+  "raw_files": {
+    "synthetic_telemetry_contract.csv": "c44bec9a52b1f33f19380dc31459b12a279b4eb5f43b00a8a6079a9acee18b40"
+  },
+  "schema_version": "uas-replay-manifest-v1"
+}

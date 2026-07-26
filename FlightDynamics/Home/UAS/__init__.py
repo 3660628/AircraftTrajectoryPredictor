@@ -8,6 +8,7 @@ from .mission import DirectToGuidance, WaypointGuidance, WaypointMission
 from .propulsion import ElectricPropulsion
 from .runner import RunnerConfig, TerminationReason, UASResult, UASRunner
 from .safety import BoxGeofence, Corridor, CylinderObstacle, segment_point_distance
+from .SixDOF.registry import create_model, registered_dynamics
 from .terrain import FlatTerrain, GridTerrain
 from .vehicles import FixedWing3DOF, Multirotor3DOF
 
@@ -42,5 +43,7 @@ __all__ = [
     "Vector3",
     "WaypointGuidance",
     "WaypointMission",
+    "create_model",
+    "registered_dynamics",
     "segment_point_distance",
 ]

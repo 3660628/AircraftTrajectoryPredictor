@@ -11,16 +11,26 @@ FEET_TO_METERS = 0.3048
 
 @dataclass(frozen=True)
 class SpeedTarget:
-    """One pre-step target; exactly one of CAS or Mach is populated."""
+    """One pre-step target with explicit source and optional unavailability reason."""
 
     mode: str
-    value: float
+    value: float | None
     source: str = "schedule"
+    reason: str | None = None
+    band: str | None = None
+    source_logical_id: str | None = None
+    source_sha256: str | None = None
+    source_generator_version: str | None = None
 
     def __post_init__(self):
-        if self.mode not in ("CAS", "MACH"):
-            raise ValueError("speed target mode must be CAS or MACH")
-        if not math.isfinite(self.value) or self.value <= 0.0:
+        if self.mode not in ("CAS", "MACH", "UNAVAILABLE"):
+            raise ValueError("speed target mode must be CAS, MACH, or UNAVAILABLE")
+        if self.mode == "UNAVAILABLE":
+            if self.value is not None:
+                raise ValueError("unavailable speed target must not have a value")
+            if not self.reason:
+                raise ValueError("unavailable speed target must include a reason")
+        elif self.value is None or not math.isfinite(self.value) or self.value <= 0.0:
             raise ValueError("speed target value must be finite and positive")
 
     @property
@@ -32,6 +42,19 @@ class SpeedTarget:
         return self.value if self.mode == "MACH" else None
 
 
+class SpeedScheduleUnavailableError(RuntimeError):
+    """Raised when the active schedule band has no executable speed target."""
+
+    def __init__(self, *, band: str | None, provenance: str, reason: str):
+        self.band = band
+        self.provenance = provenance
+        self.reason = reason
+        super().__init__(
+            f"speed schedule unavailable: band={band or 'phase'}; "
+            f"provenance={provenance}; reason={reason}"
+        )
+
+
 @dataclass(frozen=True)
 class SpeedConstraint:
     """Altitude-bounded target override; highest priority wins."""
@@ -41,13 +64,21 @@ class SpeedConstraint:
     maximum_altitude_feet: float | None = None
     phases: tuple[str, ...] = ()
     priority: int = 0
+    include_minimum: bool = True
+    include_maximum: bool = False
 
     def applies(self, phase, altitude_feet):
-        return (
-            (not self.phases or phase in self.phases)
-            and (self.minimum_altitude_feet is None or altitude_feet >= self.minimum_altitude_feet)
-            and (self.maximum_altitude_feet is None or altitude_feet <= self.maximum_altitude_feet)
+        minimum_ok = self.minimum_altitude_feet is None or (
+            altitude_feet >= self.minimum_altitude_feet
+            if self.include_minimum
+            else altitude_feet > self.minimum_altitude_feet
         )
+        maximum_ok = self.maximum_altitude_feet is None or (
+            altitude_feet <= self.maximum_altitude_feet
+            if self.include_maximum
+            else altitude_feet < self.maximum_altitude_feet
+        )
+        return (not self.phases or phase in self.phases) and minimum_ok and maximum_ok
 
 
 @dataclass(frozen=True)
@@ -56,12 +87,18 @@ class SpeedSchedule:
 
     phase_targets: Mapping[str, SpeedTarget] = field(default_factory=dict)
     crossover_altitude_feet: float | None = None
+    crossover_altitudes_feet: Mapping[str, float] = field(default_factory=dict)
     below_10000_limit_knots: float = 250.0
     constraints: tuple[SpeedConstraint, ...] = ()
 
     def __post_init__(self):
         object.__setattr__(self, "phase_targets", MappingProxyType(dict(self.phase_targets)))
         object.__setattr__(self, "constraints", tuple(self.constraints))
+        object.__setattr__(
+            self, "crossover_altitudes_feet", MappingProxyType(dict(self.crossover_altitudes_feet))
+        )
+        if any(value < 0.0 for value in self.crossover_altitudes_feet.values()):
+            raise ValueError("phase crossover altitudes must not be negative")
         if self.crossover_altitude_feet is not None and self.crossover_altitude_feet < 0.0:
             raise ValueError("crossover altitude must not be negative")
         if self.below_10000_limit_knots <= 0.0:
@@ -76,23 +113,55 @@ class SpeedSchedule:
             if constraint.applies(phase, altitude_feet)
         ]
         if applicable:
-            return max(applicable, key=lambda item: (item[0], item[1]))[2].target
+            target = max(applicable, key=lambda item: (item[0], item[1]))[2].target
+            if target.mode == "UNAVAILABLE":
+                raise SpeedScheduleUnavailableError(
+                    band=target.band, provenance=target.source, reason=target.reason
+                )
+            return target
 
         target = self.phase_targets.get(phase)
         if target is None:
             return None
+        if target.mode == "UNAVAILABLE":
+            raise SpeedScheduleUnavailableError(
+                band=target.band, provenance=target.source, reason=target.reason
+            )
         if target.mode == "CAS" and altitude_feet < 10000.0:
-            return SpeedTarget("CAS", min(target.value, self.below_10000_limit_knots), "10000ft-limit")
+            return SpeedTarget(
+                "CAS",
+                min(target.value, self.below_10000_limit_knots),
+                target.source,
+                target.reason,
+                target.band,
+                target.source_logical_id,
+                target.source_sha256,
+                target.source_generator_version,
+            )
         if (
             target.mode == "MACH"
-            and self.crossover_altitude_feet is not None
-            and altitude_feet < self.crossover_altitude_feet
+            and (
+                crossover_altitude := self.crossover_altitudes_feet.get(
+                    phase, self.crossover_altitude_feet
+                )
+            )
+            is not None
+            and altitude_feet < crossover_altitude
         ):
             cas = self.phase_targets.get(phase + "-CAS")
             if cas is not None:
-                return SpeedTarget("CAS", min(cas.value, self.below_10000_limit_knots
-                                                if altitude_feet < 10000.0 else cas.value),
-                                   "crossover")
+                return SpeedTarget(
+                    "CAS",
+                    min(cas.value, self.below_10000_limit_knots)
+                    if altitude_feet < 10000.0
+                    else cas.value,
+                    cas.source,
+                    cas.reason,
+                    cas.band,
+                    cas.source_logical_id,
+                    cas.source_sha256,
+                    cas.source_generator_version,
+                )
         return target
 
     def target_true_air_speed(self, phase, altitude_meters, atmosphere):

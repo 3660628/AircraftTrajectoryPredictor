@@ -212,3 +212,31 @@ test('真实 UI 契约可查看轨迹、切换剖面、保存场景并比较任�
   await expect(comparison).toContainText('航程 +5.0 NM')
   await expect(comparison).toContainText('flight_level: 310 → 330')
 })
+
+
+test('UAS 平台级联、锁定、预检和 overlay selection validation', async ({ page }) => {
+  await page.route('**/api/v1/config', route => route.fulfill({ json: { bada_configured: true, execution_mode: 'e2e', output_root_configured: true } }))
+  await page.route('**/api/v1/history', route => route.fulfill({ json: { jobs: [] } }))
+  const platform = { platform_id: 'crazyflie_2_1_public_v1', model_id: 'crazyflie_2_1_public_v1', name: 'Crazyflie 2.1 public research model', vehicle_family: 'uas', vehicle_type: 'multirotor', dynamics: 'six_dof_v1', capabilities: { trajectory: true, attitude: false, energy: false, sensors: false }, experimental: true, implementation: 'six_dof_v1', parameter_digest: 'abc', parameter_coverage: { calibration_required: ['battery.capacity_c'] } }
+  const common = { format: 'json', source_revision: 'x', content_digest: 'd', file_count: 1, size_bytes: 1, license: { identifier: 'GPL', access: 'allowed', runtime_use: 'allowed', redistribution: 'allowed', derivatives: 'allowed' }, coverage: { platform_id: platform.platform_id }, quality: {}, lineage: { parents: [] } }
+  const base = { ...common, key: { domain: 'uas-platform-parameters', source_id: 'atp', dataset_id: platform.platform_id, version: 'v1' }, role: 'runtime-authority', schema: 'platform-parameters-v1' }
+  const overlay = { ...common, key: { domain: 'uas-calibration-overlay', source_id: 'local', dataset_id: platform.platform_id, version: 'v1' }, role: 'supplement', schema: 'calibration-overlay-v1' }
+  await page.route('**/api/v2/platforms', route => route.fulfill({ json: { items: [platform] } }))
+  await page.route('**/api/v2/platforms/crazyflie_2_1_public_v1', route => route.fulfill({ json: platform }))
+  await page.route('**/api/v2/platforms/crazyflie_2_1_public_v1/compatible-data', route => route.fulfill({ json: { platform_id: platform.platform_id, items: [base, overlay] } }))
+  await page.route('**/api/v2/data/selections/validate', route => route.fulfill({ json: { valid: true, bundle_digest: 'bundle', conflicts: [], warnings: [] } }))
+  await page.route('**/api/v2/data/catalog*', route => route.fulfill({ json: { items: [base, overlay] } }))
+  await page.route('**/api/v2/models/capabilities', route => route.fulfill({ json: { items: [platform] } }))
+  await page.goto(`/#session_token=${sessionToken}`)
+  await page.getByLabel('载具类别').selectOption('multirotor-uas')
+  await expect(page.getByLabel('平台注册项')).toContainText('Crazyflie 2.1 public research model')
+  await page.getByLabel('平台注册项').selectOption(platform.platform_id)
+  await expect(page.getByLabel('载具类别')).toBeDisabled()
+  await expect(page.getByLabel('动力学')).toBeDisabled()
+  await page.getByRole('button', { name: /开始轨迹计算/ }).click()
+  await expect(page.getByRole('alert')).toContainText('battery.capacity_c')
+  await page.getByRole('checkbox', { name: /local/ }).check()
+  const validation = page.waitForRequest('**/api/v2/data/selections/validate')
+  await page.getByRole('button', { name: /开始轨迹计算/ }).click()
+  await validation
+})

@@ -1,0 +1,16 @@
+{
+  "schema_version": "uas-platform-v1",
+  "platform_id": "uas-point-mass-v1",
+  "vehicle_family": "uas",
+  "vehicle_type": "any",
+  "dynamics": "point_mass_v1",
+  "model": {
+    "model_id": null,
+    "implementation": "point_mass_v1",
+    "capabilities": [
+      "trajectory",
+      "energy"
+    ]
+  },
+  "experimental": false
+}

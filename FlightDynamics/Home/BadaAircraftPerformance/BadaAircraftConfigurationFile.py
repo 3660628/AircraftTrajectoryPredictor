@@ -1157,19 +1157,16 @@ class AircraftConfiguration(FlightEnvelope):
         if deltaDistanceMeters > 0.0:
             flightPathAngleDegrees = math.degrees(math.atan(deltaAltitudeMeters / deltaDistanceMeters))
 
-        if not endOfSimulation:
-            endOfSimulation = self.updateAircraftStateVector(elapsedTimeSeconds + deltaTimeSeconds,
-                                                      trueAirSpeedMetersSecond      ,
-                                                      altitudeMeanSeaLevelMeters    ,
-                                                      currentDistanceFlownMeters    ,
-                                                      distanceStillToFlyMeters      ,
-                                                      aircraftMassKilograms         ,
-                                                      flightPathAngleDegrees        ,
-                                                      thrustNewtons                 ,
-                                                      dragNewtons                   ,
-                                                      liftNewtons                   ,
-                                                      endOfSimulation              ,
-                                                      bankAngleDegrees)
+        # Terminal integration results are states too.  Append the candidate first,
+        # then let the envelope validator mark it terminal.  The outer atomic
+        # adapter decides whether the candidate is committed.
+        envelopeTermination = self.updateAircraftStateVector(
+            elapsedTimeSeconds + deltaTimeSeconds,
+            trueAirSpeedMetersSecond, altitudeMeanSeaLevelMeters,
+            currentDistanceFlownMeters, distanceStillToFlyMeters,
+            aircraftMassKilograms, flightPathAngleDegrees, thrustNewtons,
+            dragNewtons, liftNewtons, endOfSimulation, bankAngleDegrees)
+        endOfSimulation = endOfSimulation or envelopeTermination
 
         ''' return delta distance and altitude changes '''
         return endOfSimulation, deltaDistanceMeters, altitudeMeanSeaLevelMeters

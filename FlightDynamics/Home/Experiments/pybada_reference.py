@@ -45,6 +45,35 @@ def clean(value):
     if hasattr(value, "item"): return clean(value.item())
     raise TypeError("oracle returned unsupported value: " + type(value).__name__)
 
+def number(value, label, nullable=False):
+    value=clean(value)
+    if value is None and nullable: return None
+    if value is None or isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(label + " must be a numeric value" + (" or null" if nullable else ""))
+    value=float(value)
+    if not math.isfinite(value): raise ValueError(label + " must be finite")
+    return value
+
+def records(raw, altitudes, fields, phase):
+    raw=clean(raw)
+    width=len(raw) if isinstance(raw, list) else "non-list"
+    if not isinstance(raw, list) or len(raw) != len(fields):
+        raise ValueError(f"{phase} row width {width}; expected {len(fields)} fields")
+    for field, series in zip(fields, raw):
+        length=len(series) if isinstance(series, list) else "non-list"
+        if not isinstance(series, list) or len(series) != len(altitudes):
+            raise ValueError(f"{phase} field {field} returned {length} values; expected {len(altitudes)}")
+    out=[]
+    for index, (altitude, row) in enumerate(zip(altitudes, zip(*raw))):
+        record={"altitude_ft": number(altitude, f"{phase} altitude {index}")}
+        for field, value in zip(fields, row):
+            parsed=number(value, f"{phase} row {index} field {field}", nullable=True)
+            if phase == "descent" and field == "vertical_rate_fpm" and parsed is not None and parsed > 0:
+                parsed=-parsed
+            record[field]=parsed
+        out.append(record)
+    return out
+
 def commit(repo):
     try:
         return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True,
@@ -92,23 +121,39 @@ def main():
       "vmo_kt":"VMO", "mmo":"MMO", "mtow_kg":"MTOW", "reference_mass_kg":"MREF",
       "maximum_altitude_ft":"hmo", "wing_area_m2":"S", "engine_type":"engineType"}.items()}
     mass=getattr(ac, "mass", {})
-    masses=[min(1.2*mass["minimum"], mass["reference"]), mass["reference"], mass["maximum"]]
+    masses=[number(min(1.2*mass["minimum"], mass["reference"]), "low mass"),
+            number(mass["reference"], "reference mass"),
+            number(mass["maximum"], "maximum mass")]
+    if any(value <= 0 for value in masses) or not masses[0] <= masses[1] <= masses[2]:
+        raise ValueError("mass points must be positive and monotonically non-decreasing")
     phases={}
     if family == "BADA3":
         ptf=getattr(ac, "PTF", None)
         if ptf is None:
             from pyBADA.bada3 import PTF
             ptf=PTF(ac)
-        columns={"cruise":["tas_kt","fuel_flow_low_kg_min","fuel_flow_nominal_kg_min","fuel_flow_high_kg_min"],
-                 "climb":["tas_kt","rocd_low_ft_min","rocd_nominal_ft_min","rocd_high_ft_min","fuel_flow_nominal_kg_min"],
-                 "descent":["tas_kt","rocd_nominal_ft_min","fuel_flow_nominal_kg_min"]}
+        fields={"cruise":["tas_kt","fuel_flow_low_kg_min","fuel_flow_nominal_kg_min","fuel_flow_high_kg_min"],
+                "climb":["tas_kt","vertical_rate_low_fpm","vertical_rate_nominal_fpm","vertical_rate_high_fpm","fuel_flow_nominal_kg_min"],
+                "descent":["tas_kt","vertical_rate_fpm","fuel_flow_nominal_kg_min"]}
+        units={"altitude_ft":"ft", "tas_kt":"kt", "fuel_flow_low_kg_min":"kg/min",
+               "fuel_flow_nominal_kg_min":"kg/min", "fuel_flow_high_kg_min":"kg/min",
+               "vertical_rate_low_fpm":"ft/min", "vertical_rate_nominal_fpm":"ft/min",
+               "vertical_rate_high_fpm":"ft/min", "vertical_rate_fpm":"ft/min"}
         for phase in ("cruise", "climb", "descent"):
-            values=clean(getattr(ptf, "PTF_"+phase)(masses, q["altitudes_ft"], q["delta_temp_k"]))
-            phases[phase]={"columns":columns[phase], "series":values}
+            raw=getattr(ptf, "PTF_"+phase)(masses, q["altitudes_ft"], q["delta_temp_k"])
+            phases[phase]={"units":{key:units[key] for key in ["altitude_ft", *fields[phase]]},
+                           "nullable_fields":fields[phase],
+                           "records":records(raw, q["altitudes_ft"], fields[phase], phase)}
+            if phase == "descent":
+                phases[phase]["vertical_rate_convention"]={
+                    "output":"signed; negative denotes descent",
+                    "source":"pyBADA PTF_descent ROD may be positive; positive source values are negated"}
     return {"catalog":catalog, "request":{"family":family,"version":version,"aircraft":name,
             "altitudes_ft":q["altitudes_ft"],"delta_temp_k":q["delta_temp_k"]},
-            "source":{"commit":commit(repo),"data_version":static["data_version"]},
-            "static":static,"mass_points_kg":clean(masses),"ptf":phases,
+            "source":{"reference_family":family,"reference_version":version,
+                      "reported_data_version":static["data_version"],
+                      "repository_git_commit":commit(repo)},
+            "static":static,"mass_points_kg":masses,"ptf":phases,
             "file_evidence":fingerprints(repo)}
 
 try:
@@ -150,9 +195,11 @@ def query_pybada_reference(reference_repo: str | Path, *, family: str, version: 
     delta = float(delta_temp_k)
     if not math.isfinite(delta):
         raise ValueError("delta_temp_k must be finite")
+    altitudes = _finite_list(altitudes_ft, "altitudes_ft")
+    if any(current <= previous for previous, current in zip(altitudes, altitudes[1:])):
+        raise ValueError("altitudes_ft must be strictly increasing")
     request = {"reference_repo": str(repo), "family": family, "version": version,
-               "aircraft": aircraft, "altitudes_ft": _finite_list(altitudes_ft, "altitudes_ft"),
-               "delta_temp_k": delta}
+               "aircraft": aircraft, "altitudes_ft": altitudes, "delta_temp_k": delta}
     inherited_names = ("PATH", "HOME", "TMPDIR", "SYSTEMROOT", "WINDIR", "LANG", "LC_ALL")
     env = {name: os.environ[name] for name in inherited_names if name in os.environ}
     env.update(PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1")
@@ -172,7 +219,8 @@ def query_pybada_reference(reference_repo: str | Path, *, family: str, version: 
         error = envelope.get("error", {})
         raise PyBADAReferenceError(f"{error.get('type', 'oracle error')}: {error.get('message', '')}")
     result = envelope["result"]
-    result.update(schema_version=1, classification=REFERENCE_CLASSIFICATION,
+    result.update(schema_version=2, classification=REFERENCE_CLASSIFICATION,
+                  cross_version_not_ground_truth=True,
                   license_provenance=LICENSE_PROVENANCE, caveats=CAVEATS)
     json.dumps(result, allow_nan=False)
     return result

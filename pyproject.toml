@@ -26,6 +26,7 @@ classifiers = [
 
 [project.optional-dependencies]
 parquet = ["pyarrow"]
+terrain = ["rasterio"]
 weather = [
     "xarray",
     "netCDF4",
@@ -59,7 +60,20 @@ namespaces = false
 [tool.setuptools.package-data]
 Home = [
     "Environment/*.csv",
+    "Environment/terrain/data/*.json",
     "Scenarios/schema/*.json",
+    "UAS/SixDOF/schema/*.json",
+    "UAS/SixDOF/data/*.json",
+    "UAS/SixDOF/data/*.csv",
+    "UAS/Platforms/schema/*.json",
+    "UAS/Platforms/data/*.json",
+    "UAS/Calibration/schema/*.json",
+    "UAS/Observational/*.json",
+    "UAS/Observational/fixtures/*.json",
+    "UAS/Observational/fixtures/*.csv",
+    "Validation/schema/*.json",
+    "Validation/baselines/*.json",
+    "Validation/manifests/*.json",
     "static/**/*",
 ]
 
@@ -78,7 +92,22 @@ testpaths = [
 python_files = ["test_*.py"]
 pythonpath = ["FlightDynamics"]
 norecursedirs = ["FlightDynamics/Home/Bada381DataFiles"]
-markers = ["api: requires the optional FastAPI web dependencies"]
+markers = [
+  "api: requires the optional FastAPI web dependencies",
+  "unit_formula: verifies an isolated scientific formula or local numerical rule",
+  "invariant: verifies a conservation, bound, monotonicity, or state invariant",
+  "convergence: verifies numerical convergence order or refinement behavior",
+  "golden: compares deterministic output with a versioned project baseline",
+  "cross_reference: compares independent implementations or reference records",
+  "local_bada: uses optional local licensed BADA data",
+  "external_oracle: invokes an independently maintained external implementation",
+  "observational: compares against measurements or observational datasets",
+  "uncertainty: exercises sensitivity, tolerance, or uncertainty propagation",
+  "slow: scientific test unsuitable for the pull-request fast gate",
+  "licensed_data: requires data that cannot be redistributed with the project",
+  "sixdof: exercises a six-degree-of-freedom vehicle model",
+  "rotorcraft: exercises a rotorcraft-specific vehicle model",
+]
 
 [tool.ruff]
 target-version = "py312"

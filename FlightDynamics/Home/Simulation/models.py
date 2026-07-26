@@ -8,9 +8,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, Mapping
 
+from Home.Data import RuntimeDataBundle
+from Home.Environment.geodesy import ScenarioAnchor
 from Home.Guidance.SimulationResultFile import SimulationResult
 from Home.Research import SimulationContext
 from Home.security import user_state_directory
+from Home.UAS.Platforms.model import RunProvenance
+
+from .physics import PhysicsConfig
 
 
 def utc_now() -> datetime:
@@ -66,17 +71,43 @@ class UASConfig:
     geofence_min: UASPoint | None = None
     geofence_max: UASPoint | None = None
     obstacles: tuple[UASObstacle, ...] = ()
+    dynamics: Literal["point_mass_v1", "six_dof_v1"] = "point_mass_v1"
+    model_id: str | None = None
+    platform_id: str | None = None
+    truth_in_loop: bool = False
+    anchor: ScenarioAnchor = ScenarioAnchor(0.0, 0.0)
 
     def __post_init__(self) -> None:
+        from Home.UAS.Platforms.registry import resolve_platform
+
+        resolved = resolve_platform(
+            vehicle_type=self.vehicle_type,
+            dynamics=self.dynamics,
+            platform_id=self.platform_id,
+            model_id=self.model_id,
+        )
+        object.__setattr__(self, "platform_id", resolved.definition.platform_id)
+        object.__setattr__(self, "model_id", resolved.definition.model_id)
+        if self.truth_in_loop and self.dynamics != "six_dof_v1":
+            raise ValueError("truth_in_loop requires six_dof_v1")
         if not self.waypoints:
             raise ValueError("UAS mission requires at least one waypoint")
-        for name in ("speed_mps", "mass_kg", "battery_capacity_c", "max_duration_s", "acceptance_radius_m"):
+        for name in (
+            "speed_mps",
+            "mass_kg",
+            "battery_capacity_c",
+            "max_duration_s",
+            "acceptance_radius_m",
+        ):
             _finite_positive(name, getattr(self, name))
         charge = self.battery_capacity_c if self.initial_charge_c is None else self.initial_charge_c
         _finite_positive("initial_charge_c", charge, allow_zero=True)
         if charge > self.battery_capacity_c:
             raise ValueError("initial_charge_c cannot exceed battery_capacity_c")
-        if not all(math.isfinite(v) for v in (self.wind_east_mps, self.wind_north_mps, self.terrain_elevation_m)):
+        if not all(
+            math.isfinite(v)
+            for v in (self.wind_east_mps, self.wind_north_mps, self.terrain_elevation_m)
+        ):
             raise ValueError("UAS environment values must be finite")
         if (self.geofence_min is None) != (self.geofence_max is None):
             raise ValueError("both geofence bounds are required")
@@ -105,6 +136,8 @@ class SimulationRequest:
     vehicle_family: Literal["commercial", "uas"] = "commercial"
     uas: UASConfig | None = None
     seed: int = 0
+    physics: PhysicsConfig | None = None
+    data_bundle: RuntimeDataBundle | None = None
 
     def __post_init__(self) -> None:
         if self.vehicle_family == "commercial":
@@ -114,6 +147,14 @@ class SimulationRequest:
                 raise ValueError("commercial simulation cannot include uas config")
         elif self.uas is None:
             raise ValueError("UAS simulation requires uas config")
+        if self.vehicle_family == "uas" and self.physics is not None:
+            raise ValueError("UAS simulations do not accept physics")
+        if self.physics is not None and not isinstance(self.physics, PhysicsConfig):
+            raise TypeError("physics must be a PhysicsConfig")
+        if self.physics is None:
+            object.__setattr__(self, "physics", PhysicsConfig())
+        if self.data_bundle is not None and not isinstance(self.data_bundle, RuntimeDataBundle):
+            raise TypeError("data_bundle must be a RuntimeDataBundle")
         _finite_positive("time_step_seconds", self.time_step_seconds)
 
 
@@ -123,6 +164,7 @@ class ExportContext:
     run_directory: Path
     request: SimulationRequest
     result: SimulationResult
+    provenance: RunProvenance | None = None
 
 
 @dataclass(frozen=True)
@@ -146,6 +188,7 @@ class SimulationRun:
     artifacts: tuple[ExportArtifact, ...] = ()
     warnings: tuple[str, ...] = ()
     error: str | None = None
+    provenance: RunProvenance | None = None
 
     @property
     def completed(self) -> bool:

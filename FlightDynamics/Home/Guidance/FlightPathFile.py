@@ -34,28 +34,27 @@ The flight legs are consisting of a series of straight-line (great-circle) segme
 The aircraft speed is used to calculate a turn radius.
 '''
 
-from __future__ import absolute_import
-from __future__ import print_function
+from __future__ import absolute_import, print_function
+
 import math
-
-from Home.Environment.Atmosphere import Atmosphere
-from Home.Environment.Earth import Earth
-
-from Home.Guidance.FlightPlanFile import FlightPlan
-from Home.Guidance.GroundRunLegFile import GroundRunLeg
-from Home.Guidance.ClimbRampFile import ClimbRamp
-from Home.Guidance.TurnLegFile import TurnLeg
-from Home.Guidance.GreatCircleRouteFile import GreatCircleRoute
-from Home.Guidance.DescentGlideSlopeFile import DescentGlideSlope
-from Home.Guidance.WayPointFile import Airport
-from Home.Guidance.SimulationResultFile import SimulationResult, TrajectorySample
-from Home.Environment.GroundSpeedWind import StillAirWindField
-from Home.Guidance.ConstraintsFile import (
-    ConstraintController, ConstraintUnreachableError, enforceConstraints,
-)
 
 from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BadaAircraftDatabase
 from Home.BadaAircraftPerformance.BadaAircraftFile import BadaAircraft
+from Home.Environment.Atmosphere import Atmosphere
+from Home.Environment.Earth import Earth
+from Home.Environment.GroundSpeedWind import StillAirWindField
+from Home.Guidance.ClimbRampFile import ClimbRamp
+from Home.Guidance.ConstraintsFile import (
+    ConstraintController,
+    enforceConstraints,
+)
+from Home.Guidance.DescentGlideSlopeFile import DescentGlideSlope
+from Home.Guidance.FlightPlanFile import FlightPlan
+from Home.Guidance.GreatCircleRouteFile import GreatCircleRoute
+from Home.Guidance.GroundRunLegFile import GroundRunLeg
+from Home.Guidance.SimulationResultFile import SimulationResult
+from Home.Guidance.TurnLegFile import TurnLeg
+from Home.Guidance.WayPointFile import Airport
 
 Meter2Feet = 3.2808 # one meter equals 3.28 feet
 Meter2NauticalMiles = 0.000539956803 # One Meter = 0.0005 nautical miles
@@ -77,25 +76,32 @@ class FlightPath(FlightPlan):
                  bada_dir = None,
                  initialAltitudeMeters = None,
                  initialTrueAirSpeedMetersSecond = None,
-                 simulationContext = None):
+                 simulationContext = None,
+                 physics_config = None,
+                 provider_bundle = None):
 
         self.className = self.__class__.__name__
         self.windField = windField or StillAirWindField()
         self.constraintController = ConstraintController()
         self.initialAltitudeMeters = initialAltitudeMeters
         self.initialTrueAirSpeedMetersSecond = initialTrueAirSpeedMetersSecond
+        from Home.Simulation.physics import PhysicsConfig
         self.simulationContext = simulationContext
-        FlightPlan.__init__(self, route)
+        self.physics_config = physics_config or PhysicsConfig()
+        if not isinstance(self.physics_config, PhysicsConfig):
+            raise TypeError("physics_config must be a PhysicsConfig")
+        FlightPlan.__init__(self, route, provider_bundle=provider_bundle)
         ''' first bad and incomplete flight length '''
         ''' missing last turn and glide slope '''
         self.flightLengthMeters = self.computeLengthMeters()
 
         self.aircraftICAOcode = aircraftICAOcode
-        self.bada_dir = bada_dir
+        self.bada_dir = (provider_bundle.performance_path if provider_bundle is not None
+                         else bada_dir)
 
         self.aircraft = None
         self.getAircraft()
-        assert isinstance(self.aircraft, BadaAircraft) and not(self.aircraft is None)
+        assert isinstance(self.aircraft, BadaAircraft) and self.aircraft is not None
         self.aircraft.setAircraftMassKilograms(takeOffMassKilograms)
 
         assert RequestedFlightLevel >= 15.0 and RequestedFlightLevel <= 450.0
@@ -130,7 +136,8 @@ class FlightPath(FlightPlan):
                                          aircraftFullName = acBd.getAircraftFullName(self.aircraftICAOcode),
                                   badaPerformanceFilePath = acBd.getAircraftPerformanceFile(self.aircraftICAOcode),
                                   atmosphere = atmosphere,
-                                  earth = earth)
+                                  earth = earth,
+                                  physics_config = self.physics_config)
             self.aircraft.dump()
         else:
             raise ValueError(self.className + ': aircraft not found= ' + self.aircraftICAOcode)
@@ -576,55 +583,38 @@ class FlightPath(FlightPlan):
         return result
 
     def _buildSimulationResult(self, completed, terminationReason=None):
-        samples = []
+        # Aircraft commits are the canonical source.  Graph vertices remain a
+        # compatibility/export projection and are never joined by float time.
+        samples = tuple(getattr(self.aircraft, "canonicalTrajectorySamples", ()))
         observations = {}
-        stateByTime = {}
-        for state in self.aircraft.StateVector.aircraftStateHistory:
-            elapsed, values = next(iter(state.items()))
-            stateByTime[elapsed] = (state, values)
-        if hasattr(self, 'finalRoute'):
-            for vertex in self.finalRoute.getVertices():
-                waypoint = vertex.getWeight()
-                elapsed = waypoint.getElapsedTimeSeconds()
-                stateEntry = stateByTime.get(elapsed)
-                state, values = stateEntry if stateEntry else (None, None)
-                tas = values[1] if values else None
-                samples.append(TrajectorySample(
-                    name=waypoint.getName(), elapsedTimeSeconds=elapsed,
-                    latitudeDegrees=waypoint.getLatitudeDegrees(),
-                    longitudeDegrees=waypoint.getLongitudeDegrees(),
-                    altitudeMeters=waypoint.getAltitudeMeanSeaLevelMeters(),
-                    trueAirSpeedMetersPerSecond=tas,
-                    groundSpeedMetersPerSecond=getattr(state, "groundSpeedMetersPerSecond", None),
-                    groundTrackDegrees=getattr(state, "groundTrackDegrees", None),
-                    sampleId=getattr(state, "sampleId", ""),
-                    headingDegrees=getattr(state, "headingDegrees", None),
-                    windSpeedMetersPerSecond=getattr(state, "windSpeedMetersPerSecond", None),
-                    windDirectionDegrees=getattr(state, "windDirectionDegrees", None)))
-                if waypoint.getName() in {item['fixName'] for item in self.constraintsList}:
-                    observation = {
-                        'altitudeMeters': waypoint.getAltitudeMeanSeaLevelMeters(),
-                        'pressureAltitudeMeters': waypoint.getAltitudeMeanSeaLevelMeters(),
-                    }
-                    if tas is not None:
-                        observation['speedKnots'] = tas * 1.94384449
-                        observation['mach'] = self.aircraft.atmosphere.tas2mach(
-                            tas=tas, altitude=waypoint.getAltitudeMeanSeaLevelMeters(),
-                            speed_units='m/s', alt_units='m')
-                    observations[waypoint.getName()] = observation
-        evaluations = ()
-        if self.constraintsList:
-            evaluations = tuple(enforceConstraints(self.constraintsList, observations))
+        constraint_names = {item['fixName'] for item in self.constraintsList}
+        for sample in samples:
+            if sample.name not in constraint_names:
+                continue
+            observation = {
+                'altitudeMeters': sample.altitudeMeters,
+                'pressureAltitudeMeters': sample.altitudeMeters,
+            }
+            if sample.trueAirSpeedMetersPerSecond is not None:
+                observation['speedKnots'] = sample.trueAirSpeedMetersPerSecond * 1.94384449
+                observation['mach'] = self.aircraft.atmosphere.tas2mach(
+                    tas=sample.trueAirSpeedMetersPerSecond, altitude=sample.altitudeMeters,
+                    speed_units='m/s', alt_units='m')
+            observations[sample.name] = observation
+        evaluations = (tuple(enforceConstraints(self.constraintsList, observations))
+                       if self.constraintsList else ())
         elapsed = samples[-1].elapsedTimeSeconds if samples else 0.0
+        stable_termination = (getattr(self.aircraft, "lastTerminationReason", None)
+                              or terminationReason
+                              or ("completed" if completed else "aircraft-terminated"))
         return SimulationResult(
             completed=completed, flightType=self.getFlightType(),
             elapsedTimeSeconds=elapsed,
             distanceMeters=self.finalRoute.getLengthMeters() if hasattr(self, 'finalRoute') else 0.0,
             initialMassKilograms=self.aircraft.getAircraftInitialMassKilograms(),
             finalMassKilograms=self.aircraft.getAircraftCurrentMassKilograms(),
-            samples=tuple(samples), constraintEvaluations=evaluations,
-            terminationReason=(terminationReason or
-                               ("completed" if completed else "aircraft-terminated")),
+            samples=samples, constraintEvaluations=evaluations,
+            terminationReason=stable_termination,
             artifacts=tuple(getattr(self, "artifacts", ())),
             context=getattr(self, "simulationContext", None))
 
@@ -634,9 +624,9 @@ class FlightPath(FlightPlan):
         self.finalRoute.createKmlOutputFile()
         ''' add a prefix to the file path to identify the departure and arrival airport '''
         filePrefix = ''
-        if not(self.departureAirport is None):
+        if self.departureAirport is not None:
             filePrefix = self.departureAirport.getICAOcode()
-            if not(self.arrivalAirport is None):
+            if self.arrivalAirport is not None:
                 filePrefix += '-' + self.arrivalAirport.getICAOcode()
         self.aircraft.createStateVectorOutputFile(filePrefix)
         print(self.className + ': final route length= {0} nautics'.format(self.finalRoute.getLengthMeters()*Meter2NauticalMiles))

@@ -19,6 +19,10 @@ REQUIRED_REFERENCES = (
     "Home.Experiments.calibration",
     "Home.Experiments.uncertainty",
     "scripts/check_distribution.py",
+    "generate_crazyflie_vv_report.py",
+    "--numerical-artifact",
+    "observational",
+    "insufficient",
 )
 
 

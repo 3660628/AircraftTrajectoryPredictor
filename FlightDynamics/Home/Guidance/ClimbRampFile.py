@@ -156,7 +156,7 @@ class ClimbRamp(Graph):
             newIntermediateWayPoint.setAltitudeMeanSeaLevelMeters(altitudeMeanSeaLevelMeters)
 
             ''' update aircraft state vector '''
-            elapsedTimeSeconds += deltaTimeSeconds
+            elapsedTimeSeconds += getattr(self.aircraft, "lastFlyDeltaTimeSeconds", deltaTimeSeconds)
             newIntermediateWayPoint.setElapsedTimeSeconds(elapsedTimeSeconds)
 
             ''' build Climb Ramp the core of the route '''

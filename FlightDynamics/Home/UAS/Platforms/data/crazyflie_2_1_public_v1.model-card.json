@@ -1,0 +1,25 @@
+{
+  "schema_version": "uas-model-card-v1",
+  "platform_id": "crazyflie_2_1_public_v1",
+  "name": "Crazyflie 2.1 public research model",
+  "experimental": true,
+  "claims": {
+    "runnable": "pass",
+    "formula": "not_run",
+    "model_consistency": "not_run",
+    "external_consistency": "not_run",
+    "observational": "insufficient",
+    "reality_accuracy": "insufficient"
+  },
+  "limitations": [
+    "Research use only; no certification claim.",
+    "Runnable or model consistency does not establish reality accuracy.",
+    "Observational escalation requires direct independent release holdouts for propeller/motor, battery, and at least two flights.",
+    "Other-platform component-method references and synthetic fixtures are not Crazyflie truth."
+  ],
+  "intended_use": [
+    "simulation",
+    "research",
+    "teaching"
+  ]
+}

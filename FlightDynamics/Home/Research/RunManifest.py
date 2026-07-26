@@ -79,11 +79,16 @@ class RunManifest:
     dataFingerprints: tuple[DataFingerprint, ...] = field(default_factory=tuple)
     artifacts: tuple[Artifact, ...] = field(default_factory=tuple)
     metadata: Mapping[str, Any] = field(default_factory=dict)
-    schemaVersion: str = "1.0.0"
+    schemaVersion: str = "2.0.0"
     runId: str | None = None
     status: str | None = None
     termination: str | None = None
     dependencies: Mapping[str, str] = field(default_factory=dict)
+    dataSelection: Mapping[str, Any] | None = None
+    dataDescriptors: tuple[Mapping[str, Any], ...] = field(default_factory=tuple)
+    dataBundleDigest: str | None = None
+    overlayDigests: tuple[str, ...] = field(default_factory=tuple)
+    parserVersions: Mapping[str, str] = field(default_factory=dict)
 
     def toDict(self) -> dict[str, Any]:
         return {
@@ -93,6 +98,11 @@ class RunManifest:
             "termination": self.termination,
             "context": self.context.toDict(),
             "dependencies": _plain(self.dependencies),
+            "dataSelection": _plain(self.dataSelection),
+            "dataDescriptors": [_plain(item) for item in self.dataDescriptors],
+            "dataBundleDigest": self.dataBundleDigest,
+            "overlayDigests": list(self.overlayDigests),
+            "parserVersions": _plain(self.parserVersions),
             "dataFingerprints": [_plain(item) for item in self.dataFingerprints],
             "artifacts": [_plain(item) for item in self.artifacts],
             "metadata": _plain(self.metadata),
@@ -126,3 +136,11 @@ class RunManifest:
                 pass
             raise
         return destination
+
+
+def readRunManifest(path: str | Path) -> dict[str, Any]:
+    """Read v1 or v2 manifests without rewriting historical documents."""
+    value = json.loads(Path(path).read_text(encoding="utf-8"))
+    if value.get("schemaVersion") not in {"1.0.0", "2.0.0"}:
+        raise ValueError("unsupported run manifest schema version")
+    return value

@@ -1,83 +1,71 @@
-# 外部数据与统一 BADA 注册器
+# 外部数据、注册与许可
 
-## 存储与分发边界
+> 用途：说明外部数据的来源角色、许可、获取、registry、catalog 与 overlay 边界。适用对象：数据维护者、研究人员和本地部署者。
 
-`FlightDynamics/Home/Bada381DataFiles/ExternalDataLake/` 是开发者自行维护的本地研究数据湖。整个 `Bada381DataFiles` 目录受 Git 忽略规则保护，且打包配置排除其内容，因此外部数据湖及其中的数据文件、克隆仓库和生成报告均不随 Git、wheel 或 sdist 分发。
+## 两个隔离的数据湖
 
-文档、测试和报告只应记录可移植的相对路径、来源标识、版本和摘要。不要把本地绝对路径、外部数据文件或验证报告提交到 Git。命令示例把报告写入同样受忽略规则保护的 `ExternalDataLake/reports/`。
+- **BADA/民航研究数据湖**：`FlightDynamics/Home/Bada381DataFiles/ExternalDataLake/`，受 Git 忽略且不随发行包分发。
+- **UAS 公开证据数据湖**：位于 `Home.security.user_state_directory()/uas-public-data`，可用私有 `--state-root` 覆盖。
 
-## 来源与许可
+两者具有不同许可、目录、manifest 和运行用途。UAS 数据不会自动成为 BADA 权威，BADA 文件也不会进入 UAS 数据湖。
 
-当前本地数据湖固定记录以下上游修订；目录名采用提交短标识：
+## 来源角色
 
-- NASA NATS：commit `aa221...`，提供 BADA3 3.8.1 参考树以及 `rg`/`tg` 气象资料。
-- KAU TBO simulator：commit `980bc...`，提供 BADA3 3.11 参考树和 `RadarData`。
-- BlueSky 性能资源：commit `54f15...`，提供 BADA3 3.12、OpenAP、BlueSky 性能模型及验证文档。
-- Bird Strike fork：commit `947aa...`；本项目筛选的内容实际为 BlueSky 性能系数和全球导航资源，不是鸟类观测或鸟击事件真值。
-- EUROCONTROL pyBADA：commit `e0abd...`，作为隔离的外部模型 oracle；其代码适用 EUPL-1.2 及上游附加条款。
+统一 BADA registry 使用 `sourceId + family + version`，并保留每个来源：
 
-这些提交标识用于来源追踪，不授予数据许可。尤其是没有许可证声明的仓库、受限 BADA 内容及其派生副本，不得推定为可再分发；取得、保存和使用数据的合法性由使用者按上游条款确认。
+- `runtime-authority`：可进入运行时；
+- `reference-only`：只用于清单、覆盖、摘要或比较；
+- `external-oracle`：隔离执行的外部实现；
+- `dummy-only`：占位数据，不代表真实机型。
 
-## 注册、角色与冲突处理
+NASA NATS、KAU、BlueSky、Bird Strike fork 与 pyBADA 的固定修订、白名单、许可状态和排除项，以 [`external-data-sources.json`](external-data-sources.json) 为权威。UAS 来源以 [`uas-public-data-sources.json`](uas-public-data-sources.json) 为权威。不要在 Markdown 中复制版本和文件统计。
 
-`BadaDataRegistry` 以 `sourceId + family + version` 作为来源主键。调用者必须提供完整三元组，例如 `project-bada-381 + BADA3 + 3.8.1`；相同机型和文件名不会造成某一来源覆盖另一来源。
+未知或缺失许可不代表允许下载、运行、衍生或再分发。摘要相同只证明内容相同，不改变许可。
 
-角色含义如下：
+## 获取与校验 BADA 参考数据
 
-- `runtime-authority`：唯一运行时权威，仅允许项目 BADA3 3.8.1。
-- `reference-only`：用于来源清单、覆盖率、指纹和模型间比较，不自动参与求解。
-- `external-oracle`：由适配器隔离调用的外部实现；不是运行依赖，也不是真值。
-- `dummy-only`：仅表示 BADA4/BADAH 的 DUMMY 覆盖，不代表可用于真实机型。
-
-注册器按文件计算 SHA-256。只有摘要精确相同的内容才可视为精确副本；本地整理时可在同一文件系统内用硬链接去重。摘要不同的同名文件属于冲突，必须保留在各自来源目录中，不覆盖、不合并，也不得因版本号较新而自动升级运行时权威。硬链接仅是本地存储优化，不改变来源、许可或分发边界。
-
-NASA `rg`/`tg` 气象资料和 KAU `RadarData` 目前均为 `reference-only`，不会自动参与环境或轨迹求解。OpenAP、BlueSky 和 pyBADA 的比较结果也只是独立参考，不承诺科学正确性。
-
-## 验证命令
-
-以下命令从仓库根目录执行。脚本直接导入 `Home` 包，因此未做可编辑安装时需要 `PYTHONPATH=FlightDynamics`；若已运行 `python -m pip install -e .`，可省略该前缀。
-
-先生成统一注册器清单。该命令要求默认注册的本地来源目录均已按约定部署：
+脚本仅获取声明式白名单中的普通 Git blob，拒绝符号链接、submodule、路径逃逸和重叠映射。`GITHUB_TOKEN` 只用于 GitHub API，不写入产物。
 
 ```bash
-mkdir -p FlightDynamics/Home/Bada381DataFiles/ExternalDataLake/reports
-PYTHONPATH=FlightDynamics python scripts/validate_bada_data_registry.py \
-  --project-root . \
-  --output FlightDynamics/Home/Bada381DataFiles/ExternalDataLake/reports/bada-registry.json
+python scripts/manage_external_data.py fetch --project-root . --dry-run
+python scripts/manage_external_data.py fetch --project-root . --source nasa-nats
+python scripts/manage_external_data.py manifest --project-root . --dry-run
+python scripts/manage_external_data.py manifest --project-root .
+python scripts/manage_external_data.py verify --project-root .
 ```
 
-比较 OpenAP、BlueSky 与项目 BADA 静态性能参考。报告不是科学真值判定：
+生成的 lock manifest 记录固定修订、相对路径、字节数与 SHA-256；版本和统计应从该机器文件读取。
+
+## 获取与校验 UAS 公开证据
 
 ```bash
-PYTHONPATH=FlightDynamics python scripts/validate_performance_references.py \
-  --resources-dir FlightDynamics/Home/Bada381DataFiles/ExternalDataLake/sources/bluesky-performance-54f15bc \
-  --bada-dir FlightDynamics/Home/Bada381DataFiles \
-  --aircraft A320 \
-  --output FlightDynamics/Home/Bada381DataFiles/ExternalDataLake/reports/performance-reference-a320.json
+python scripts/manage_uas_public_data.py list
+python scripts/manage_uas_public_data.py fetch --source crazyflie-firmware
+python scripts/manage_uas_public_data.py manifest
+python scripts/manage_uas_public_data.py verify
 ```
 
-隔离调用本地 pyBADA checkout。BADA4/BADAH 当前只能显式请求 `--version DUMMY --aircraft DUMMY`：
+`raw/<source>/<revision>/<tree-sha256>` 是内容寻址、只验证不覆盖的原始区。规范化结果和 overlays 应分区保存。未允许下载的来源只保留 lineage。
+
+## Registry、catalog 与 overlay
+
+`Home.Data` 提供 fail-closed `DataCatalog`、显式 `DataSelection`、`DatasetResolver` 和不可变 `DatasetDescriptor`。目录不保存绝对路径；未知许可字段不解释为允许。Scenario v2 用完整 dataset key 和 merge policy 选择数据。
+
+Registry 负责来源身份和角色；catalog 负责统一描述与选择；resolver 绑定本地路径；overlay 只在基础摘要与旧值摘要匹配时修改声明允许的记录。冲突不会按“版本更新”自动覆盖。
+
+机器权威入口：
+
+- BADA registry 输出：`scripts/validate_bada_data_registry.py`
+- 外部来源 catalog：[`external-data-sources.json`](external-data-sources.json)
+- UAS 来源 catalog：[`uas-public-data-sources.json`](uas-public-data-sources.json)
+- Scenario 数据选择：[scenario-v2 schema](../FlightDynamics/Home/Scenarios/schema/scenario-v2.schema.json)
+
+## 可选参考验证
 
 ```bash
-PYTHONPATH=FlightDynamics python scripts/validate_pybada_reference.py \
-  --reference-repo FlightDynamics/Home/Bada381DataFiles/PyBADAReference/repository \
-  --family BADA3 \
-  --version bada_316 \
-  --aircraft A320 \
-  --altitudes-ft 10000,20000,30000 \
-  --output FlightDynamics/Home/Bada381DataFiles/ExternalDataLake/reports/pybada-a320.json
+PYTHONPATH=FlightDynamics python scripts/validate_bada_data_registry.py --help
+PYTHONPATH=FlightDynamics python scripts/validate_performance_references.py --help
+PYTHONPATH=FlightDynamics python scripts/validate_pybada_reference.py --help
 ```
 
-对应回归测试：
-
-```bash
-PYTHONPATH=FlightDynamics python -m pytest \
-  tests/test_bada_data_registry.py \
-  tests/test_external_data_catalog.py \
-  tests/test_performance_reference.py \
-  tests/test_pybada_reference.py \
-  tests/test_validate_bada_data_registry.py \
-  FlightDynamics/Home/Tests/test_bluesky_reference.py
-```
-
-`APF`、`PTF`、`PTD` 当前主要提供覆盖率和验证证据；主运行时仍由项目 BADA3 3.8.1 的 `SYNONYM.NEW` 与 `OPF` 驱动。
+参考比较只建立覆盖、指纹或模型间一致证据，不建立现实准确性。

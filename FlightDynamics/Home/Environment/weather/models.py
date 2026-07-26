@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Mapping
 
 import numpy as np
 
@@ -23,6 +24,10 @@ class WeatherDataset:
     uMetersPerSecond: np.ndarray
     vMetersPerSecond: np.ndarray
     referenceTime: datetime | None = None
+    datasetKey: Mapping[str, str] | None = None
+    parentDigest: str | None = None
+    importerRecipe: str | None = None
+    importerVersion: str | None = None
 
     def __post_init__(self) -> None:
         axes = tuple(

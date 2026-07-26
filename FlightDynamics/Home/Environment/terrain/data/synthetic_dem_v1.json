@@ -1,0 +1,6 @@
+{
+  "source_id": "synthetic-dem-v1",
+  "spatial_reference": {"horizontal_crs": "EPSG:4326", "vertical_reference": "orthometric", "vertical_crs": "EPSG:5773", "geoid_model": "EGM96", "unit": "m", "nodata": -9999},
+  "west_deg": 2.0, "south_deg": 48.0, "longitude_step_deg": 0.001, "latitude_step_deg": 0.001,
+  "elevation_msl_m": [[100.0, 101.0, 102.0], [102.0, 103.0, 104.0], [104.0, 105.0, 106.0]]
+}

@@ -3,6 +3,8 @@ name: CI
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "17 3 * * *"
 
 permissions:
   contents: read
@@ -27,6 +29,49 @@ jobs:
       - name: Run core tests
         run: python -m pytest --ignore=tests/api
 
+  scientific-fast-gate:
+    name: Scientific fast gate (no licensed data)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install scientific test tools
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Validate deterministic baseline files
+        run: python scripts/manage_scientific_baselines.py verify
+      - name: Run fast scientific layers without skips
+        run: >-
+          python -m pytest tests/physics tests/acceptance tests/test_scientific_baselines.py
+          -m "unit_formula or invariant or convergence or golden"
+          --scientific-no-skip
+
+  uas-sixdof-nightly:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install UAS validation tools
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Run synthetic six-DOF validation
+        run: python -m pytest tests/uas -m "sixdof or rotorcraft or uncertainty"
+      - name: Verify optional observational data installation
+        if: ${{ vars.ATP_UAS_OBSERVATIONS != '' }}
+        env:
+          ATP_UAS_OBSERVATIONS: ${{ vars.ATP_UAS_OBSERVATIONS }}
+        run: python scripts/manage_uas_public_data.py verify --state-root "$ATP_UAS_OBSERVATIONS"
+      - name: Run optional observational replay tests
+        if: ${{ vars.ATP_UAS_OBSERVATIONS != '' }}
+        env:
+          ATP_UAS_OBSERVATIONS: ${{ vars.ATP_UAS_OBSERVATIONS }}
+        run: python -m pytest tests/uas/test_observational_validation.py -m observational --scientific-no-skip
+
   api:
     runs-on: ubuntu-latest
     steps:
@@ -37,8 +82,8 @@ jobs:
           cache: pip
       - name: Install Web API extras
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev,web]"
-      - name: Test Web API contract
-        run: python -m pytest tests/api
+      - name: Test Web API v1/v2 contracts without skips
+        run: python -m pytest tests/api --scientific-no-skip
 
   lint:
     runs-on: ubuntu-latest
@@ -96,6 +141,10 @@ jobs:
         run: npm run lint
       - name: Test web application
         run: npm test
+      - name: Reject committed restricted/raw artifacts
+        working-directory: ..
+        run: |
+          ! git ls-files | grep -E "(^|/)(Bada381DataFiles|artifacts|runs)/|\.(OPF|APF|PTD|PTF)$"
 
   weather:
     runs-on: ubuntu-latest
@@ -143,7 +192,7 @@ jobs:
         run: npm ci && npm run build
       - name: Build wheel and source distribution
         run: python -m build
-      - name: Validate distribution manifests
+      - name: Validate distribution manifests and restricted-data exclusions
         run: python scripts/check_distribution.py dist/*.whl dist/*.tar.gz
       - name: Install wheel from a random working directory
         shell: bash

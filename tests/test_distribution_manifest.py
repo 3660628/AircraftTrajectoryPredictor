@@ -1,4 +1,5 @@
 import importlib.util
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -15,9 +16,7 @@ def test_built_distribution_manifests() -> None:
     if not artifacts:
         pytest.skip("build artifacts are checked by the release job")
     failures = {
-        artifact.name: errors
-        for artifact in artifacts
-        if (errors := MODULE.validate(artifact))
+        artifact.name: errors for artifact in artifacts if (errors := MODULE.validate(artifact))
     }
     assert not failures
 
@@ -32,3 +31,18 @@ def test_pytest_excludes_external_bada_data() -> None:
     assert "FlightDynamics/Home/Bada381DataFiles" in excluded
     assert "FlightDynamics/Home/Tests" not in excluded
     assert "tests" not in excluded
+
+
+def test_local_agent_state_is_gitignored() -> None:
+    result = subprocess.run(
+        ["git", "check-ignore", "--quiet", ".omc/state/subagent-tracking.json"],
+        cwd=Path(__file__).parents[1],
+        check=False,
+    )
+    assert result.returncode == 0
+
+
+def test_uas_raw_cache_and_large_formats_are_forbidden() -> None:
+    assert MODULE._is_forbidden("Home/UAS/PublicData/raw/source/log.ulg")
+    assert MODULE._is_forbidden("datasets/terrain.tif")
+    assert MODULE._is_forbidden("datasets/telemetry.hdf5")

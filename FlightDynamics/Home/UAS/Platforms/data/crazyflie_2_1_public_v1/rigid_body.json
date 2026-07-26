@@ -1,0 +1,90 @@
+{
+  "component": "rigid_body",
+  "platform_id": "crazyflie_2_1_public_v1",
+  "records": [
+    {
+      "bounds": [
+        0.015,
+        0.06
+      ],
+      "effective": {
+        "enabled": true,
+        "reason": "selected for effective configuration"
+      },
+      "record_id": "rigid_body.mass_kg",
+      "source": {
+        "classification": "engineering-assumption",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "assumption",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Legacy research baseline; pinned files do not state assembled mass"
+      },
+      "uncertainty": {
+        "lower": 0.015,
+        "type": "interval",
+        "upper": 0.06
+      },
+      "unit": "kg",
+      "value": 0.027
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": true,
+        "reason": "selected for effective configuration"
+      },
+      "record_id": "rigid_body.inertia_body_kg_m2",
+      "source": {
+        "classification": "engineering-assumption",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "assumption",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Legacy diagonal research baseline; requires measurement for reality claims"
+      },
+      "uncertainty": {
+        "fraction": 0.75,
+        "type": "relative"
+      },
+      "unit": "kg*m^2",
+      "value": [
+        [
+          1.4e-05,
+          0,
+          0
+        ],
+        [
+          0,
+          1.4e-05,
+          0
+        ],
+        [
+          0,
+          0,
+          2.17e-05
+        ]
+      ]
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "rigid_body.center_of_mass_frd_m",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "No pinned source directly states center of mass"
+      },
+      "uncertainty": null,
+      "unit": "m",
+      "value": null
+    }
+  ],
+  "schema_version": "platform-parameters-v1"
+}

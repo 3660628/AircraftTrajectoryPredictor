@@ -1,0 +1,37 @@
+{
+  "schema_version": "uas-sixdof-parameters-v1",
+  "model_id": "research_fixed_wing_v1",
+  "vehicle_type": "fixed_wing",
+  "provenance": {
+    "source": "synthetic-research-baseline/not-real-aircraft",
+    "sha256": "444419af5989b9afe58970df67f560084a63a150f357baf646b422700ddee3b7"
+  },
+  "units": "SI",
+  "frames": "ENU/FRD",
+  "valid_ranges": {
+    "altitude_m": [
+      -500,
+      10000
+    ]
+  },
+  "parameters": {
+    "mass_kg": 3.2,
+    "inertia_body_kg_m2": [
+      [
+        0.18,
+        0,
+        0
+      ],
+      [
+        0,
+        0.24,
+        0
+      ],
+      [
+        0,
+        0,
+        0.39
+      ]
+    ]
+  }
+}

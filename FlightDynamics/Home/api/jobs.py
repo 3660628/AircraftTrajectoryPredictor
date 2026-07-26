@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import queue
 import shutil
 import threading
@@ -10,6 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from Home.api.research import implementation_status, read_json, vv_report
 from Home.api.schemas import ErrorBody, JobResponse, JobState, SimulationOutput, SimulationRequest
 from Home.api.service import SimulationService
 from Home.security import ensure_private_directory, make_private_file
@@ -34,6 +36,7 @@ class _Job:
     error: ErrorBody | None = None
     cancel_requested: bool = False
     artifact_paths: dict[str, Path] = field(default_factory=dict)
+    implementation_status: dict | None = None
 
 
 class SerialJobManager:
@@ -43,6 +46,7 @@ class SerialJobManager:
         self._service = service
         self._root = ensure_private_directory(artifact_root, explicit=explicit_root)
         self._jobs: dict[str, _Job] = {}
+        self._load_persisted()
         self._lock = threading.RLock()
         self._queue: queue.Queue[str | None] = queue.Queue()
         self._worker = threading.Thread(target=self._work, name="trajectory-worker", daemon=True)
@@ -64,6 +68,7 @@ class SerialJobManager:
         job = _Job(uuid4().hex, request, now, now)
         with self._lock:
             self._jobs[job.id] = job
+            self._persist(job)
         self._queue.put(job.id)
         return self._view(job)
 
@@ -91,6 +96,7 @@ class SerialJobManager:
             if job.state == JobState.queued:
                 job.state = JobState.cancelled
                 job.updated_at = datetime.now(UTC)
+                self._persist(job)
             return self._view(job)
 
     def delete(self, job_id: str) -> None:
@@ -144,6 +150,7 @@ class SerialJobManager:
                 return
             job.state = JobState.running
             job.updated_at = datetime.now(UTC)
+            self._persist(job)
         try:
             artifact_dir = self._job_dir(job_id)
             output = self._service.simulate(job.request, artifact_dir)
@@ -161,6 +168,7 @@ class SerialJobManager:
                     else ErrorBody(code="simulation_failed", message=_safe_message(exc))
                 )
                 job.updated_at = datetime.now(UTC)
+                self._persist(job)
             return
         with self._lock:
             if job.cancel_requested:
@@ -168,9 +176,67 @@ class SerialJobManager:
                 shutil.rmtree(self._job_dir(job_id), ignore_errors=True)
             else:
                 job.output = output
+                job.implementation_status = implementation_status(job.request)
                 job.artifact_paths = self._resolve_artifacts(job_id, output)
                 job.state = JobState.succeeded
             job.updated_at = datetime.now(UTC)
+            self._persist(job)
+
+    def manifest(self, job_id: str) -> dict:
+        with self._lock:
+            job = self._require(job_id)
+            path = self._job_dir(job_id) / "manifest.json"
+            if job.state != JobState.succeeded or not path.is_file():
+                raise JobConflictError("run manifest is not available")
+            return read_json(path)
+
+    def report(self, job_id: str) -> dict:
+        with self._lock:
+            job = self._require(job_id)
+            if job.state != JobState.succeeded:
+                raise JobConflictError("validation report is not available")
+            path = self._job_dir(job_id) / "vv-report.json"
+            if not path.is_file():
+                report = vv_report(job_id, job.request, self.manifest(job_id))
+                path.write_text(json.dumps(report, sort_keys=True) + "\n", encoding="utf-8")
+                make_private_file(path)
+            return read_json(path)
+
+    def full_state_path(self, job_id: str) -> Path:
+        with self._lock:
+            job = self._require(job_id)
+            match = next((p for p in job.artifact_paths.values() if p.name.endswith(".uas-state.jsonl")), None)
+            if match is None:
+                raise JobNotFoundError("full state artifact not found")
+            return match
+
+    def _persist(self, job: _Job) -> None:
+        directory = self._job_dir(job.id)
+        directory.mkdir(parents=True, exist_ok=True)
+        payload = {"id": job.id, "request": job.request.model_dump(mode="json"), "created_at": job.created_at.isoformat(),
+                   "updated_at": job.updated_at.isoformat(), "state": job.state.value, "error": job.error.model_dump() if job.error else None,
+                   "output": job.output.model_dump(mode="json") if job.output else None, "implementation_status": job.implementation_status}
+        temporary = directory / ".job.json.tmp"
+        temporary.write_text(json.dumps(payload, sort_keys=True) + "\n")
+        temporary.replace(directory / "job.json")
+        make_private_file(directory / "job.json")
+
+    def _load_persisted(self) -> None:
+        for path in sorted(self._root.glob("*/job.json")):
+            try:
+                value = read_json(path)
+                state = JobState(value["state"])
+                request = SimulationRequest.model_validate(value["request"])
+                if state in (JobState.queued, JobState.running):
+                    state = JobState.failed
+                job = _Job(value["id"], request, datetime.fromisoformat(value["created_at"]), datetime.fromisoformat(value["updated_at"]), state=state,
+                           output=SimulationOutput.model_validate(value["output"]) if value.get("output") else None,
+                           error=ErrorBody.model_validate(value["error"]) if value.get("error") else None, implementation_status=value.get("implementation_status"))
+                if job.output:
+                    job.artifact_paths = self._resolve_artifacts(job.id, job.output)
+                self._jobs[job.id] = job
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
 
     def _resolve_artifacts(self, job_id: str, output: SimulationOutput) -> dict[str, Path]:
         root = self._job_dir(job_id)
@@ -194,6 +260,7 @@ class SerialJobManager:
             updated_at=job.updated_at,
             request=job.request,
             error=job.error,
+            implementation_status=job.implementation_status,
         )
 
 

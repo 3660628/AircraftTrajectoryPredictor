@@ -1,0 +1,23 @@
+{
+  "schema_version": "uas-model-card-v1",
+  "platform_id": "research_quadrotor_v1",
+  "name": "Research quadrotor six-DOF",
+  "experimental": true,
+  "claims": {
+    "runnable": "pass",
+    "formula": "not_run",
+    "model_consistency": "not_run",
+    "external_consistency": "not_run",
+    "observational": "insufficient",
+    "reality_accuracy": "insufficient"
+  },
+  "limitations": [
+    "Research use only; no certification claim.",
+    "Runnable or model consistency does not establish reality accuracy."
+  ],
+  "intended_use": [
+    "simulation",
+    "research",
+    "teaching"
+  ]
+}

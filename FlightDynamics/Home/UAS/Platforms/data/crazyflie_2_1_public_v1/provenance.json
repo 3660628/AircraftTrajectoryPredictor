@@ -1,0 +1,23 @@
+{
+  "platform_id": "crazyflie_2_1_public_v1",
+  "schema_version": "platform-parameters-provenance-v1",
+  "sources": [
+    {
+      "classification": "upstream-open-source",
+      "license": "GPL-3.0-only",
+      "receipt": "user-state:uas-public-data/crazyflie-firmware",
+      "revision": "581bc735360b172b967ff37b75569088c95f53af",
+      "source_id": "crazyflie-firmware",
+      "tree_digest": "e5684667f6c3694b1b7b8637443631e8cfad665ce776912aea6a5712fca85afd"
+    },
+    {
+      "classification": "manufacturer-public",
+      "license": "CC-BY-NC-SA-3.0",
+      "limitation": "Pinned README describes Crazyflie 1.0 only; it supplies provenance, not Crazyflie 2.1 numeric parameters.",
+      "receipt": "user-state:uas-public-data/crazyflie-electronics",
+      "revision": "5e8d0fcf343c9e1517c617a8fbd9576d63f45370",
+      "source_id": "crazyflie-electronics",
+      "tree_digest": "3b344a79da5cb3d81652ebab810545c1a18f67080c6e282a381b7339a7461f38"
+    }
+  ]
+}

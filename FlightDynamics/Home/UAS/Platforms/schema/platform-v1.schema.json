@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "uas-platform-v1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "platform_id",
+    "vehicle_family",
+    "vehicle_type",
+    "dynamics",
+    "model",
+    "experimental"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "uas-platform-v1"
+    },
+    "platform_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]+$"
+    },
+    "vehicle_family": {
+      "const": "uas"
+    },
+    "vehicle_type": {
+      "enum": [
+        "any",
+        "fixed-wing",
+        "multirotor"
+      ]
+    },
+    "dynamics": {
+      "enum": [
+        "point_mass_v1",
+        "six_dof_v1"
+      ]
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "model_id",
+        "implementation",
+        "capabilities"
+      ],
+      "properties": {
+        "model_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "trajectory",
+              "attitude",
+              "energy",
+              "sensors"
+            ]
+          },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "experimental": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

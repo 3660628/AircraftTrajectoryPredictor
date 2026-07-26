@@ -1,4 +1,6 @@
 import json
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -12,16 +14,24 @@ def _fake_repo(tmp_path: Path) -> Path:
     package = repo / "src" / "pyBADA"
     package.mkdir(parents=True)
     (package / "__init__.py").write_text("", encoding="utf-8")
-    common = """
+    common = r"""
 import os
 
 class FakePTF:
     def __init__(self, ac): self.ac = ac
-    def _data(self, phase, masses, altitudes, delta):
-        return [[phase, altitude, delta, *masses] for altitude in altitudes]
-    def PTF_cruise(self, masses, altitudes, delta): return self._data("cruise", masses, altitudes, delta)
-    def PTF_climb(self, masses, altitudes, delta): return self._data("climb", masses, altitudes, delta)
-    def PTF_descent(self, masses, altitudes, delta): return self._data("descent", masses, altitudes, delta)
+    def _series(self, phase, altitudes):
+        count = len(altitudes)
+        if phase == "cruise": data = [[250.0 + i for i in range(count)], [10.0] * count, [11.0] * count, [12.0] * count]
+        elif phase == "climb": data = [[240.0 + i for i in range(count)], [1200.0] * count, [1100.0] * count, [1000.0] * count, [14.0] * count]
+        else: data = [[230.0 + i for i in range(count)], [900.0] * count, [8.0] * count]
+        if self.ac.ICAO == "WIDTH" and phase == "climb": data.pop()
+        if self.ac.ICAO == "NAN" and phase == "cruise": data[0][0] = float("nan")
+        if self.ac.ICAO == "NULL" and phase == "cruise": data[1][0] = None
+        if self.ac.ICAO == "LENGTH" and phase == "descent": data[0].pop()
+        return data
+    def PTF_cruise(self, masses, altitudes, delta): return self._series("cruise", altitudes)
+    def PTF_climb(self, masses, altitudes, delta): return self._series("climb", altitudes)
+    def PTF_descent(self, masses, altitudes, delta): return self._series("descent", altitudes)
 
 class FakeAircraft:
     def __init__(self, badaVersion, acName):
@@ -30,74 +40,145 @@ class FakeAircraft:
         self.MREF = 64000.0; self.hmo = 39000.0; self.S = 122.6
         self.engineType = os.environ.get("PYBADA_TEST_SECRET", "JET")
         self.mass = {"minimum": 40000.0, "reference": 64000.0, "maximum": 77000.0}
+        if acName == "MASS": self.mass["maximum"] = 30000.0
         self.PTF = FakePTF(self)
 """
-    (package / "bada3.py").write_text(common + "\nBada3Aircraft = FakeAircraft\nPTF = FakePTF\n", encoding="utf-8")
+    (package / "bada3.py").write_text(
+        common + "\nBada3Aircraft = FakeAircraft\nPTF = FakePTF\n", encoding="utf-8"
+    )
     dummy = "class Dummy:\n    def __init__(self, badaVersion, acName):\n        self.BADAVersion=badaVersion; self.BADAFamilyName='DUMMY'; self.mass={'minimum':1.0,'reference':2.0,'maximum':3.0}\n"
     (package / "bada4.py").write_text(dummy + "Bada4Aircraft=Dummy\n", encoding="utf-8")
     (package / "badaH.py").write_text(dummy + "BadaHAircraft=Dummy\n", encoding="utf-8")
     evidence = repo / "data" / "A320.PTF"
     evidence.parent.mkdir()
-    evidence.write_text("opaque external table", encoding="utf-8")
+    evidence.write_text("invented fake table marker", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+         "commit", "-qm", "fake reference"], check=True
+    )
     return repo
 
 
-def test_fake_oracle_isolated_json_catalog_and_ptf(tmp_path):
+def _query(repo: Path, aircraft: str = "A320", altitudes: list[float] | None = None):
+    return query_pybada_reference(
+        repo, family="BADA3", version="bada_316", aircraft=aircraft,
+        altitudes_ft=altitudes or [0, 10000], delta_temp_k=5,
+    )
+
+
+def test_fake_oracle_emits_versioned_named_record_contract(tmp_path):
     repo = _fake_repo(tmp_path)
-    result = query_pybada_reference(repo, family="BADA3", version="bada_316",
-                                    aircraft="A320", altitudes_ft=[0, 10000], delta_temp_k=5)
-    assert result["catalog"]["BADA3"]["versions"]["bada_316"]["coverage"] == "complete"
-    assert result["catalog"]["BADA4"]["versions"]["DUMMY"]["coverage"] == "dummy-only"
-    assert result["static"]["icao"] == "A320"
+    result = _query(repo)
+
+    assert result["schema_version"] == 2
     assert result["mass_points_kg"] == [48000.0, 64000.0, 77000.0]
-    assert set(result["ptf"]) == {"cruise", "climb", "descent"}
-    assert result["ptf"]["climb"]["series"][1][:3] == ["climb", 10000.0, 5.0]
+    climb = result["ptf"]["climb"]
+    assert climb["records"][1] == {
+        "altitude_ft": 10000.0, "tas_kt": 241.0, "vertical_rate_low_fpm": 1200.0,
+        "vertical_rate_nominal_fpm": 1100.0, "vertical_rate_high_fpm": 1000.0,
+        "fuel_flow_nominal_kg_min": 14.0,
+    }
+    assert climb["units"]["vertical_rate_nominal_fpm"] == "ft/min"
+    assert "series" not in climb
     assert result["classification"].endswith("not-ground-truth")
-    assert result["license_provenance"]["license"] == "EUPL-1.2"
-    assert result["source"]["data_version"] == "bada_316"
+    assert result["cross_version_not_ground_truth"] is True
+    source = result["source"]
+    assert source["reference_family"] == "BADA3"
+    assert source["reference_version"] == source["reported_data_version"] == "bada_316"
+    assert len(source["repository_git_commit"]) == 40
     evidence = result["file_evidence"]
     assert evidence[0]["path"] == "data/A320.PTF" and not evidence[0]["contents_consumed"]
-    assert "opaque external table" not in json.dumps(result)
+    assert "invented fake table marker" not in json.dumps(result)
+
+
+def test_descent_vertical_rate_is_signed_and_source_convention_recorded(tmp_path):
+    descent = _query(_fake_repo(tmp_path))["ptf"]["descent"]
+
+    assert descent["records"][0]["vertical_rate_fpm"] == -900.0
+    assert "positive source values are negated" in descent["vertical_rate_convention"]["source"]
+
+
+@pytest.mark.parametrize(
+    ("aircraft", "message"),
+    [("WIDTH", "row width"), ("NAN", "non-finite"), ("LENGTH", "values; expected"),
+     ("MASS", "mass points")],
+)
+def test_malformed_oracle_output_is_rejected(tmp_path, aircraft, message):
+    with pytest.raises(PyBADAReferenceError, match=message):
+        _query(_fake_repo(tmp_path), aircraft=aircraft)
+
+
+def test_declared_nullable_field_accepts_null(tmp_path):
+    cruise = _query(_fake_repo(tmp_path), aircraft="NULL")["ptf"]["cruise"]
+    assert cruise["records"][0]["fuel_flow_low_kg_min"] is None
+    assert "fuel_flow_low_kg_min" in cruise["nullable_fields"]
+
+
+@pytest.mark.parametrize("altitudes", [[10000, 0], [0, 0]])
+def test_altitudes_must_be_strictly_increasing(tmp_path, altitudes):
+    with pytest.raises(ValueError, match="strictly increasing"):
+        _query(_fake_repo(tmp_path), altitudes=altitudes)
 
 
 def test_oracle_does_not_inherit_secret_environment_variable(tmp_path, monkeypatch):
     repo = _fake_repo(tmp_path)
     monkeypatch.setenv("PYBADA_TEST_SECRET", "must-not-reach-worker")
 
-    result = query_pybada_reference(repo, family="BADA3", version="bada_316",
-                                    aircraft="A320", altitudes_ft=[0])
-
-    assert result["static"]["engine_type"] == "JET"
+    assert _query(repo)["static"]["engine_type"] == "JET"
 
 
 @pytest.mark.parametrize("family", ["BADA4", "BADAH"])
 def test_dummy_only_families_reject_real_aircraft(tmp_path, family):
     repo = _fake_repo(tmp_path)
     with pytest.raises(PyBADAReferenceError, match="DUMMY only"):
-        query_pybada_reference(repo, family=family, version="4.3", aircraft="A320",
-                                altitudes_ft=[0])
-    result = query_pybada_reference(repo, family=family, version="DUMMY", aircraft="DUMMY",
-                                    altitudes_ft=[0])
+        query_pybada_reference(
+            repo, family=family, version="4.3", aircraft="A320", altitudes_ft=[0]
+        )
+    result = query_pybada_reference(
+        repo, family=family, version="DUMMY", aircraft="DUMMY", altitudes_ft=[0]
+    )
     assert result["ptf"] == {}
 
 
-def test_cli_writes_strict_json_atomically(tmp_path):
+def test_cli_uses_environment_default_and_writes_strict_json(tmp_path, monkeypatch):
     repo = _fake_repo(tmp_path)
     output = tmp_path / "out" / "report.json"
-    assert main(["--reference-repo", str(repo), "--family", "BADA3", "--version", "bada_316",
-                 "--aircraft", "A320", "--altitudes-ft", "0,10000", "--delta-temp-k", "5",
-                 "--output", str(output)]) == 0
+    monkeypatch.setenv("PYBADA_REFERENCE_REPO", str(repo))
+    assert main([
+        "--family", "BADA3", "--version", "bada_316", "--aircraft", "A320",
+        "--altitudes-ft", "0,10000", "--delta-temp-k", "5", "--output", str(output),
+    ]) == 0
     text = output.read_text(encoding="utf-8")
-    assert "NaN" not in text and json.loads(text)["request"]["altitudes_ft"] == [0.0, 10000.0]
+    assert "NaN" not in text
+    assert json.loads(text)["ptf"]["cruise"]["records"][1]["altitude_ft"] == 10000.0
 
 
-LOCAL_REPO = Path("FlightDynamics/Home/Bada381DataFiles/PyBADAReference/repository")
+LOCAL_REPO = Path(os.environ.get(
+    "PYBADA_REFERENCE_REPO", "FlightDynamics/Home/Bada381DataFiles/PyBADAReference/repository"
+))
 
 
-@pytest.mark.skipif(not (LOCAL_REPO / "src" / "pyBADA").is_dir(),
-                    reason="ignored local pyBADA reference checkout is unavailable")
+def _require_or_skip_reference(repo: Path) -> None:
+    if (repo / "src" / "pyBADA").is_dir():
+        return
+    if os.environ.get("ATP_REQUIRE_PYBADA_REFERENCE"):
+        pytest.fail("ATP_REQUIRE_PYBADA_REFERENCE is set but pyBADA reference checkout is unavailable")
+    pytest.skip("optional pyBADA reference checkout is unavailable")
+
+
+def test_required_reference_checkout_fails_instead_of_skipping(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATP_REQUIRE_PYBADA_REFERENCE", "1")
+    with pytest.raises(pytest.fail.Exception, match="ATP_REQUIRE_PYBADA_REFERENCE"):
+        _require_or_skip_reference(tmp_path / "missing-reference")
+
+
 def test_optional_local_pybada_integration():
-    result = query_pybada_reference(LOCAL_REPO, family="BADA3", version="bada_316",
-                                    aircraft="A320", altitudes_ft=[0, 10000], delta_temp_k=0)
+    _require_or_skip_reference(LOCAL_REPO)
+    result = query_pybada_reference(
+        LOCAL_REPO, family="BADA3", version="bada_316", aircraft="A320",
+        altitudes_ft=[0, 10000], delta_temp_k=0,
+    )
     assert result["static"]["icao"] == "A320"
-    assert result["ptf"]["cruise"]["series"]
+    assert result["ptf"]["cruise"]["records"]

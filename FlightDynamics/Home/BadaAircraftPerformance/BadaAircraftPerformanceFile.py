@@ -80,6 +80,24 @@ class AircraftPerformance(object):
         if self.exists():
             self.read()
 
+    @classmethod
+    def from_source_text(cls, source_text, logical_source_name):
+        if not isinstance(source_text, str):
+            raise TypeError("source_text must be str")
+        if not isinstance(logical_source_name, str) or not logical_source_name:
+            raise ValueError("logical_source_name must be a non-empty string")
+        performance = cls.__new__(cls)
+        performance.className = cls.__name__
+        performance.filePath = logical_source_name
+        performance.dataLines = {}
+        dataLineIndex = 0
+        for line in source_text.splitlines():
+            line = line.strip()
+            if str(line).startswith('CD'):
+                performance.dataLines[dataLineIndex] = line.strip()
+                dataLineIndex += 1
+        return performance
+
     def exists(self):
         if os.path.isfile(self.filePath):
             #print self.className + ' : Performance file= ' + self.filePath + " exists"

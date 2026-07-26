@@ -1,0 +1,18 @@
+{
+  "body_frame": "FRD",
+  "components": [
+    "platform.json",
+    "rigid_body.json",
+    "geometry.json",
+    "aerodynamics.json",
+    "propulsion.json",
+    "battery.json",
+    "controller.json",
+    "sensors.json"
+  ],
+  "platform_id": "crazyflie_2_1_public_v1",
+  "provenance": "provenance.json",
+  "schema_version": "platform-parameter-package-v1",
+  "units": "SI",
+  "world_frame": "ENU"
+}

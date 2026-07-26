@@ -194,12 +194,23 @@ class BadaAircraftDatabase(object):
         return ''
 
 
+    def getAircraftAirlineProcedureFile(self, aircraftICAOcode):
+        """Return only the APF paired beside the selected OPF; never search elsewhere."""
+        opf_path = self.getAircraftPerformanceFile(aircraftICAOcode)
+        if not opf_path:
+            return ''
+        root = Path(self.aircraftFilesFolder).resolve()
+        apf_path = Path(opf_path).with_suffix(".APF").resolve()
+        if not apf_path.is_relative_to(root):
+            raise AircraftDataError(f"APF path escapes configured BADA directory: {apf_path}")
+        return os.fspath(apf_path)
+
+
     def aircraftPerformanceFileExists(self, aircraftICAOcode):
         ''' checks that the performance file OPF exists in its specific folder '''
         aircraftICAOcode = str(aircraftICAOcode).upper()
         if aircraftICAOcode in self.aircraftDict:
             print(self.className + ': aircraft= {0} - found in database'.format(aircraftICAOcode))
-            ac = self.aircraftDict[aircraftICAOcode]
             filePath = self.getAircraftPerformanceFile(aircraftICAOcode)
             print(self.className + ': aircraft= {0} - OPF file= {1} - exists= {2}'.format(aircraftICAOcode,
                                                                                           filePath,

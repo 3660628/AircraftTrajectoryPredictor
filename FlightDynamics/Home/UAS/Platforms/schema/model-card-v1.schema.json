@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "uas-model-card-v1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "platform_id",
+    "name",
+    "experimental",
+    "claims",
+    "limitations",
+    "intended_use"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "uas-model-card-v1"
+    },
+    "platform_id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "experimental": {
+      "type": "boolean"
+    },
+    "claims": {
+      "type": "object",
+      "required": [
+        "runnable",
+        "formula",
+        "model_consistency",
+        "external_consistency",
+        "observational",
+        "reality_accuracy"
+      ],
+      "properties": {
+        "runnable": {
+          "enum": [
+            "pass",
+            "fail",
+            "not_run",
+            "insufficient"
+          ]
+        },
+        "formula": {
+          "enum": [
+            "pass",
+            "fail",
+            "not_run",
+            "insufficient"
+          ]
+        },
+        "model_consistency": {
+          "enum": [
+            "pass",
+            "fail",
+            "not_run",
+            "insufficient"
+          ]
+        },
+        "external_consistency": {
+          "enum": [
+            "pass",
+            "fail",
+            "not_run",
+            "insufficient"
+          ]
+        },
+        "observational": {
+          "enum": [
+            "pass",
+            "fail",
+            "not_run",
+            "insufficient"
+          ]
+        },
+        "reality_accuracy": {
+          "enum": [
+            "pass",
+            "fail",
+            "not_run",
+            "insufficient"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "intended_use": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

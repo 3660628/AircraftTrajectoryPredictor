@@ -53,19 +53,15 @@ The great circles are the geodesics of the sphere.
 import math
 import time
 
+from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BadaAircraftDatabase
+from Home.BadaAircraftPerformance.BadaAircraftFile import BadaAircraft
+from Home.Environment.AirportDatabaseFile import AirportsDatabase
 from Home.Environment.Atmosphere import Atmosphere
 from Home.Environment.Earth import Earth
 from Home.Environment.GroundSpeedWind import GroundSpeed, StillAirWindField
-
 from Home.Environment.WayPointsDatabaseFile import WayPointsDatabase
-from Home.Environment.AirportDatabaseFile import  AirportsDatabase
-
-from Home.Guidance.WayPointFile import WayPoint
-
-from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BadaAircraftDatabase
-from Home.BadaAircraftPerformance.BadaAircraftFile import BadaAircraft
-
 from Home.Guidance.GraphFile import Graph
+from Home.Guidance.WayPointFile import WayPoint
 
 EarthMeanRadiusMeters = 6378135.0 # earth’s radius in meters
 Meter2Feet = 3.2808399 # one meter approx == 3 feet (3 feet 3⅜ inches)
@@ -153,7 +149,8 @@ class GreatCircleRoute(Graph):
                            distanceStillToFlyMeters,
                            distanceToLastFixMeters):
         ''' internally modified '''
-        initialDeltaTimeSeconds = deltaTimeSeconds
+        if deltaTimeSeconds <= 0.0:
+            raise ValueError("deltaTimeSeconds must be positive")
         '''
         build the great circle
         '''
@@ -187,18 +184,12 @@ class GreatCircleRoute(Graph):
 
         intermediateWayPoint = self.initialWayPoint
         altitudeMeanSeaLevelMeters = intermediateWayPoint.getAltitudeMeanSeaLevelMeters()
-        while ((endOfSimulation == False) and (overflownDistanceMeters < distanceMeters)):
+        while not endOfSimulation and overflownDistanceMeters < distanceMeters:
 
             ''' initialization of the loop '''
             if index == 0:
                 print(self.className + ': initial way-point= {0}'.format(self.initialWayPoint))
                 intermediateWayPoint = self.initialWayPoint
-
-            if self.aircraft.isCruiseSpeedReached():
-                ''' speed up the computation => step = 10 seconds '''
-                deltaTimeSeconds = 10.0
-            else:
-                deltaTimeSeconds = initialDeltaTimeSeconds
 
             remainingDistanceMeters = distanceMeters - overflownDistanceMeters
             currentSpeedMetersSecond = self.aircraft.getCurrentTrueAirSpeedMetersSecond()
@@ -221,7 +212,8 @@ class GreatCircleRoute(Graph):
                                                                     distanceToLastFixMeters = distanceToLastFixMeters,
                                                                     wind = wind,
                                                                     targetTrackDegrees = targetTrackDegrees,
-                                                                    maximumGroundDistanceMeters = remainingDistanceMeters)
+                                                                    maximumGroundDistanceMeters = remainingDistanceMeters,
+                                                                    boundaryEventId = "guidance.leg-distance-boundary")
             #print self.className + ': True AirSpeed= ' + str(trueAirSpeedMetersSecond) + ' meters/second'
             effectiveDeltaTimeSeconds = getattr(
                 self.aircraft, "lastFlyDeltaTimeSeconds", deltaTimeSeconds)
@@ -337,7 +329,7 @@ if __name__ == '__main__':
 
     print('====================  airport database ==================== '+ time.strftime("%c"))
     airportsDB = AirportsDatabase()
-    assert not(airportsDB is None)
+    assert airportsDB is not None
 
     wayPointsDb = WayPointsDatabase()
     assert (wayPointsDb.read())

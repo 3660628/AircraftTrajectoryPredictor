@@ -1,0 +1,50 @@
+{
+  "classification": "project-regression-not-ground-truth",
+  "data": {
+    "frame": "local-ENU",
+    "kind": "synthetic",
+    "licensed_data": false
+  },
+  "events": [
+    {
+      "id": "mission_complete",
+      "time_s": 5.0
+    }
+  ],
+  "metrics": {
+    "completed": true,
+    "distance_m": 40.0,
+    "elapsed_s": 5.0,
+    "energy_j": 1008.0532797240851,
+    "final_altitude_m": 20.00012542773038,
+    "final_soc": 0.9939955624853677,
+    "sample_count": 6
+  },
+  "model": {
+    "degrees_of_freedom": 3,
+    "dynamics": "point_mass_v1",
+    "family": "uas"
+  },
+  "numerics": {
+    "maximum_duration_s": 10.0,
+    "time_step_s": 1.0
+  },
+  "provenance": {
+    "deterministic": true,
+    "generator": "Home.Validation.baseline",
+    "generator_version": 1
+  },
+  "scenario": {
+    "id": "uas-point-mass-v1",
+    "seed": 0,
+    "vehicle_type": "multirotor",
+    "waypoints_enu_m": [
+      [
+        40.0,
+        0.0,
+        20.0
+      ]
+    ]
+  },
+  "schema_version": 1
+}

@@ -42,7 +42,14 @@ def _time_seconds(values):
     return np.asarray(values, dtype=float), None
 
 
-def normalize_cf_dataset(dataset) -> WeatherDataset:
+def normalize_cf_dataset(
+    dataset,
+    *,
+    dataset_key=None,
+    parent_digest=None,
+    importer_recipe="cf-normalize",
+    importer_version="1",
+) -> WeatherDataset:
     """Normalize an xarray-compatible CF dataset without importing xarray here."""
     names = {key: _find(dataset, values, key.upper()[0]) for key, values in _COORDINATES.items()}
     u_name = _find(dataset, _VARIABLES["u"], "U")
@@ -88,4 +95,12 @@ def normalize_cf_dataset(dataset) -> WeatherDataset:
             raise ValueError(f"duplicate values in normalized {order[dimension]} coordinate")
         axes[dimension] = axis
         arrays = [np.take(array, indices, axis=dimension) for array in arrays]
-    return WeatherDataset(*axes, *arrays, referenceTime=reference)
+    return WeatherDataset(
+        *axes,
+        *arrays,
+        referenceTime=reference,
+        datasetKey=dataset_key,
+        parentDigest=parent_digest,
+        importerRecipe=importer_recipe,
+        importerVersion=importer_version,
+    )

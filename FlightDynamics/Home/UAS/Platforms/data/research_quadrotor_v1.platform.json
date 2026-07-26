@@ -1,0 +1,18 @@
+{
+  "schema_version": "uas-platform-v1",
+  "platform_id": "research_quadrotor_v1",
+  "vehicle_family": "uas",
+  "vehicle_type": "multirotor",
+  "dynamics": "six_dof_v1",
+  "model": {
+    "model_id": "research_quadrotor_v1",
+    "implementation": "six_dof_v1",
+    "capabilities": [
+      "trajectory",
+      "attitude",
+      "energy",
+      "sensors"
+    ]
+  },
+  "experimental": true
+}

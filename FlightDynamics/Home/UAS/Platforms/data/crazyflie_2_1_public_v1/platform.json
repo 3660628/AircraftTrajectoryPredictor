@@ -1,0 +1,82 @@
+{
+  "component": "platform",
+  "platform_id": "crazyflie_2_1_public_v1",
+  "records": [
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": true,
+        "reason": "selected for effective configuration"
+      },
+      "record_id": "platform.units",
+      "source": {
+        "classification": "engineering-assumption",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "assumption",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Simulation unit-system declaration, not a manufacturer property"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": "SI"
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": true,
+        "reason": "selected for effective configuration"
+      },
+      "record_id": "platform.world_frame",
+      "source": {
+        "classification": "engineering-assumption",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "assumption",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Simulation world-frame convention"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": "ENU"
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": true,
+        "reason": "selected for effective configuration"
+      },
+      "record_id": "platform.body_frame",
+      "source": {
+        "classification": "engineering-assumption",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "assumption",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Simulation body-frame convention"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": "FRD"
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": true,
+        "reason": "selected for effective configuration"
+      },
+      "record_id": "platform.firmware_target",
+      "source": {
+        "classification": "upstream-open-source",
+        "digest": "03077669f22903870b938dd5d4d26f840b118ced564f3333be306597c03b6c70",
+        "locator": "line:1 CONFIG_PLATFORM_CF2=y",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "configs/cf2_defconfig"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": "CF2"
+    }
+  ],
+  "schema_version": "platform-parameters-v1"
+}

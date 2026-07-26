@@ -1,0 +1,45 @@
+{
+  "component": "aerodynamics",
+  "platform_id": "crazyflie_2_1_public_v1",
+  "records": [
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "aerodynamics.body_area_frd_m2",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Required electric-plant parameter lacks pinned observational evidence"
+      },
+      "uncertainty": null,
+      "unit": "m^2",
+      "value": null
+    },
+    {
+      "bounds": null,
+      "effective": {
+        "enabled": false,
+        "reason": "missing evidence; explicit calibration required"
+      },
+      "record_id": "aerodynamics.body_drag_coefficients",
+      "source": {
+        "classification": "calibration-required",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "locator": "missing-parameter",
+        "parent_digest": "581bc735360b172b967ff37b75569088c95f53af",
+        "path": "provenance.json",
+        "reason": "Required electric-plant parameter lacks pinned observational evidence"
+      },
+      "uncertainty": null,
+      "unit": "1",
+      "value": null
+    }
+  ],
+  "schema_version": "platform-parameters-v1"
+}

@@ -27,8 +27,10 @@ Created on 12 octobre 2014
 '''
 
 from Home.BadaAircraftPerformance.BadaAircraftConfigurationFile import AircraftConfiguration
+from Home.Guidance.SimulationResultFile import TrajectorySample
 from Home.Guidance.SpeedScheduleFile import SpeedSchedule
 from Home.Guidance.WayPointFile import WayPoint
+from Home.Simulation.atomic import Event, StepDiagnostics, StepInput, StepProposal, Termination
 
 
 class BadaAircraft(AircraftConfiguration):
@@ -48,18 +50,28 @@ class BadaAircraft(AircraftConfiguration):
                  atmosphere,
                  earth,
                  speedSchedule=None,
-                 parameterSet=None):
+                 parameterSet=None,
+                 physics_config=None):
 
         self.className = self.__class__.__name__
         ICAOcode = str(ICAOcode).upper()
         self.ICAOcode = ICAOcode
         self.aircraftFullName = aircraftFullName
+        from Home.Simulation.physics import PhysicsConfig
+        self.physics_config = physics_config or PhysicsConfig()
+        if not isinstance(self.physics_config, PhysicsConfig):
+            raise TypeError("physics_config must be a PhysicsConfig")
+        self.physics_mode = self.physics_config.mode
+        self.physics_implementation = self.physics_config.implementation
 
         ''' initialize the mother class aircraftConfiguration => is the Chef-d-orchestre '''
         AircraftConfiguration.__init__(self, badaPerformanceFilePath, ICAOcode , atmosphere, earth)
         self.speedSchedule = speedSchedule
         if parameterSet is not None:
             self.parameterSet = parameterSet
+        self.canonicalTrajectorySamples = []
+        self.lastStepProposal = None
+        self.lastTerminationReason = None
 
 
     def getWakeTurbulenceCategory(self):
@@ -101,34 +113,10 @@ class BadaAircraft(AircraftConfiguration):
         difference = target - current
         return current + max(-maximumChange, min(maximumChange, difference))
 
-    def _applyConstraintTargets(self, deltaTimeSeconds, initialSpeed, initialAltitude):
-        """Compatibility wrapper for the former post-step constraint hook."""
-        history = self.StateVector.aircraftStateHistory
-        if not history:
-            return
-        values = list(history[-1].values())[0]
-        targetSpeed = getattr(self, "constraintTargetTrueAirSpeedMetersSecond", None)
-        targetMach = getattr(self, "constraintTargetMach", None)
-        if targetMach is not None:
-            targetSpeed = targetMach * self.atmosphere.getSpeedOfSoundMetersPerSecond(values[0])
-        if targetSpeed is not None:
-            values[1] = self._approachTarget(
-                initialSpeed, targetSpeed, self.maximumConstraintAcceleration * deltaTimeSeconds)
-        targetAltitude = getattr(self, "constraintTargetAltitudeMeters", None)
-        if targetAltitude is not None:
-            values[0] = self._approachTarget(
-                initialAltitude, targetAltitude,
-                self.maximumConstraintVerticalSpeed * deltaTimeSeconds)
-
-    def _applyPreStepTargets(self, deltaTimeSeconds):
-        """Resolve guidance against the step-start state, before integration."""
-        history = self.StateVector.aircraftStateHistory
-        if not history:
-            return
-        values = list(history[-1].values())[0]
-        initialSpeed, initialAltitude = values[1], values[0]
+    def _resolveStepTargets(self, deltaTimeSeconds, initialSpeed, initialAltitude):
+        """Resolve commands without mutating the committed state history."""
         targetSpeed = None
-        if self.speedSchedule is not None:
+        if getattr(self, "speedSchedule", None) is not None:
             targetSpeed = self.speedSchedule.target_true_air_speed(
                 self.aircraftCurrentConfiguration, initialAltitude, self.atmosphere)
         constraintSpeed = getattr(self, "constraintTargetTrueAirSpeedMetersSecond", None)
@@ -138,14 +126,26 @@ class BadaAircraft(AircraftConfiguration):
                 initialAltitude)
         if constraintSpeed is not None:
             targetSpeed = constraintSpeed
-        if targetSpeed is not None:
-            values[1] = self._approachTarget(
-                initialSpeed, targetSpeed, self.maximumConstraintAcceleration * deltaTimeSeconds)
         targetAltitude = getattr(self, "constraintTargetAltitudeMeters", None)
-        if targetAltitude is not None:
-            values[0] = self._approachTarget(
-                initialAltitude, targetAltitude,
-                self.maximumConstraintVerticalSpeed * deltaTimeSeconds)
+        resolvedSpeed = (self._approachTarget(
+            initialSpeed, targetSpeed, self.maximumConstraintAcceleration * deltaTimeSeconds)
+            if targetSpeed is not None else None)
+        resolvedAltitude = (self._approachTarget(
+            initialAltitude, targetAltitude,
+            self.maximumConstraintVerticalSpeed * deltaTimeSeconds)
+            if targetAltitude is not None else None)
+        return resolvedSpeed, resolvedAltitude
+
+    def _applyConstraintTargets(self, deltaTimeSeconds, initialSpeed, initialAltitude):
+        """Deprecated compatibility hook; committed history is intentionally immutable."""
+        return self._resolveStepTargets(deltaTimeSeconds, initialSpeed, initialAltitude)
+
+    def _applyPreStepTargets(self, deltaTimeSeconds):
+        """Deprecated compatibility hook; guidance is now part of :class:`StepInput`."""
+        if not self.StateVector.aircraftStateHistory:
+            return None, None
+        values = tuple(next(iter(self.StateVector.aircraftStateHistory[-1].values())))
+        return self._resolveStepTargets(deltaTimeSeconds, values[1], values[0])
 
     def setSpeedSchedule(self, speedSchedule):
         if speedSchedule is not None and not isinstance(speedSchedule, SpeedSchedule):
@@ -175,73 +175,409 @@ class BadaAircraft(AircraftConfiguration):
         return self.groundMovement.getLandingLengthMeters()
 
 
-    def fly(self, elapsedTimeSeconds,
-            deltaTimeSeconds,
-            distanceStillToFlyMeters,
-            currentPosition,
-            distanceToLastFixMeters,
-            bankAngleDegrees=0.0,
-            wind=None,
-            targetTrackDegrees=None,
-            maximumGroundDistanceMeters=None):
-        '''
-        main aircraft entry point : computes for a delta time
-        1) the ground distance flown (hence needs a ground speed)
-        Needs = ground speed => obtained from TAS and Wind speed
-        2) the delta increase - decrease in altitude
-
-        '''
-        assert (isinstance(currentPosition, WayPoint))
-        effectiveDeltaTimeSeconds = deltaTimeSeconds
+    def _fly_legacy(self, elapsedTimeSeconds, deltaTimeSeconds,
+            distanceStillToFlyMeters, currentPosition, distanceToLastFixMeters,
+            bankAngleDegrees=0.0, wind=None, targetTrackDegrees=None,
+            airHeadingDegrees=None, maximumGroundDistanceMeters=None,
+            boundaryEventId=None, stepEndEventId=None):
+        """Preview, validate, and atomically commit one legacy BADA step."""
+        assert isinstance(currentPosition, WayPoint)
+        history = self.StateVector.aircraftStateHistory
+        if not history:
+            raise ValueError("aircraft state must be initialized before fly")
+        initial = tuple(next(iter(history[-1].values())))
+        effective_dt = float(deltaTimeSeconds)
+        initial_ground = None
+        if wind is not None:
+            from Home.Environment.GroundSpeedWind import GroundSpeed
+            if airHeadingDegrees is not None:
+                initial_ground = GroundSpeed(wind).solve(initial[1], airHeadingDegrees)
+            elif targetTrackDegrees is not None:
+                initial_ground = GroundSpeed(wind).solveForTrack(initial[1], targetTrackDegrees)
         if maximumGroundDistanceMeters is not None:
             if maximumGroundDistanceMeters < 0.0:
                 raise ValueError("maximum ground distance must be non-negative")
-            import copy
-            def predicted_distance(candidateTimeSeconds):
-                trial = copy.deepcopy(self)
-                return trial.fly(
-                    elapsedTimeSeconds, candidateTimeSeconds, distanceStillToFlyMeters,
-                    currentPosition, distanceToLastFixMeters, bankAngleDegrees, wind,
-                    targetTrackDegrees, None)[1]
-            if predicted_distance(effectiveDeltaTimeSeconds) > maximumGroundDistanceMeters:
-                lower, upper = 0.0, effectiveDeltaTimeSeconds
-                for _ in range(40):
-                    midpoint = 0.5 * (lower + upper)
-                    if predicted_distance(midpoint) <= maximumGroundDistanceMeters:
-                        lower = midpoint
-                    else:
-                        upper = midpoint
-                effectiveDeltaTimeSeconds = lower
-        self.lastFlyDeltaTimeSeconds = effectiveDeltaTimeSeconds
-        self._applyPreStepTargets(effectiveDeltaTimeSeconds)
-        aircraftMassKilograms = self.aircraftMass.getCurrentMassKilograms()
-        endOfSimulation, deltaDistanceMeters , altitudeMeters = super(BadaAircraft, self).fly(elapsedTimeSeconds,
-                                                                               effectiveDeltaTimeSeconds,
-                                                                               aircraftMassKilograms,
-                                                                               distanceStillToFlyMeters,
-                                                                               currentPosition,
-                                                                               distanceToLastFixMeters,
-                                                                               bankAngleDegrees)
-        altitudeMeters = self.getCurrentAltitudeSeaLevelMeters()
+            ground_speed = (initial_ground.groundSpeedMetersPerSecond
+                            if initial_ground is not None else max(initial[1], 1.0e-12))
+            effective_dt = min(effective_dt, maximumGroundDistanceMeters / ground_speed)
+        if effective_dt <= 0.0:
+            raise ValueError("effective step duration must be positive")
+        target_speed, target_altitude = self._resolveStepTargets(
+            effective_dt, initial[1], initial[0])
+        step_input = StepInput(
+            elapsed_time_seconds=elapsedTimeSeconds, requested_dt=deltaTimeSeconds,
+            latitude_degrees=currentPosition.getLatitudeDegrees(),
+            longitude_degrees=currentPosition.getLongitudeDegrees(),
+            altitude_meters=initial[0], true_air_speed_mps=initial[1],
+            mass_kg=self.aircraftMass.getCurrentMassKilograms(),
+            phase=self.aircraftCurrentConfiguration,
+            target_true_air_speed_mps=target_speed, target_altitude_meters=target_altitude,
+            target_track_degrees=targetTrackDegrees)
+        phase_before = self.aircraftCurrentConfiguration
+        scalar_snapshot = {key: value for key, value in self.__dict__.items()
+                           if isinstance(value, (str, int, float, bool, type(None)))}
+        history_length = len(history)
+        mass_before = self.aircraftMass.getCurrentMassKilograms()
+        canonical_samples = getattr(self, "canonicalTrajectorySamples", None)
+        if canonical_samples is None:
+            canonical_samples = []
+            self.canonicalTrajectorySamples = canonical_samples
+        samples_length = len(canonical_samples)
+        energy_mode = getattr(self.energyShareFactor, "currentSpeedConfiguration", None)
+        try:
+            end, distance, altitude = super(BadaAircraft, self).fly(
+                elapsedTimeSeconds, effective_dt, mass_before, distanceStillToFlyMeters,
+                currentPosition, distanceToLastFixMeters, bankAngleDegrees)
+            if len(history) != history_length + 1:
+                raise RuntimeError("legacy integrator must propose exactly one state")
+            candidate = history[-1]
+            values = next(iter(candidate.values()))
+            if target_speed is not None:
+                values[1] = target_speed
+            if target_altitude is not None:
+                values[0] = target_altitude
+            altitude = values[0]
+            solution = None
+            if wind is not None:
+                from Home.Environment.GroundSpeedWind import GroundSpeed
+                if airHeadingDegrees is not None:
+                    solution = GroundSpeed(wind).solve(values[1], airHeadingDegrees)
+                elif targetTrackDegrees is not None:
+                    solution = GroundSpeed(wind).solveForTrack(values[1], targetTrackDegrees)
+                if solution is not None:
+                    distance = solution.groundSpeedMetersPerSecond * effective_dt
+                    values[2] = initial[2] + distance
+            if maximumGroundDistanceMeters is not None and distance > maximumGroundDistanceMeters + 1.0e-6:
+                raise RuntimeError("aircraft violated the ground-distance step bound")
+            endpoint = currentPosition.getWayPointAtDistanceBearing(
+                Name="", DistanceMeters=max(0.0, distance),
+                BearingDegrees=(solution.resultingGroundTrackDegrees if solution is not None
+                                else targetTrackDegrees if targetTrackDegrees is not None else 0.0))
+            endpoint.setAltitudeMeanSeaLevelMeters(altitude)
+            if solution is not None:
+                candidate.setIntegrationResult(
+                    latitudeDegrees=endpoint.getLatitudeDegrees(),
+                    longitudeDegrees=endpoint.getLongitudeDegrees(), wind=wind, solution=solution)
+            else:
+                candidate.latitudeDegrees = endpoint.getLatitudeDegrees()
+                candidate.longitudeDegrees = endpoint.getLongitudeDegrees()
+                candidate.groundSpeedMetersPerSecond = distance / effective_dt
+                candidate.groundTrackDegrees = targetTrackDegrees
+                candidate.commandedGroundTrackDegrees = targetTrackDegrees
+                candidate.headingDegrees = airHeadingDegrees if airHeadingDegrees is not None else targetTrackDegrees
+            termination = Termination.AIRCRAFT_TERMINATED if end else None
+            event_list = []
+            if (boundaryEventId is not None and maximumGroundDistanceMeters is not None
+                    and abs(distance - maximumGroundDistanceMeters)
+                    <= self.physics_config.event_tolerance_meters):
+                event_list.append(Event(boundaryEventId, elapsedTimeSeconds + effective_dt, False,
+                                        {"distanceMeters": maximumGroundDistanceMeters}))
+            if stepEndEventId is not None:
+                event_list.append(Event(stepEndEventId, elapsedTimeSeconds + effective_dt, False))
+            if self.aircraftCurrentConfiguration != phase_before:
+                event_list.append(Event(
+                    "guidance.configuration-transition",
+                    elapsedTimeSeconds + effective_dt, False,
+                    {"from": phase_before, "to": self.aircraftCurrentConfiguration}))
+            if termination:
+                event_list.append(Event(termination.value, elapsedTimeSeconds + effective_dt, True))
+            events = tuple(sorted(event_list, key=lambda item: (item.terminal, item.kind)))
+            diagnostics = StepDiagnostics(
+                effective_dt, deltaTimeSeconds,
+                {"thrust": values[6], "drag": values[7], "lift": values[8]}, events)
+            proposal = StepProposal(
+                step_input, effective_dt, distance, values[0], values[1], values[4],
+                self.aircraftCurrentConfiguration, end, termination, diagnostics)
+            proposal.validate()
+            candidate.effectiveDeltaTimeSeconds = effective_dt
+            candidate.kernelImplementation = "legacy"
+            candidate.phase = self.aircraftCurrentConfiguration
+            candidate.events = events
+            candidate.terminationReason = termination.value if termination else None
+            self.lastFlyDeltaTimeSeconds = effective_dt
+            self.lastStepProposal = proposal
+            self.lastTerminationReason = candidate.terminationReason
+            if not self.canonicalTrajectorySamples:
+                self.canonicalTrajectorySamples.append(self._trajectorySample(
+                    history[0], currentPosition, 0.0, None, ()))
+            self.canonicalTrajectorySamples.append(self._trajectorySample(
+                candidate, endpoint, effective_dt, candidate.terminationReason, events))
+            return end, distance, altitude
+        except Exception:
+            del history[history_length:]
+            del self.canonicalTrajectorySamples[samples_length:]
+            self.aircraftMass.currentMassKilograms = mass_before
+            for key, value in scalar_snapshot.items():
+                setattr(self, key, value)
+            if energy_mode is not None:
+                self.energyShareFactor.currentSpeedConfiguration = energy_mode
+            raise
 
-        if wind is not None and targetTrackDegrees is not None:
-            from Home.Environment.GroundSpeedWind import GroundSpeed
-            tas = self.getCurrentTrueAirSpeedMetersSecond()
-            solution = GroundSpeed(wind).solveForTrack(tas, targetTrackDegrees)
-            deltaDistanceMeters = solution.groundSpeedMetersPerSecond * effectiveDeltaTimeSeconds
-            history = self.StateVector.aircraftStateHistory
-            if history:
-                sample = history[-1]
-                values = list(sample.values())[0]
-                previous = list(history[-2].values())[0][2] if len(history) > 1 else 0.0
-                values[2] = previous + deltaDistanceMeters
-                if hasattr(sample, "setIntegrationResult"):
-                    sample.setIntegrationResult(
-                        latitudeDegrees=currentPosition.getLatitudeDegrees(),
-                        longitudeDegrees=currentPosition.getLongitudeDegrees(),
-                        wind=wind, solution=solution)
+    def _trajectorySample(self, state, position, effective_dt, termination, events):
+        values = tuple(next(iter(state.values())))
+        return TrajectorySample(
+            name=position.getName(), elapsedTimeSeconds=state.elapsedTimeSeconds,
+            latitudeDegrees=position.getLatitudeDegrees(),
+            longitudeDegrees=position.getLongitudeDegrees(), altitudeMeters=values[0],
+            trueAirSpeedMetersPerSecond=values[1],
+            groundSpeedMetersPerSecond=getattr(state, "groundSpeedMetersPerSecond", values[1]),
+            groundTrackDegrees=getattr(state, "groundTrackDegrees", None),
+            sampleId=state.sampleId, headingDegrees=getattr(state, "headingDegrees", None),
+            windSpeedMetersPerSecond=getattr(state, "windSpeedMetersPerSecond", None),
+            windDirectionDegrees=getattr(state, "windDirectionDegrees", None),
+            effectiveDeltaTimeSeconds=effective_dt, massKilograms=values[4],
+            phase=getattr(state, "phase", self.aircraftCurrentConfiguration),
+            thrustNewtons=values[6], dragNewtons=values[7], liftNewtons=values[8],
+            events=tuple(events),
+            eventIds=tuple(event.kind for event in events),
+            commandedGroundTrackDegrees=getattr(state, "commandedGroundTrackDegrees", None),
+            resultingGroundTrackDegrees=getattr(state, "groundTrackDegrees", None),
+            airHeadingDegrees=getattr(state, "headingDegrees", None),
+            terminationReason=termination, stateSequenceNumber=state.sequenceNumber,
+            kernelImplementation=getattr(state, "kernelImplementation", None))
 
-        return endOfSimulation, deltaDistanceMeters, altitudeMeters
+    def _corrected_runtime(self, current_mass):
+        """Build immutable OPF/APF-backed corrected runtime inputs on first use."""
+        from pathlib import Path
+
+        from Home.BadaAircraftPerformance.BadaAirlineProcedureFile import (
+            load_airline_procedure_schedule,
+        )
+        from Home.BadaAircraftPerformance.BadaKernelParametersFile import BadaKernelParameters
+        from Home.Environment.AtmosphereModel import AtmosphereModel, AtmosphereProfileMode
+
+        parameters = getattr(self, "_correctedParameters", None)
+        if parameters is None:
+            parameters = BadaKernelParameters.from_opf_path(
+                self.badaPerformanceFilePath, aircraft_id=self.ICAOcode)
+            self._correctedParameters = parameters
+        schedule = getattr(self, "speedSchedule", None)
+        if schedule is None:
+            apf = Path(self.badaPerformanceFilePath).with_suffix(".APF")
+            schedule = load_airline_procedure_schedule(
+                apf, expected_opf_stem=Path(self.badaPerformanceFilePath).stem,
+                current_mass=current_mass / 1000.0,
+                engine_type=parameters.engine_type,
+            ).schedule
+            self.speedSchedule = schedule
+        atmosphere_config = self.physics_config.atmosphere
+        atmosphere = AtmosphereModel(
+            reference_sea_level_pressure_pa=(
+                atmosphere_config.reference_sea_level_pressure_pascal),
+            delta_isa_k=atmosphere_config.delta_isa_kelvin,
+            pressure_profile_mode=AtmosphereProfileMode(
+                atmosphere_config.pressure_profile_mode),
+        )
+        return parameters, schedule, atmosphere
+
+    @staticmethod
+    def _corrected_mode_for_phase(phase, altitude, schedule):
+        from Home.BadaAircraftPerformance.BadaCorrectedDynamicsFile import (
+            CorrectedCapabilityError,
+            CorrectedMode,
+        )
+        from Home.BadaAircraftPerformance.CorrectedBadaPhysicsKernelFile import (
+            AerodynamicConfiguration as Config,
+        )
+        from Home.BadaAircraftPerformance.CorrectedBadaPhysicsKernelFile import (
+            FlightPhase,
+            SpeedLaw,
+        )
+        mapping = {
+            "departure-ground-run": (FlightPhase.DEPARTURE_GROUND_RUN, Config.TAKEOFF),
+            "take-off": (FlightPhase.TAKEOFF, Config.TAKEOFF),
+            "initial-climb": (FlightPhase.INITIAL_CLIMB, Config.INITIAL_CLIMB),
+            "climb": (FlightPhase.CLIMB, Config.CLEAN),
+            "cruise": (FlightPhase.CRUISE, Config.CLEAN),
+            "descent": (FlightPhase.DESCENT, Config.CLEAN),
+            "approach": (FlightPhase.APPROACH, Config.APPROACH),
+            "landing": (FlightPhase.LANDING, Config.LANDING),
+            "arrival-ground-run": (FlightPhase.ARRIVAL_GROUND_RUN, Config.LANDING),
+        }
+        try:
+            corrected_phase, configuration = mapping[phase]
+        except KeyError as exc:
+            raise CorrectedCapabilityError(f"unsupported standard phase: {phase}") from exc
+        schedule_phase = ("climb" if corrected_phase in {
+            FlightPhase.DEPARTURE_GROUND_RUN, FlightPhase.TAKEOFF,
+            FlightPhase.INITIAL_CLIMB, FlightPhase.CLIMB} else
+            "cruise" if corrected_phase is FlightPhase.CRUISE else "descent")
+        crossover = schedule.crossover_altitudes_feet.get(
+            schedule_phase, schedule.crossover_altitude_feet)
+        speed_law = (SpeedLaw.MACH if crossover is not None and altitude / 0.3048 >= crossover
+                     else SpeedLaw.CAS)
+        return CorrectedMode(corrected_phase, configuration, speed_law)
+
+    def _fly_corrected(self, elapsedTimeSeconds, deltaTimeSeconds,
+            distanceStillToFlyMeters, currentPosition, distanceToLastFixMeters,
+            bankAngleDegrees=0.0, wind=None, targetTrackDegrees=None,
+            airHeadingDegrees=None, maximumGroundDistanceMeters=None,
+            boundaryEventId=None, stepEndEventId=None):
+        """Preview and atomically commit one experimental corrected standard-phase step."""
+        import math
+
+        from Home.BadaAircraftPerformance.BadaCorrectedDynamicsFile import CorrectedCapabilityError
+        from Home.BadaAircraftPerformance.BadaCorrectedPhaseStepFile import (
+            CorrectedPhaseContext,
+            advance_phase,
+            evaluate_phase_derivative,
+        )
+        from Home.BadaAircraftPerformance.BadaIntegratorFile import NumericState
+        from Home.BadaAircraftPerformance.BadaStepCoordinatorFile import CoordinatedState
+        from Home.Environment.GroundSpeedWind import Wind
+
+        history = self.StateVector.aircraftStateHistory
+        if not history:
+            raise ValueError("aircraft state must be initialized before fly")
+        initial_sample = history[-1]
+        initial_values = tuple(next(iter(initial_sample.values())))
+        mass = self.aircraftMass.getCurrentMassKilograms()
+        parameters, schedule, atmosphere = self._corrected_runtime(mass)
+        mode = self._corrected_mode_for_phase(
+            self.aircraftCurrentConfiguration, initial_values[0], schedule)
+        stored_mode = getattr(self, "_correctedMode", None)
+        if stored_mode is not None and stored_mode.phase.value == self.aircraftCurrentConfiguration:
+            mode = stored_mode
+        initial = CoordinatedState(
+            NumericState(initial_values[0], max(initial_values[1], 0.1),
+                         initial_values[2], mass), mode)
+        step_wind = wind if wind is not None else Wind()
+        departure_elevation = getattr(self, "departureAirportAltitudeMSLmeters", initial.numeric.altitude)
+        touchdown = getattr(self, "arrivalRunWayTouchDownWayPoint", None)
+        touchdown_elevation = (touchdown.getAltitudeMeanSeaLevelMeters()
+                               if touchdown is not None else departure_elevation)
+        approach = getattr(self, "approachWayPoint", None)
+        approach_altitude = (approach.getAltitudeMeanSeaLevelMeters()
+                             if approach is not None else touchdown_elevation + 3000.0 * 0.3048)
+        destination_distance = initial.numeric.distance + max(distanceStillToFlyMeters, 0.0)
+        context = CorrectedPhaseContext(
+            parameters, atmosphere, schedule, currentPosition.getLatitudeDegrees(),
+            targetTrackDegrees if targetTrackDegrees is not None else airHeadingDegrees or 0.0,
+            step_wind, bankAngleDegrees, departure_elevation, touchdown_elevation,
+            self.getTargetCruiseFlightLevelMeters(), approach_altitude,
+            destination_distance, parameters.mass.minimum_kg)
+        result = advance_phase(
+            initial, deltaTimeSeconds, context,
+            time_tolerance=self.physics_config.event_tolerance_seconds,
+            value_tolerance=self.physics_config.event_tolerance_meters,
+            max_iterations=self.physics_config.event_max_iterations)
+        final = result.final_state.numeric
+        evaluation = evaluate_phase_derivative(final, result.final_state.mode, context)
+        distance = final.distance - initial.numeric.distance
+        if maximumGroundDistanceMeters is not None and distance > maximumGroundDistanceMeters:
+            # Re-integrate to the distance boundary; ground speed is positive and local.
+            bounded_dt = result.effective_dt * maximumGroundDistanceMeters / distance
+            result = advance_phase(initial, max(bounded_dt, 1e-9), context,
+                                   time_tolerance=self.physics_config.event_tolerance_seconds,
+                                   value_tolerance=self.physics_config.event_tolerance_meters,
+                                   max_iterations=self.physics_config.event_max_iterations)
+            final = result.final_state.numeric
+            evaluation = evaluate_phase_derivative(final, result.final_state.mode, context)
+            distance = final.distance - initial.numeric.distance
+        if result.effective_dt <= 0.0 or distance < 0.0:
+            raise CorrectedCapabilityError("corrected step made no positive progress")
+        bearing = evaluation.derivative.distance and context.track_degrees
+        endpoint = currentPosition.getWayPointAtDistanceBearing(
+            Name="", DistanceMeters=distance, BearingDegrees=bearing)
+        endpoint.setAltitudeMeanSeaLevelMeters(final.altitude)
+        events = [Event(record.event_id, elapsedTimeSeconds + record.time, record.terminal,
+                        {"implementation": "corrected", "support": "experimental-supported"})
+                  for record in result.event_records]
+        phase_before = self.aircraftCurrentConfiguration
+        phase_after = result.final_state.mode.phase.value
+        if phase_after != phase_before:
+            events.append(Event("guidance.configuration-transition",
+                                elapsedTimeSeconds + result.effective_dt, False,
+                                {"from": phase_before, "to": phase_after,
+                                 "implementation": "corrected"}))
+        if boundaryEventId and maximumGroundDistanceMeters is not None and (
+                distance >= maximumGroundDistanceMeters - self.physics_config.event_tolerance_meters):
+            events.append(Event(boundaryEventId, elapsedTimeSeconds + result.effective_dt))
+        if stepEndEventId:
+            events.append(Event(stepEndEventId, elapsedTimeSeconds + result.effective_dt))
+        events = tuple(events)
+        terminal = result.termination == "terminal"
+        termination = Termination.COMPLETED if terminal and phase_after == "arrival-ground-run" else None
+        flight_path_angle = math.degrees(math.atan2(
+            final.altitude - initial.numeric.altitude, max(distance, 1e-12)))
+        remaining = max(0.0, distanceStillToFlyMeters - distance)
+        history_length = len(history)
+        samples_length = len(self.canonicalTrajectorySamples)
+        mass_before = mass
+        phase_snapshot = self.aircraftCurrentConfiguration
+        try:
+            self.StateVector.updateAircraftStateVector(
+                elapsedTimeSeconds + result.effective_dt, final.tas, final.altitude,
+                final.distance, remaining, final.mass, flight_path_angle,
+                evaluation.forces.thrust_newtons, evaluation.forces.drag_newtons,
+                final.mass * 9.80665 / max(math.cos(math.radians(bankAngleDegrees)), 1e-9),
+                terminal, bankAngleDegrees=bankAngleDegrees,
+                latitudeDegrees=endpoint.getLatitudeDegrees(),
+                longitudeDegrees=endpoint.getLongitudeDegrees(),
+                groundSpeedMetersPerSecond=evaluation.derivative.distance,
+                groundTrackDegrees=context.track_degrees,
+                commandedGroundTrackDegrees=targetTrackDegrees,
+                headingDegrees=airHeadingDegrees if airHeadingDegrees is not None else context.track_degrees,
+                windSpeedMetersPerSecond=step_wind.windSpeedMetersPerSecond,
+                windDirectionDegrees=step_wind.windDirectionDegrees,
+                effectiveDeltaTimeSeconds=result.effective_dt, phase=phase_after,
+                events=events, terminationReason=termination.value if termination else None,
+                kernelImplementation="corrected")
+            candidate = history[-1]
+            self.aircraftMass.currentMassKilograms = final.mass
+            self.aircraftCurrentConfiguration = phase_after
+            self._correctedMode = result.final_state.mode
+            proposal = StepProposal(
+                StepInput(elapsedTimeSeconds, deltaTimeSeconds,
+                          currentPosition.getLatitudeDegrees(), currentPosition.getLongitudeDegrees(),
+                          initial.numeric.altitude, initial.numeric.tas, mass, phase_before,
+                          target_track_degrees=targetTrackDegrees),
+                result.effective_dt, distance, final.altitude, final.tas, final.mass,
+                phase_after, terminal, termination,
+                StepDiagnostics(result.effective_dt, deltaTimeSeconds,
+                    {"thrust": evaluation.forces.thrust_newtons,
+                     "drag": evaluation.forces.drag_newtons,
+                     "lift": candidate.liftNewtons,
+                     "energyResidualWatts": evaluation.energy_residual_watts}, events))
+            proposal.validate()
+            self.lastStepProposal = proposal
+            self.lastFlyDeltaTimeSeconds = result.effective_dt
+            self.lastTerminationReason = termination.value if termination else None
+            if not self.canonicalTrajectorySamples:
+                initial_sample.kernelImplementation = "corrected"
+                self.canonicalTrajectorySamples.append(self._trajectorySample(
+                    initial_sample, currentPosition, 0.0, None, ()))
+            self.canonicalTrajectorySamples.append(self._trajectorySample(
+                candidate, endpoint, result.effective_dt,
+                termination.value if termination else None, events))
+            return terminal, distance, final.altitude
+        except Exception:
+            del history[history_length:]
+            del self.canonicalTrajectorySamples[samples_length:]
+            self.aircraftMass.currentMassKilograms = mass_before
+            self.aircraftCurrentConfiguration = phase_snapshot
+            raise
+
+    def fly(self, *args, **kwargs):
+        if self.physics_mode == "legacy":
+            return self._fly_legacy(*args, **kwargs)
+        if self.physics_mode == "corrected":
+            return self._fly_corrected(*args, **kwargs)
+        try:
+            return self._fly_corrected(*args, **kwargs)
+        except Exception as exc:
+            from Home.BadaAircraftPerformance.BadaCorrectedDynamicsFile import (
+                CorrectedCapabilityError,
+            )
+            from Home.BadaAircraftPerformance.BadaKernelParametersFile import (
+                UnsupportedKernelAircraftError,
+            )
+            from Home.Guidance.SpeedScheduleFile import SpeedScheduleUnavailableError
+            if not isinstance(exc, (CorrectedCapabilityError, UnsupportedKernelAircraftError,
+                                    SpeedScheduleUnavailableError)):
+                raise
+            result = self._fly_legacy(*args, **kwargs)
+            return result
 
 
     def initStateVector(self,

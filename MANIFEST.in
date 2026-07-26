@@ -1,8 +1,19 @@
 include LICENSE README.md THIRD_PARTY_NOTICES
 include FlightDynamics/Home/Environment/DATA_LICENSE.md
 recursive-include docs *.md
+recursive-include FlightDynamics/Home/Environment/terrain/data *.json
+include docs/external-data-sources.json
 recursive-include examples/scenarios *.json
 recursive-include FlightDynamics/Home/Scenarios/schema *.json
+recursive-include FlightDynamics/Home/UAS/SixDOF/schema *.json
+recursive-include FlightDynamics/Home/UAS/SixDOF/data *.json *.csv
+recursive-include FlightDynamics/Home/UAS/Platforms/schema *.json
+recursive-include FlightDynamics/Home/UAS/Platforms/data *.json
+recursive-include FlightDynamics/Home/UAS/Calibration/schema *.json
+recursive-include FlightDynamics/Home/UAS/Observational *.json *.csv
+recursive-include FlightDynamics/Home/Validation/schema *.json
+recursive-include FlightDynamics/Home/Validation/baselines *.json
+recursive-include FlightDynamics/Home/Validation/manifests *.json
 recursive-include FlightDynamics/Home/static *
 recursive-exclude FlightDynamics/Home/Bada381DataFiles *
 exclude FlightDynamics/Home/BadaAircraftPerformance/SYNONYM.NEW
@@ -13,3 +24,13 @@ global-exclude *.sqlite *.sqlite3 *.db *.db-wal *.db-shm
 recursive-exclude scenarios *
 recursive-exclude .weather-cache *
 recursive-exclude weather-cache *
+global-exclude external-data-lock.json
+global-exclude bada-registry-report.json
+
+include docs/uas-public-data-sources.json
+global-exclude *.tif *.tiff *.geotiff *.h5 *.hdf5 *.hdf *.ulg *.bag *.mcap *.binlog *.telemetry
+recursive-exclude uas-public-data *
+recursive-exclude FlightDynamics/Home/UAS/PublicData *
+recursive-exclude raw *
+recursive-exclude normalized *
+recursive-exclude overlays *

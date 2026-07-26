@@ -1,6 +1,7 @@
-import type { Config, Job, SimulationOutput, SimulationRequest } from './types'
+import type { CardDocument, CompatiblePlatformData, Config, DataSelection, DatasetDescriptor, FullStatePage, Job, ModelCapability, Platform, RunManifest, SelectionValidation, SimulationOutput, SimulationRequest, ValidationReport } from './types'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/$/, '')
+const API_V2_BASE = (import.meta.env.VITE_API_V2_BASE_URL ?? '/api/v2').replace(/\/$/, '')
 const TOKEN_KEY = 'atp-session-token'
 
 function sessionToken(): string | null {
@@ -14,9 +15,9 @@ function sessionToken(): string | null {
   return window.sessionStorage.getItem(TOKEN_KEY)
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function requestFrom<T>(base: string, path: string, init?: RequestInit): Promise<T> {
   const token = sessionToken()
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(`${base}${path}`, {
     ...init,
     headers: {
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
@@ -30,6 +31,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   return response.json() as Promise<T>
 }
+
+const request = <T>(path: string, init?: RequestInit) => requestFrom<T>(API_BASE, path, init)
+const requestV2 = <T>(path: string, init?: RequestInit) => requestFrom<T>(API_V2_BASE, path, init)
 
 export async function downloadArtifact(jobId: string, artifactId: string, filename: string): Promise<void> {
   const token = sessionToken()
@@ -49,4 +53,31 @@ export const api = {
   createJob: (payload: SimulationRequest) => request<Job>('/simulations', {
     method: 'POST', body: JSON.stringify(payload),
   }),
+  listDatasets: async (domain?: string, role?: string) => {
+    const params = new URLSearchParams(); if (domain) params.set('domain', domain); if (role) params.set('role', role)
+    const payload = await requestV2<{ items?: DatasetDescriptor[]; datasets?: DatasetDescriptor[] }>(`/data/catalog?${params}`)
+    return payload.items ?? payload.datasets ?? []
+  },
+  getDataset: (key: string) => requestV2<DatasetDescriptor>(`/data/catalog/${encodeURIComponent(key)}`),
+  validateSelection: (selection: DataSelection) => requestV2<SelectionValidation>('/data/selections/validate', { method: 'POST', body: JSON.stringify(selection) }),
+  listPlatforms: async () => { const value = await requestV2<{ items: Platform[] }>('/platforms'); return value.items ?? [] },
+  getPlatform: (id: string) => requestV2<Platform>(`/platforms/${encodeURIComponent(id)}`),
+  getCompatiblePlatformData: (id: string) => requestV2<CompatiblePlatformData>(`/platforms/${encodeURIComponent(id)}/compatible-data`),
+  getModelCard: (id: string) => requestV2<CardDocument>(`/models/${encodeURIComponent(id)}/card`),
+  getDataCard: (family: string) => requestV2<CardDocument>(`/cards/data/${encodeURIComponent(family)}`),
+  listModels: async () => { const value = await requestV2<{ items?: ModelCapability[]; models?: ModelCapability[] }>('/models/capabilities'); return value.items ?? value.models ?? [] },
+  getRunManifest: (id: string) => requestV2<RunManifest>(`/simulations/${encodeURIComponent(id)}/manifest`),
+  getValidationReport: (id: string) => requestV2<ValidationReport>(`/simulations/${encodeURIComponent(id)}/vv-report`),
+  listValidationReports: async () => { const value = await requestV2<{ items?: ValidationReport[]; reports?: ValidationReport[] }>('/vv/reports'); return value.items ?? value.reports ?? [] },
+  getFullState: (id: string, offset = 0, limit = 500) => requestV2<FullStatePage>(`/simulations/${encodeURIComponent(id)}/full-state?offset=${offset}&limit=${limit}`),
+}
+
+
+export async function downloadV2(path: string, filename: string): Promise<void> {
+  const token = sessionToken()
+  const response = await fetch(`${API_V2_BASE}${path}`, { headers: token ? { 'X-ATP-Session-Token': token } : {} })
+  if (!response.ok) throw new Error(`下载失败 (${response.status})`)
+  const objectUrl = URL.createObjectURL(await response.blob())
+  const anchor = document.createElement('a'); anchor.href = objectUrl; anchor.download = filename; anchor.click()
+  URL.revokeObjectURL(objectUrl)
 }

@@ -25,8 +25,11 @@ def _altitudes(value: str) -> list[float]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--reference-repo", required=True, type=Path,
-                        help=f"pyBADA checkout (example ignored path: {EXAMPLE_REPOSITORY})")
+    default_repo = os.environ.get("PYBADA_REFERENCE_REPO")
+    parser.add_argument("--reference-repo", required=default_repo is None,
+                        default=Path(default_repo) if default_repo else None, type=Path,
+                        help=("pyBADA checkout; defaults to PYBADA_REFERENCE_REPO "
+                              f"(example ignored path: {EXAMPLE_REPOSITORY})"))
     parser.add_argument("--family", required=True, choices=("BADA3", "BADA4", "BADAH"))
     parser.add_argument("--version", required=True)
     parser.add_argument("--aircraft", required=True)

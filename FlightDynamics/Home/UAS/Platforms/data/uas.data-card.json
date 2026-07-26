@@ -1,0 +1,25 @@
+{
+  "schema_version": "uas-data-card-v1",
+  "family": "uas",
+  "datasets": [
+    {
+      "id": "bundled-platform-artifacts",
+      "kind": "model-parameters",
+      "redistributable": true
+    }
+  ],
+  "claims": {
+    "runnable": "pass",
+    "formula": "not_run",
+    "model_consistency": "not_run",
+    "external_consistency": "not_run",
+    "observational": "insufficient",
+    "reality_accuracy": "insufficient"
+  },
+  "limitations": [
+    "Catalog and public parameter metadata are not observational evidence.",
+    "No bundled dataset establishes reality accuracy.",
+    "Observational escalation requires direct independent release holdouts for propeller/motor, battery, and at least two flights.",
+    "Other-platform component-method references and synthetic fixtures are not Crazyflie truth."
+  ]
+}
