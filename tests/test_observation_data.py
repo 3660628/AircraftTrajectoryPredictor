@@ -6,7 +6,13 @@ from pathlib import Path
 
 import pytest
 from Home.Data import acquisition as data
-from Home.Data.observations import enforce_lake_cap, inventory_binary_logs, parquet_metadata
+from Home.Data.observations import (
+    DEFAULT_LAKE_CAP_BYTES,
+    enforce_lake_cap,
+    inventory_binary_logs,
+    observation_lake_cap,
+    parquet_metadata,
+)
 
 
 def release_source(content=b"parquet"):
@@ -90,13 +96,24 @@ def test_catalogs_and_global_cap(tmp_path):
     uas = data.load_catalog(Path("docs/uas-public-data-sources.json"))
     civil = data.load_catalog(Path("docs/civil-observation-data-sources.json"))
     crazy = next(s for s in uas["sources"] if s["id"] == "crazypad-observations")
-    assert crazy["download"] and len(crazy["include"]) == 455
+    assert crazy["download"] and len(crazy["include"]) == 460
     assert sum(i["size"] for i in crazy["include"]) < 150_000_000
     assert civil["sources"][0]["include"][0]["assetId"] == 465432928
     large = tmp_path / "x"
     large.write_bytes(b"x" * 11)
     with pytest.raises(data.AcquisitionError, match="exceeds"):
         enforce_lake_cap(tmp_path, 10)
+
+
+def test_lake_cap_defaults_to_two_gib_and_allows_overrides(monkeypatch):
+    monkeypatch.delenv("AIRCRAFT_TRAJECTORY_OBSERVATION_LAKE_CAP_BYTES", raising=False)
+    assert observation_lake_cap() == DEFAULT_LAKE_CAP_BYTES == 2 * 1024**3
+    monkeypatch.setenv("AIRCRAFT_TRAJECTORY_OBSERVATION_LAKE_CAP_BYTES", str(3 * 1024**3))
+    assert observation_lake_cap() == 3 * 1024**3
+    assert observation_lake_cap(4 * 1024**3) == 4 * 1024**3
+    monkeypatch.setenv("AIRCRAFT_TRAJECTORY_OBSERVATION_LAKE_CAP_BYTES", "invalid")
+    with pytest.raises(data.AcquisitionError, match="invalid observation lake cap"):
+        observation_lake_cap()
 
 
 def test_binary_inventory_is_metadata_only(tmp_path):

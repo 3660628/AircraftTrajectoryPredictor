@@ -93,9 +93,10 @@ testpaths = [
 python_files = ["test_*.py"]
 pythonpath = ["FlightDynamics"]
 norecursedirs = ["FlightDynamics/Home/Bada381DataFiles"]
+addopts = ["--strict-markers"]
 markers = [
   "api: requires the optional FastAPI web dependencies",
-  "unit_formula: verifies an isolated scientific formula or local numerical rule",
+  "formula: verifies an isolated scientific formula or local numerical rule",
   "invariant: verifies a conservation, bound, monotonicity, or state invariant",
   "convergence: verifies numerical convergence order or refinement behavior",
   "golden: compares deterministic output with a versioned project baseline",
@@ -105,7 +106,11 @@ markers = [
   "observational: compares against measurements or observational datasets",
   "uncertainty: exercises sensitivity, tolerance, or uncertainty propagation",
   "slow: scientific test unsuitable for the pull-request fast gate",
+  "nightly: requires the scheduled/manual extended scientific environment",
+  "release_gate: verifies trusted pre-generated evidence for a scientific claim",
   "licensed_data: requires data that cannot be redistributed with the project",
+  "local_raw: uses optional local raw observational assets",
+  "adsbiq: exercises ADSBiq sparse-diff reconstruction",
   "sixdof: exercises a six-degree-of-freedom vehicle model",
   "rotorcraft: exercises a rotorcraft-specific vehicle model",
 ]

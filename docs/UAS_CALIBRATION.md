@@ -43,7 +43,9 @@ Overlay 只能修改允许路径，绑定 base digest 与旧值 digest，并拒�
 
 来源区分 `direct-crazyflie`、`component-method-other-platform` 和 `synthetic`。只有直接、独立的 Crazyflie release holdout 能提升 Crazyflie observational claim。不同平台或方法数据只能提供 lineage/方法证据。阈值以 [`thresholds-v1.json`](../FlightDynamics/Home/UAS/Observational/thresholds-v1.json) 为权威。
 
-现实准确要求 motor/propeller、battery 和至少两个独立 flight run group；缺失时 observational、reality accuracy 与 overall 保持 `insufficient`。
+现实准确要求 motor/propeller、battery 和至少两个独立 flight run group；缺失时 observational、reality accuracy 与 overall 保持 `insufficient`。独立性、domain、split 与 run group 不能由 run 或 evaluation 自报，而是从冻结 dataset/split manifest 的 raw parent、run、vehicle、battery、propeller、defect 与 session 身份派生；这些身份跨 split 泄漏时重放拒绝。
+
+发行包目前没有可真实计算 prop/motor、battery 与 flight 全域指标的直接 Crazyflie 数据，因此默认报告仍为 `insufficient`。合成 fixture 只验证 parser/evaluator 算法，必须标记 `synthetic`，不得形成 direct release claim。
 
 ## Trusted replay
 
@@ -53,4 +55,4 @@ Overlay 只能修改允许路径，绑定 base digest 与旧值 digest，并拒�
 python scripts/generate_crazyflie_vv_report.py --help
 ```
 
-报告生成器还要求 observational manifest 与 evaluation 一一对应、摘要匹配且 threshold version 固定。调用者提供的布尔值不能提升证据。
+观测发布只接受独立的 trusted observational replay specification。评估器重新读取 normalized evidence，按权威 `thresholds-v1.json` 重算完整 required metrics、measurement-floor gates、逐数据集 verdict 和聚合 verdict，并绑定 evaluator source/config/version hash、冻结 dataset/split manifests 与 normalized artifact hashes。静态 digest 仅证明完整性；若提供 claimed artifact，报告生成器逐字段与可信重放结果比较，调用者提供的 metrics、verdict、independent、split 或布尔值都不能提升证据。空/缺/多余 metrics、空 thresholds、身份或 lineage 不一致会被拒绝；measurement floor 高于目标或有效独立组不足只能得到 `insufficient`。不提供观测重放仍可生成报告，但 overall 保持 `insufficient`。

@@ -1,0 +1,124 @@
+{
+  "$id": "civil-replay-request-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "models": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "badaDirectoryConfigured": {
+            "type": "boolean"
+          },
+          "massCategory": {
+            "enum": [
+              "LO",
+              "AV",
+              "HI"
+            ]
+          },
+          "model": {
+            "enum": [
+              "cv-gs",
+              "cvvr",
+              "ctrv-vr",
+              "bada-corrected",
+              "bada-legacy"
+            ]
+          },
+          "stepSeconds": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "model",
+          "stepSeconds",
+          "massCategory",
+          "badaDirectoryConfigured"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "normalizedArtifacts": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "metadataSha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "tracksSha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "metadataSha256",
+          "tracksSha256"
+        ],
+        "type": "object"
+      },
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "type": "object"
+    },
+    "prehistorySeconds": {
+      "minimum": 0,
+      "type": "number"
+    },
+    "schemaVersion": {
+      "const": "civil-replay-request-v1"
+    },
+    "segmentArtifact": {
+      "additionalProperties": false,
+      "properties": {
+        "contentKey": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "eligibilitySha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "segmentsSha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "splitSha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "windowsSha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "contentKey",
+        "eligibilitySha256",
+        "segmentsSha256",
+        "windowsSha256",
+        "splitSha256"
+      ],
+      "type": "object"
+    },
+    "windowIdsDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "normalizedArtifacts",
+    "segmentArtifact",
+    "windowIdsDigest",
+    "models",
+    "prehistorySeconds"
+  ],
+  "type": "object"
+}

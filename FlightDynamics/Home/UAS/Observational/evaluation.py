@@ -8,8 +8,24 @@ from dataclasses import dataclass
 import numpy as np
 
 EVIDENCE_LEVELS = ("direct-crazyflie", "component-method-other-platform", "synthetic")
-REQUIRED_DOMAINS = {"prop_motor", "battery"}
-THRESHOLD_VERSION = "crazyflie-observational-thresholds-v1"
+REQUIRED_DOMAINS = {"prop_motor", "battery", "flight"}
+CLAIM_REQUIREMENTS = {
+    "flight_response_observational": {
+        "domain": "flight_response",
+        "allowed_observations": frozenset({"position", "velocity", "attitude"}),
+        "interpretation": "estimator response, not truth accuracy",
+    },
+    "fault_detection_validation": {
+        "domain": "fault_detection",
+        "allowed_observations": frozenset({"nominal_defect_features", "classification"}),
+        "interpretation": "frozen nominal-vs-defect split; no physics promotion",
+    },
+    "full_6dof": {
+        "domains": frozenset({"prop_motor", "battery", "flight"}),
+        "interpretation": "requires direct measurements in every domain",
+    },
+}
+THRESHOLD_VERSION = "crazyflie-observational-thresholds-v2"
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,11 +127,18 @@ def wilson_interval(failures, total, confidence_z=1.959963984540054):
 
 
 def evaluate_thresholds(metrics, thresholds, measurement_floors):
+    if not isinstance(thresholds, dict) or not thresholds:
+        raise ValueError("thresholds must be non-empty")
+    required = set(thresholds)
+    if set(metrics) != required or set(measurement_floors) != required:
+        raise ValueError("metrics and measurement floors must exactly match thresholds")
     verdicts = {}
     for name, target in thresholds.items():
         target = float(target)
-        floor = float(measurement_floors.get(name, 0.0))
+        floor = float(measurement_floors[name])
         value = float(metrics[name])
+        if not all(math.isfinite(x) and x >= 0 for x in (target, floor, value)):
+            raise ValueError("metrics, thresholds, and floors must be finite and non-negative")
         verdicts[name] = {
             "value": value,
             "target": target,
@@ -143,9 +166,74 @@ def observational_verdict(records):
             "reality_accuracy": "insufficient",
             "reason": "requires direct independent release prop_motor, battery, and at least two flight run groups",
         }
-    verdict = "pass" if all(x.passed for x in direct_release) else "fail"
     return {
-        "observational": verdict,
-        "reality_accuracy": verdict,
-        "reason": "direct independent Crazyflie release holdout only",
+        "observational": "insufficient",
+        "reality_accuracy": "insufficient",
+        "performanceAcceptance": {"status": "not-established"},
+        "reason": "domain-defensible external performance thresholds are not established",
+    }
+
+
+def claim_scoped_verdict(
+    claim,
+    records,
+    *,
+    measurement_floors,
+    comparison_kind=None,
+    truth_in_loop=None,
+    command_semantics_observed=True,
+    initial_full_state_observed=True,
+):
+    """Fail-closed scientific verdict for one explicitly named claim."""
+    if claim not in CLAIM_REQUIREMENTS:
+        raise ValueError("unknown observational claim")
+    if not isinstance(measurement_floors, dict) or not measurement_floors:
+        return {
+            "claim": claim,
+            "verdict": "insufficient",
+            "reason": "direct measurement floors required",
+        }
+    if any(
+        value is None or not math.isfinite(float(value)) or float(value) < 0
+        for value in measurement_floors.values()
+    ):
+        return {"claim": claim, "verdict": "insufficient", "reason": "invalid measurement floor"}
+    if comparison_kind == "teacher_forced":
+        return {
+            "claim": claim,
+            "verdict": "unsupported",
+            "reason": "teacher-forced replay cannot pass",
+        }
+    if comparison_kind == "closed_loop" and truth_in_loop is not False:
+        return {
+            "claim": claim,
+            "verdict": "unsupported",
+            "reason": "closed loop requires truth_in_loop=false",
+        }
+    if comparison_kind == "open_loop" and (
+        not command_semantics_observed or not initial_full_state_observed
+    ):
+        return {
+            "claim": claim,
+            "verdict": "unsupported",
+            "reason": "open-loop plant requires observed command semantics and full initial state",
+        }
+    records = tuple(records)
+    if claim == "full_6dof":
+        base = observational_verdict(records)
+        return {"claim": claim, "verdict": base["observational"], "reason": base["reason"]}
+    domain = CLAIM_REQUIREMENTS[claim]["domain"]
+    eligible = [
+        record
+        for record in records
+        if record.domain == domain
+        and record.split == "release"
+        and record.level == "direct-crazyflie"
+        and record.independent
+    ]
+    verdict = "insufficient" if not eligible or all(record.passed for record in eligible) else "fail"
+    return {
+        "claim": claim,
+        "verdict": verdict,
+        "reason": CLAIM_REQUIREMENTS[claim]["interpretation"],
     }

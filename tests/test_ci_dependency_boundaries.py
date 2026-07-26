@@ -204,3 +204,43 @@ def test_corrected_full_mission_tests_declare_local_bada_markers():
         "test_real_opf_apf_corrected_mission_covers_all_standard_phases_without_legacy",
         "test_corrected_full_mission_has_stable_dt_refinement",
     }
+
+
+
+def test_core_source_has_no_top_level_optional_or_api_imports():
+    home = Path("FlightDynamics/Home")
+    violations = []
+    forbidden = ("pyarrow", "pandas", "fastapi", "Home.api")
+    for source in home.rglob("*.py"):
+        relative = source.relative_to(home)
+        if relative.parts[0] in {"api", "Bada381DataFiles"}:
+            continue
+        module = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
+        for node in module.body:
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            else:
+                continue
+            if any(name == prefix or name.startswith(prefix + ".") for name in names for prefix in forbidden):
+                violations.append(f"{relative}:{node.lineno}")
+    assert violations == []
+
+
+def test_core_ci_selection_excludes_optional_scientific_assets():
+    workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "not local_raw" in workflow and "not local_bada" in workflow
+    assert "not licensed_data" in workflow and "not external_oracle" in workflow
+    core = workflow.split("scientific-synthetic:", 1)[0]
+    assert ".[dev,parquet]" not in core and ".[dev,web]" not in core
+
+
+def test_observational_claim_workflow_uses_strict_complete_bundle_helper():
+    workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+    claim_gate = workflow.split("scientific-claim-gate:", 1)[1].split("\n  api:", 1)[0]
+    assert "scripts/check_trusted_artifact_bundle.py" in claim_gate
+    assert '--bundle "$RUNNER_TEMP/trusted-evidence"' in claim_gate
+    helper = Path("scripts/check_trusted_artifact_bundle.py").read_text(encoding="utf-8")
+    for required in ("--statistics", "--civil-replay", "--normalized-map", "--segment-artifact"):
+        assert required in helper

@@ -1,0 +1,123 @@
+{
+  "$id": "civil-split-manifest-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "aircraftTypeCatalogDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "constraints": {
+      "additionalProperties": false,
+      "properties": {
+        "noCrossSplit": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "releaseUsedForThresholdFitting": {
+          "const": false
+        }
+      },
+      "required": [
+        "noCrossSplit",
+        "releaseUsedForThresholdFitting"
+      ],
+      "type": "object"
+    },
+    "members": {
+      "additionalProperties": false,
+      "properties": {
+        "development": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "identification": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "release": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "identification",
+        "development",
+        "release"
+      ],
+      "type": "object"
+    },
+    "mode": {
+      "enum": [
+        "date-independent",
+        "benchmark-only/development"
+      ]
+    },
+    "normalizedTracksSha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "policy": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": "civil-split-manifest-v1"
+    },
+    "segmenterConfigDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "sourceObservationDate": {
+      "format": "date",
+      "type": "string"
+    },
+    "sourceRawSha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "splitDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "frozen",
+        "insufficient"
+      ]
+    },
+    "typePolicyDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "status",
+    "mode",
+    "policy",
+    "sourceRawSha256",
+    "sourceObservationDate",
+    "segmenterConfigDigest",
+    "members",
+    "constraints",
+    "splitDigest",
+    "normalizedTracksSha256",
+    "aircraftTypeCatalogDigest",
+    "typePolicyDigest"
+  ],
+  "type": "object"
+}

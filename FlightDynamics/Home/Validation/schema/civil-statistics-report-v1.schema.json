@@ -1,0 +1,165 @@
+{
+  "$id": "civil-statistics-report-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bootstrapConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "samples": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "seed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seed",
+        "samples"
+      ],
+      "type": "object"
+    },
+    "cells": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "aircraftType": {},
+          "clusterConcentration": {},
+          "dates": {},
+          "groups": {},
+          "horizonSeconds": {},
+          "mae": {},
+          "median": {},
+          "metric": {},
+          "model": {},
+          "n": {},
+          "p90Absolute": {},
+          "p95Absolute": {},
+          "phase": {},
+          "rmse": {},
+          "segments": {},
+          "signedBias": {},
+          "status": {}
+        },
+        "required": [
+          "model",
+          "phase",
+          "aircraftType",
+          "horizonSeconds",
+          "metric",
+          "groups",
+          "segments",
+          "dates",
+          "n",
+          "median",
+          "mae",
+          "rmse",
+          "p90Absolute",
+          "p95Absolute",
+          "signedBias",
+          "clusterConcentration",
+          "status"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "contentKey": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "coverage": {
+      "type": "object"
+    },
+    "decision": {
+      "type": "object"
+    },
+    "errorBudget": {
+      "type": "object"
+    },
+    "hardAnomalies": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "pairedCvvr": {
+      "type": "object"
+    },
+    "performanceAcceptance": {
+      "additionalProperties": false,
+      "properties": {
+        "requiredFutureFields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "status": {
+          "const": "not-established"
+        },
+        "thresholds": {
+          "maxProperties": 0,
+          "type": "object"
+        },
+        "version": {
+          "const": "civil-performance-acceptance-v1"
+        }
+      },
+      "required": [
+        "status",
+        "version",
+        "thresholds",
+        "requiredFutureFields"
+      ],
+      "type": "object"
+    },
+    "rowSemantics": {
+      "type": "object"
+    },
+    "schemaVersion": {
+      "const": "civil-statistics-report-v1"
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "detailSha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "replayContentKey": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "replayContentKey",
+        "detailSha256"
+      ],
+      "type": "object"
+    },
+    "thresholdDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "thresholdPolicy": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "contentKey",
+    "source",
+    "rowSemantics",
+    "cells",
+    "coverage",
+    "pairedCvvr",
+    "thresholdPolicy",
+    "thresholdDigest",
+    "performanceAcceptance",
+    "decision",
+    "errorBudget",
+    "hardAnomalies",
+    "bootstrapConfig"
+  ],
+  "type": "object"
+}

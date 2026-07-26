@@ -1,0 +1,259 @@
+{
+  "$id": "civil-replay-detail-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "evaluations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "aircraft_group_id": {
+            "type": "string"
+          },
+          "aircraft_typecode": {
+            "type": "string"
+          },
+          "endpoint_overshoot_seconds": {
+            "type": "number"
+          },
+          "horizon_seconds": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mass_category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metrics": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "along_track_error_m": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "baro_altitude_change_error_ft": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "cross_track_error_m": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "endpoint_geodesic_m": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "geom_altitude_change_error_ft": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "ground_speed_error_kt": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "track_error_deg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "endpoint_geodesic_m",
+                  "along_track_error_m",
+                  "cross_track_error_m",
+                  "baro_altitude_change_error_ft",
+                  "geom_altitude_change_error_ft",
+                  "ground_speed_error_kt",
+                  "track_error_deg"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "observation_date": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "prediction": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "assumptions": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "average_ground_speed_kt": {
+                    "type": "number"
+                  },
+                  "baro_altitude_ft": {
+                    "type": "number"
+                  },
+                  "elapsed_seconds": {
+                    "type": "number"
+                  },
+                  "events": {
+                    "items": {
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "final_mass_kg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "geom_altitude_ft": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "ground_speed_kt": {
+                    "type": "number"
+                  },
+                  "implementation": {
+                    "type": "string"
+                  },
+                  "latitude_deg": {
+                    "type": "number"
+                  },
+                  "longitude_deg": {
+                    "type": "number"
+                  },
+                  "mass_category": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "phase": {
+                    "type": "string"
+                  },
+                  "provenance": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "support": {
+                    "type": "string"
+                  },
+                  "track_deg": {
+                    "type": "number"
+                  },
+                  "window_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "latitude_deg",
+                  "longitude_deg",
+                  "baro_altitude_ft",
+                  "ground_speed_kt",
+                  "average_ground_speed_kt",
+                  "track_deg",
+                  "elapsed_seconds",
+                  "window_id",
+                  "model",
+                  "geom_altitude_ft",
+                  "phase",
+                  "implementation",
+                  "support",
+                  "assumptions",
+                  "provenance",
+                  "mass_category",
+                  "final_mass_kg",
+                  "events"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "segment_id": {
+            "type": "string"
+          },
+          "split": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "metric",
+              "rejected"
+            ]
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "window_id",
+          "model",
+          "phase",
+          "horizon_seconds",
+          "status",
+          "reason",
+          "prediction",
+          "metrics",
+          "endpoint_overshoot_seconds",
+          "aircraft_group_id",
+          "segment_id",
+          "observation_date",
+          "aircraft_typecode",
+          "split",
+          "mass_category"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": "civil-replay-detail-v1"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "evaluations"
+  ],
+  "type": "object"
+}

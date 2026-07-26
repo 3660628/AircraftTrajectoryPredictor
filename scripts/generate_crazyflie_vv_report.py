@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Generate Crazyflie V&V only from verified manifests and evaluator outputs."""
+"""Generate Crazyflie V&V only from trusted numerical and observational replay."""
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -12,10 +11,10 @@ import tempfile
 from pathlib import Path
 
 from Home.UAS.Calibration.replay import ReplaySpecification, trusted_replay
-from Home.UAS.Observational.evaluation import (
-    THRESHOLD_VERSION,
-    EvidenceRecord,
-    observational_verdict,
+from Home.UAS.Observational.evaluation import THRESHOLD_VERSION
+from Home.UAS.Observational.trusted import (
+    ObservationalReplaySpecification,
+    trusted_observational_replay,
 )
 
 
@@ -48,42 +47,11 @@ def strict_load(path):
     return value
 
 
-def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
-def verified_manifest(path):
-    value = strict_load(path)
-    if value.get("schema_version") != "crazyflie-observational-run-v1" or set(value) != {
-        "schema_version",
-        "dataset_id",
-        "platform_id",
-        "evidence_level",
-        "independent",
-        "domain",
-        "split",
-        "run_group",
-        "normalized_artifact",
-        "normalized_sha256",
-        "threshold_version",
-        "limitations",
-    }:
-        raise ValueError("invalid run manifest")
-    artifact = (Path(path).parent / value["normalized_artifact"]).resolve()
-    if (
-        Path(path).parent.resolve() not in artifact.parents
-        or digest(artifact) != value["normalized_sha256"]
-    ):
-        raise ValueError("normalized artifact hash mismatch")
-    if value["threshold_version"] != THRESHOLD_VERSION:
-        raise ValueError("threshold version mismatch")
-    return value, artifact
-
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", action="append", default=[], type=Path)
-    parser.add_argument("--evaluation", action="append", default=[], type=Path)
+    parser.add_argument("--observational-replay", type=Path)
+    parser.add_argument("--observational-artifact", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--replay", type=Path)
@@ -106,59 +74,35 @@ def main(argv=None):
         root = Path(".")
     claimed = strict_load(args.numerical_artifact) if args.numerical_artifact else None
     numerical = trusted_replay(specification, root, claimed_artifact=claimed)
-    if len(args.manifest) != len(args.evaluation):
-        raise ValueError("one evaluation per manifest required")
-    records = []
-    runs = []
-    for manifest_path, evaluation_path in zip(args.manifest, args.evaluation):
-        m, artifact = verified_manifest(manifest_path)
-        e = strict_load(evaluation_path)
-        if (
-            set(e)
-            != {
-                "schema_version",
-                "dataset_id",
-                "threshold_version",
-                "metrics",
-                "thresholds",
-                "measurement_floors",
-                "verdict",
-                "limitations",
-            }
-            or e["schema_version"] != "crazyflie-observational-evaluation-v1"
-            or e["dataset_id"] != m["dataset_id"]
-            or e["threshold_version"] != THRESHOLD_VERSION
-            or e["verdict"] not in {"pass", "fail", "insufficient"}
-        ):
-            raise ValueError("invalid evaluator output")
-        passed = e["verdict"] == "pass"
-        records.append(
-            EvidenceRecord(
-                m["dataset_id"],
-                m["evidence_level"],
-                m["platform_id"],
-                m["domain"],
-                m["split"],
-                m["run_group"],
-                bool(m["independent"]),
-                passed,
-            )
+    if args.observational_artifact and not args.observational_replay:
+        raise ValueError("claimed observational artifact requires --observational-replay")
+    if args.observational_replay:
+        observational_specification, observational_root = ObservationalReplaySpecification.load(
+            args.observational_replay
         )
-        runs.append(
-            {
-                "manifest_sha256": digest(manifest_path),
-                "evaluation_sha256": digest(evaluation_path),
-                "normalized_sha256": digest(artifact),
-                "manifest": m,
-                "evaluation": e,
-            }
+        observational_claim = (
+            strict_load(args.observational_artifact) if args.observational_artifact else None
         )
-    verdict = observational_verdict(records)
+        observational = trusted_observational_replay(
+            observational_specification,
+            observational_root,
+            claimed_artifact=observational_claim,
+        )
+        verdict = observational["verdicts"]
+        runs = observational["evaluations"]
+    else:
+        observational = None
+        verdict = {
+            "observational": "insufficient",
+            "reality_accuracy": "insufficient",
+            "reason": "no trusted observational replay supplied",
+        }
+        runs = []
     limitations = sorted(
         {
             item
             for run in runs
-            for item in run["manifest"]["limitations"] + run["evaluation"]["limitations"]
+            for item in run["limitations"]
         }
     )
     report = {
@@ -184,6 +128,13 @@ def main(argv=None):
             "evaluator_config": numerical["evaluator_config"],
             "required_gates": numerical["gates"],
             "input_hashes": numerical["input_hashes"],
+        },
+        "observational": {
+            "trust_mode": "trusted-replay" if observational is not None else "not-supplied",
+            "artifact_digest": observational["artifact_digest"] if observational else None,
+            "evaluator_version": observational["evaluator_version"] if observational else None,
+            "evaluator_config": observational["evaluator_config"] if observational else None,
+            "input_hashes": observational["input_hashes"] if observational else {},
         },
         "runs": runs,
         "limitations": limitations,

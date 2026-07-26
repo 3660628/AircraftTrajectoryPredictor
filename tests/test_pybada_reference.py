@@ -162,6 +162,12 @@ LOCAL_REPO = Path(os.environ.get(
 
 def _require_or_skip_reference(repo: Path) -> None:
     if (repo / "src" / "pyBADA").is_dir():
+        try:
+            import pandas  # noqa: F401 -- pyBADA imports it at runtime
+        except (ImportError, ModuleNotFoundError) as exc:
+            if os.environ.get("ATP_REQUIRE_PYBADA_REFERENCE"):
+                pytest.fail(f"pyBADA reference dependency unavailable: {exc}")
+            pytest.skip(f"optional pyBADA reference dependency unavailable: {exc}")
         return
     if os.environ.get("ATP_REQUIRE_PYBADA_REFERENCE"):
         pytest.fail("ATP_REQUIRE_PYBADA_REFERENCE is set but pyBADA reference checkout is unavailable")

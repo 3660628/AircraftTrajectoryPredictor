@@ -5,7 +5,7 @@ from Home.Guidance.GraphFile import Graph
 from Home.Guidance.WayPointFile import WayPoint
 
 SCIENTIFIC_PATH_MARKERS = {
-    "tests/physics/": ("unit_formula", "invariant"),
+    "tests/physics/": ("formula", "invariant"),
     "tests/acceptance/": ("golden",),
 }
 

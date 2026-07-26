@@ -1,0 +1,237 @@
+{
+  "$id": "adsbiq-normalized-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "aircraftTypeCounts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "anonymization": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "HMAC-SHA256",
+            "dataset-scoped-SHA256"
+          ]
+        },
+        "privacyStrong": {
+          "type": "boolean"
+        },
+        "saltId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "method",
+        "saltId",
+        "privacyStrong"
+      ],
+      "type": "object"
+    },
+    "catalogDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "dataType": {
+      "type": "string"
+    },
+    "missingness": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "fraction": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nullCount": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nullCount",
+          "fraction"
+        ],
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "observationDate": {
+      "format": "date",
+      "type": "string"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "const": "tracks.parquet"
+        }
+      },
+      "required": [
+        "path",
+        "bytes"
+      ],
+      "type": "object"
+    },
+    "qualityLayerCounts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "raw": {
+      "additionalProperties": false,
+      "properties": {
+        "assetId": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "logicalName": {
+          "pattern": "^[^/\\\\]+$",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sha256",
+        "assetId",
+        "logicalName"
+      ],
+      "type": "object"
+    },
+    "reconstructor": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "type": "object"
+        },
+        "configDigest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "sourceDigest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceDigest",
+        "configDigest",
+        "config"
+      ],
+      "type": "object"
+    },
+    "reconstructorVersion": {
+      "type": "string"
+    },
+    "rejectionCounts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "rows": {
+      "additionalProperties": false,
+      "properties": {
+        "anomaly_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "duplicate_timestamp_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "input_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "output_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rejected_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "removed_rows": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input_rows",
+        "output_rows",
+        "removed_rows",
+        "rejected_rows",
+        "duplicate_timestamp_rows",
+        "anomaly_rows"
+      ],
+      "type": "object"
+    },
+    "sameTimestampPolicy": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": "adsbiq-normalized-v1"
+    },
+    "source": {
+      "type": "string"
+    },
+    "sourceCounts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "trackCount": {
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "reconstructorVersion",
+    "source",
+    "dataType",
+    "observationDate",
+    "raw",
+    "catalogDigest",
+    "reconstructor",
+    "anonymization",
+    "rows",
+    "trackCount",
+    "rejectionCounts",
+    "sourceCounts",
+    "qualityLayerCounts",
+    "aircraftTypeCounts",
+    "missingness",
+    "output",
+    "sameTimestampPolicy"
+  ],
+  "title": "ADSBiq normalized artifact metadata v1",
+  "type": "object"
+}

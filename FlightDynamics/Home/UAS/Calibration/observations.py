@@ -113,6 +113,9 @@ class DatasetIdentity:
     raw_parent_digest: str
     derived_from: str | None = None
     split: str | None = None
+    vehicle_id: str | None = None
+    defect_id: str | None = None
+    session_id: str | None = None
 
     def __post_init__(self):
         if any(not getattr(self, key) for key in IDENTITY_KEYS):
@@ -183,11 +186,22 @@ class SplitManifest:
 
 def validate_split_leakage(datasets, assignments):
     rows = tuple(datasets)
-    for key in ("raw_parent_digest", "battery_id", "flight_id"):
+    for key in (
+        "raw_parent_digest",
+        "run_id",
+        "vehicle_id",
+        "battery_id",
+        "propeller_id",
+        "defect_id",
+        "session_id",
+        "flight_id",
+    ):
         seen = {}
         for row in rows:
             split = assignments[row.source_dataset]
             value = getattr(row, key)
+            if value is None:
+                continue
             if value in seen and seen[value] != split:
                 raise ValueError(f"{key} leaks across splits")
             seen[value] = split

@@ -1,0 +1,367 @@
+{
+  "$id": "adsbiq-normalized-v2",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "aircraftTypeCatalog": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "aircraftTypeCounts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "contentKey": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "dataType": {
+      "type": "string"
+    },
+    "geomDatum": {
+      "enum": [
+        "unknown",
+        "WGS84"
+      ]
+    },
+    "metadataManifestDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "missingness": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "fraction": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nullCount": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nullCount",
+          "fraction"
+        ],
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "observationDate": {
+      "format": "date",
+      "type": "string"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "const": "tracks.parquet"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "privacy": {
+      "additionalProperties": false,
+      "properties": {
+        "classification": {
+          "enum": [
+            "private-HMAC-pseudonym",
+            "pseudonymous-not-private"
+          ]
+        },
+        "keyFingerprint": {
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "HMAC-SHA256",
+            "dataset-scoped-SHA256"
+          ]
+        },
+        "piaLaddPolicy": {
+          "enum": [
+            "excluded",
+            "included"
+          ]
+        },
+        "publicationMode": {
+          "type": "boolean"
+        },
+        "saltId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "method",
+        "classification",
+        "saltId",
+        "keyFingerprint",
+        "publicationMode",
+        "piaLaddPolicy"
+      ],
+      "type": "object"
+    },
+    "privacyExclusionCounts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "qualityLayerCounts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "raw": {
+      "additionalProperties": false,
+      "properties": {
+        "assetId": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "logicalName": {
+          "pattern": "^[^/\\\\]+$",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sha256",
+        "assetId",
+        "logicalName"
+      ],
+      "type": "object"
+    },
+    "reconstructor": {
+      "additionalProperties": false,
+      "properties": {
+        "config": {
+          "additionalProperties": false,
+          "properties": {
+            "batch_size": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "exclude_pia_ladd": {
+              "type": "boolean"
+            },
+            "max_altitude_ft": {
+              "type": "number"
+            },
+            "max_gap_seconds": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "max_ground_speed_knots": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "max_position_speed_knots": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "max_vertical_rate_fpm": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "min_altitude_ft": {
+              "type": "number"
+            },
+            "publication_mode": {
+              "type": "boolean"
+            },
+            "salt_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "batch_size",
+            "max_gap_seconds",
+            "max_ground_speed_knots",
+            "max_vertical_rate_fpm",
+            "min_altitude_ft",
+            "max_altitude_ft",
+            "max_position_speed_knots",
+            "salt_id",
+            "publication_mode",
+            "exclude_pia_ladd"
+          ],
+          "type": "object"
+        },
+        "configDigest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "sourceDigest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceDigest",
+        "configDigest",
+        "config"
+      ],
+      "type": "object"
+    },
+    "reconstructorVersion": {
+      "type": "string"
+    },
+    "rejectionCounts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "rows": {
+      "additionalProperties": false,
+      "properties": {
+        "anomaly_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "conflicting_timestamp_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "duplicate_timestamp_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "input_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "output_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "privacy_excluded_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rejected_rows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "removed_rows": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input_rows",
+        "output_rows",
+        "removed_rows",
+        "rejected_rows",
+        "duplicate_timestamp_rows",
+        "anomaly_rows",
+        "privacy_excluded_rows",
+        "conflicting_timestamp_rows"
+      ],
+      "type": "object"
+    },
+    "sameTimestampPolicy": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": "adsbiq-normalized-v2"
+    },
+    "source": {
+      "type": "string"
+    },
+    "sourceCatalogDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "sourceCounts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "sourceRevision": {
+      "type": "string"
+    },
+    "trackCount": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "typeResolutionCounts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "reconstructorVersion",
+    "source",
+    "dataType",
+    "observationDate",
+    "raw",
+    "sourceCatalogDigest",
+    "reconstructor",
+    "privacy",
+    "rows",
+    "trackCount",
+    "rejectionCounts",
+    "sourceCounts",
+    "qualityLayerCounts",
+    "aircraftTypeCounts",
+    "missingness",
+    "output",
+    "sameTimestampPolicy",
+    "aircraftTypeCatalog",
+    "typeResolutionCounts",
+    "privacyExclusionCounts",
+    "contentKey",
+    "sourceRevision",
+    "metadataManifestDigest",
+    "geomDatum"
+  ],
+  "title": "ADSBiq normalized artifact metadata v2",
+  "type": "object"
+}

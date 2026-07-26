@@ -1,0 +1,165 @@
+{
+  "$id": "civil-replay-result-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "claim": {
+      "const": "replay evaluation; not observational validation"
+    },
+    "codeDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "contentKey": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "coverage": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "detail": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "logicalName": {
+          "enum": [
+            "request.json",
+            "replay-detail.json"
+          ],
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "logicalName",
+        "sha256",
+        "bytes"
+      ],
+      "type": "object"
+    },
+    "endpointOvershootSeconds": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "count",
+        "min",
+        "max",
+        "mean"
+      ],
+      "type": "object"
+    },
+    "moduleDigests": {
+      "additionalProperties": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "minProperties": 1,
+      "type": "object"
+    },
+    "phaseCounts": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "policy": {
+      "const": "civil-replay-v2"
+    },
+    "requestFile": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "logicalName": {
+          "enum": [
+            "request.json",
+            "replay-detail.json"
+          ],
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "logicalName",
+        "sha256",
+        "bytes"
+      ],
+      "type": "object"
+    },
+    "requestKey": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": "civil-replay-result-v1"
+    },
+    "sourceDigests": {
+      "additionalProperties": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "contentKey",
+    "requestKey",
+    "requestFile",
+    "codeDigest",
+    "moduleDigests",
+    "policy",
+    "sourceDigests",
+    "coverage",
+    "phaseCounts",
+    "endpointOvershootSeconds",
+    "detail",
+    "claim"
+  ],
+  "type": "object"
+}

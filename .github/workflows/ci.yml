@@ -5,13 +5,40 @@ on:
   pull_request:
   schedule:
     - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      scientific_claim:
+        description: "Scientific claim to evaluate (ordinary software release uses none)"
+        type: choice
+        options: [none, development, observational-validation]
+        default: none
+      adsbiq_url:
+        description: "Optional license-permitted ADSBiq asset URL (never uploaded)"
+        required: false
+        type: string
+      mictronics_url:
+        description: "Optional Mictronics catalog URL"
+        required: false
+        type: string
+      trusted_artifact_name:
+        description: "Optional pre-generated trusted replay/statistics artifact name"
+        required: false
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
 jobs:
   core:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -23,34 +50,45 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install core package and test tools
-        run: python -m pip install --upgrade pip && python -m pip install -e . pytest
+        run: python -m pip install --upgrade pip && python -m pip install -e . pytest jsonschema
       - name: Compile Python sources
         run: python -m compileall -q FlightDynamics/Home tests scripts
       - name: Run core tests
-        run: python -m pytest --ignore=tests/api -m "not local_bada and not licensed_data"
+        run: python -m pytest --ignore=tests/api --ignore=tests/test_adsbiq_reconstruction.py --ignore=tests/test_civil_flight_segments.py -m "not api and not local_raw and not local_bada and not licensed_data and not external_oracle and not slow and not nightly"
 
-  scientific-fast-gate:
-    name: Scientific fast gate (no licensed data)
+  scientific-synthetic:
+    name: Scientific synthetic gate (trusted, no downloads)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - name: Install scientific test tools
-        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+      - name: Install synthetic scientific tools
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev,parquet]"
       - name: Validate deterministic baseline files
         run: python scripts/manage_scientific_baselines.py verify
-      - name: Run fast scientific layers without skips
+      - name: Run fast formula and invariant layers without skips
         run: >-
           python -m pytest tests/physics tests/acceptance tests/test_scientific_baselines.py
-          -m "(unit_formula or invariant or convergence or golden) and not local_bada and not licensed_data"
+          -m "(formula or invariant or convergence or golden) and not local_raw and not local_bada and not licensed_data and not external_oracle and not slow"
+          --scientific-no-skip
+      - name: Run trusted synthetic civil and UAS replay gates
+        run: >-
+          python -m pytest
+          tests/test_adsbiq_reconstruction.py tests/test_civil_flight_segments.py
+          tests/test_civil_replay.py tests/test_civil_statistics.py
+          tests/uas/test_platform_release_gates.py tests/uas/test_observational_validation.py
+          tests/uas/test_calibration_pipeline.py
+          -m "not local_raw and not local_bada and not licensed_data and not external_oracle and not slow and not nightly"
           --scientific-no-skip
 
   uas-sixdof-nightly:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -58,9 +96,12 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install UAS validation tools
-        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev,parquet,terrain,weather,web] pandas"
       - name: Run synthetic six-DOF validation
         run: python -m pytest tests/uas -m "sixdof or rotorcraft or uncertainty"
+      - name: Record unavailable optional evidence
+        if: ${{ vars.ATP_UAS_OBSERVATIONS == '' }}
+        run: echo "UAS observational evidence unavailable; result is insufficient, not validated."
       - name: Verify optional observational data installation
         if: ${{ vars.ATP_UAS_OBSERVATIONS != '' }}
         env:
@@ -72,8 +113,109 @@ jobs:
           ATP_UAS_OBSERVATIONS: ${{ vars.ATP_UAS_OBSERVATIONS }}
         run: python -m pytest tests/uas/test_observational_validation.py -m observational --scientific-no-skip
 
+  nightly-public-evidence:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install complete validation extras
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev,parquet,terrain,weather,web] pandas"
+      - name: Acquire explicitly permitted public assets
+        if: ${{ inputs.adsbiq_url != '' || inputs.mictronics_url != '' }}
+        env:
+          ADSBIQ_URL: ${{ inputs.adsbiq_url }}
+          MICRONICS_URL: ${{ inputs.mictronics_url }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/scientific-assets"
+          if [ -n "$ADSBIQ_URL" ]; then curl --fail --silent --show-error --location --proto '=https' --output "$RUNNER_TEMP/scientific-assets/adsbiq.parquet" "$ADSBIQ_URL"; fi
+          if [ -n "$MICRONICS_URL" ]; then curl --fail --silent --show-error --location --proto '=https' --output "$RUNNER_TEMP/scientific-assets/mictronics.csv" "$MICRONICS_URL"; fi
+      - name: Record public-evidence status
+        run: |
+          python - <<'PY'
+          import json, os
+          available = bool(os.environ.get("ADSBIQ_URL") or os.environ.get("MICRONICS_URL"))
+          status = "assets-acquired; validation requires an explicit replay job" if available else "insufficient: no license-permitted acquisition inputs supplied"
+          open("nightly-evidence-status.json", "w").write(json.dumps({"scientificStatus": status, "validated": False, "limitations": ["GitHub-hosted runners cannot access local data"]}) + "\n")
+          PY
+        env:
+          ADSBIQ_URL: ${{ inputs.adsbiq_url }}
+          MICRONICS_URL: ${{ inputs.mictronics_url }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightly-evidence-status
+          path: nightly-evidence-status.json
+          retention-days: 14
+
+  nightly-licensed-bada:
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.ATP_BADA_CACHE_CONFIGURED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Restore private licensed cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/licensed-bada
+          key: licensed-bada-${{ runner.os }}-v1
+      - name: Require secret and restored licensed data
+        env:
+          ATP_BADA_ARCHIVE_KEY: ${{ secrets.ATP_BADA_ARCHIVE_KEY }}
+        run: test -n "$ATP_BADA_ARCHIVE_KEY" && test -d "$RUNNER_TEMP/licensed-bada" || { echo "Licensed BADA secret/cache unavailable; scientific evidence is insufficient."; exit 2; }
+      - name: Run licensed BADA tests without publishing assets
+        env:
+          ATP_BADA_DATA_ROOT: ${{ runner.temp }}/licensed-bada
+        run: python -m pip install -e ".[dev]" && python -m pytest -m "local_bada and licensed_data" --scientific-no-skip
+
+  scientific-claim-gate:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e ".[dev]"
+      - name: Download pre-generated trusted evidence
+        if: ${{ inputs.trusted_artifact_name != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.trusted_artifact_name }}
+          path: ${{ runner.temp }}/trusted-evidence
+      - name: Check software release or scientific claim
+        env:
+          CLAIM: ${{ inputs.scientific_claim }}
+        run: |
+          if [ "$CLAIM" = observational-validation ]; then
+            python scripts/check_trusted_artifact_bundle.py \
+              --bundle "$RUNNER_TEMP/trusted-evidence" \
+              --output scientific-limitations.json
+          else
+            python scripts/check_scientific_claim.py \
+              --claim "$CLAIM" \
+              --output scientific-limitations.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scientific-limitations
+          path: scientific-limitations.json
+          retention-days: 14
+
+
   api:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -87,6 +229,7 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -123,6 +266,7 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: web
@@ -148,6 +292,7 @@ jobs:
 
   weather:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -161,6 +306,7 @@ jobs:
 
   parquet:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -174,6 +320,7 @@ jobs:
 
   distribution:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

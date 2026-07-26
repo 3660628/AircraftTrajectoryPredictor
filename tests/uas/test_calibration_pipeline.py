@@ -15,13 +15,13 @@ from Home.UAS.Calibration.observations import (
 from Home.UAS.Calibration.report import error_budget
 
 
-def identity(name, root, *, battery=None, flight=None, parent=None):
+def identity(name, root, *, battery=None, propeller=None, flight=None, parent=None):
     return DatasetIdentity(
         name,
         "p",
         "h",
         battery or name,
-        "prop",
+        propeller or name,
         "2026-01-01",
         flight or name,
         name,
@@ -89,6 +89,13 @@ def test_split_is_frozen_and_blocks_raw_battery_flight_leaks():
     ]
     with pytest.raises(ValueError, match="battery_id"):
         SplitManifest.create(leaked, seed=2)
+    propeller_leaked = [
+        identity("a", roots[0], propeller="same"),
+        identity("b", roots[1], propeller="same"),
+        identity("c", roots[2]),
+    ]
+    with pytest.raises(ValueError, match="propeller_id"):
+        SplitManifest.create(propeller_leaked, seed=2)
 
 
 def test_fit_callback_cannot_receive_release():

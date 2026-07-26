@@ -15,11 +15,22 @@ from Home.Data.acquisition import (
     tree_digest,
     verify_source,
 )
-from Home.Data.observations import enforce_lake_cap, inventory_binary_logs, parquet_metadata
-from Home.security import ensure_private_directory, user_state_directory
+from Home.Data.observations import (
+    enforce_lake_cap,
+    inventory_binary_logs,
+    observation_lake_cap,
+    parquet_metadata,
+)
+from Home.security import ensure_private_directory, ensure_private_file, user_state_directory
+from Home.Simulation.civil_open_loop import CivilModel, ModelPolicy
+from Home.UAS.Observational.crazypad import normalize_crazypad
+from Home.Validation.adsbiq import ADSBiqError, ReconstructionConfig, reconstruct_adsbiq
+from Home.Validation.aircraft_types import AircraftTypeCatalogError, load_aircraft_type_catalog
+from Home.Validation.civil_prediction import evaluate_civil_artifact
+from Home.Validation.civil_statistics import build_civil_statistics
+from Home.Validation.flight_segments import build_flight_segments
 
 DEFAULT_CATALOG = Path("docs/uas-public-data-sources.json")
-DEFAULT_LAKE_CAP = 1_000_000_000
 
 
 def state_root(path: Path | None) -> Path:
@@ -56,12 +67,77 @@ def manifest(catalog, root):
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("command", choices=("list", "fetch", "manifest", "verify", "normalize"))
+    p.add_argument(
+        "command",
+        choices=(
+            "list",
+            "fetch",
+            "manifest",
+            "verify",
+            "normalize",
+            "normalize-crazypad",
+            "decode-crazypad",
+            "segment",
+            "evaluate-civil",
+            "civil-statistics",
+        ),
+    )
     p.add_argument("--project-root", type=Path, default=Path.cwd())
     p.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG)
     p.add_argument("--state-root", type=Path)
+    p.add_argument(
+        "--lake-cap-bytes",
+        type=int,
+        help="observation lake budget; overrides AIRCRAFT_TRAJECTORY_OBSERVATION_LAKE_CAP_BYTES (default 2 GiB)",
+    )
     p.add_argument("--source", action="append", default=[])
+    p.add_argument("--metadata-only", action="store_true")
+    p.add_argument("--decode-output", type=Path, help="explicit private CrazyPAD Parquet output")
+    p.add_argument("--salt-file", type=Path, help="private HMAC salt file (never copied)")
+    p.add_argument("--salt-id", help="non-secret identifier for the selected salt")
+    p.add_argument("--aircraft-type-catalog", help="source id for pinned ICAO24/typecode catalog")
+    p.add_argument("--publication-mode", action="store_true")
+    p.add_argument("--segment-after-normalize", action="store_true")
+    p.add_argument(
+        "--expected-key-fingerprint",
+        help="non-secret expected HMAC key fingerprint for cross-date segmentation",
+    )
+    p.add_argument(
+        "--expected-salt-id",
+        help="expected non-secret salt identifier for cross-date segmentation",
+    )
+    p.add_argument(
+        "--normalization-receipt",
+        type=Path,
+        help="trusted JSON receipt authorizing the normalized input set",
+    )
+    p.add_argument("--normalized-artifact", type=Path, action="append", default=[])
+    p.add_argument(
+        "--normalized-map",
+        action="append",
+        default=[],
+        help="CONTENT_KEY=PATH allowlisted replay mapping",
+    )
+    p.add_argument("--segment-artifact", type=Path)
+    p.add_argument("--model", action="append", choices=[model.value for model in CivilModel])
+    p.add_argument("--limit", type=int)
+    p.add_argument("--prehistory-seconds", type=float, default=120.0)
+    p.add_argument("--step-seconds", type=float, default=5.0)
+    p.add_argument("--bada-dir", type=Path)
+    p.add_argument("--mass-category", action="append", choices=("LO", "AV", "HI"))
+    p.add_argument("--replay-artifact", type=Path)
+    p.add_argument("--bootstrap-samples", type=int, default=10_000)
+    p.add_argument("--seed", type=int, default=20260726)
     return p
+
+
+def _load_normalization_receipt(path: Path | None) -> dict[str, object] | None:
+    if path is None:
+        return None
+    value = json.loads(path.expanduser().resolve(strict=True).read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise AcquisitionError("--normalization-receipt must contain a JSON object")
+    return value
 
 
 def main(argv=None):
@@ -71,6 +147,7 @@ def main(argv=None):
         catalog_path = args.catalog if args.catalog.is_absolute() else project / args.catalog
         catalog = load_catalog(catalog_path)
         root = state_root(args.state_root)
+        lake_cap = observation_lake_cap(args.lake_cap_bytes)
         selected = set(args.source)
         known = {s["id"] for s in catalog["sources"]}
         if selected - known:
@@ -89,13 +166,16 @@ def main(argv=None):
             ]
         elif args.command == "fetch":
             declared = sum(i["size"] for s in sources if s["download"] for i in s["include"])
-            if enforce_lake_cap(root) + declared > DEFAULT_LAKE_CAP:
-                raise AcquisitionError("fetch would exceed 1,000,000,000-byte observation lake cap")
+            current = enforce_lake_cap(root, lake_cap)
+            if current + declared > lake_cap:
+                raise AcquisitionError(
+                    f"fetch would exceed configured {lake_cap}-byte observation lake cap"
+                )
             output = [fetch_source(s, root / "raw") for s in sources if s["download"]]
-            enforce_lake_cap(root)
+            enforce_lake_cap(root, lake_cap)
         elif args.command == "manifest":
             output = manifest({**catalog, "sources": sources}, root)
-        elif args.command == "normalize":
+        elif args.command in {"normalize", "normalize-crazypad", "decode-crazypad"}:
             output = []
             for source in sources:
                 raw = source_root(root, source)
@@ -109,12 +189,162 @@ def main(argv=None):
                     / tree_digest(source["include"])
                 )
                 if source["descriptor"]["dataType"] == "Crazyflie binary logs":
-                    output.append(inventory_binary_logs(source, raw.relative_to(root), normalized))
+                    if args.command == "normalize":
+                        output.append(
+                            inventory_binary_logs(source, raw.relative_to(root), normalized)
+                        )
+                    else:
+                        decode_output = args.decode_output
+                        if args.command == "decode-crazypad" and decode_output is None:
+                            raise AcquisitionError("decode-crazypad requires --decode-output")
+                        if args.command == "normalize-crazypad" and decode_output is not None:
+                            raise AcquisitionError(
+                                "normalize-crazypad writes a content-addressed persistent artifact; do not use --decode-output"
+                            )
+                        output.append(
+                            normalize_crazypad(
+                                source,
+                                raw,
+                                decode_output,
+                                persist_root=normalized,
+                                lake_root=root,
+                                cap=lake_cap,
+                            )
+                        )
                 elif source["descriptor"]["sparseDiffSemantics"]:
-                    output.append(
-                        parquet_metadata(source, raw / source["include"][0]["path"], normalized)
-                    )
-            enforce_lake_cap(root)
+                    raw_file = raw / source["include"][0]["path"]
+                    if args.metadata_only:
+                        output.append(parquet_metadata(source, raw_file, normalized))
+                    else:
+                        salt = None
+                        if args.salt_file:
+                            salt_path = ensure_private_file(args.salt_file, explicit=True)
+                            salt = salt_path.read_bytes()
+                        if args.salt_file and not args.salt_id:
+                            raise AcquisitionError("--salt-id is required with --salt-file")
+                        if args.publication_mode and not args.salt_file:
+                            raise AcquisitionError("--publication-mode requires --salt-file")
+                        type_catalog = None
+                        if args.aircraft_type_catalog:
+                            catalog_source = next(
+                                (
+                                    candidate
+                                    for candidate in catalog["sources"]
+                                    if candidate["id"] == args.aircraft_type_catalog
+                                ),
+                                None,
+                            )
+                            if catalog_source is None:
+                                raise AcquisitionError("unknown aircraft type catalog source")
+                            catalog_raw = source_root(root, catalog_source)
+                            if not catalog_raw.exists():
+                                raise AcquisitionError("aircraft type catalog source not fetched")
+                            type_catalog = load_aircraft_type_catalog(
+                                catalog_source,
+                                catalog_raw,
+                                root
+                                / "private-raw"
+                                / catalog_source["id"]
+                                / catalog_source["revision"],
+                            )
+                        normalized_metadata = reconstruct_adsbiq(
+                            source,
+                            raw_file,
+                            normalized,
+                            config=ReconstructionConfig(
+                                salt_id=args.salt_id, publication_mode=args.publication_mode
+                            ),
+                            salt=salt,
+                            aircraft_type_catalog=type_catalog,
+                        )
+                        output.append(normalized_metadata)
+                        if args.segment_after_normalize:
+                            artifact = normalized / normalized_metadata["contentKey"]
+                            output.append(
+                                build_flight_segments(
+                                    artifact,
+                                    root / "derived" / "civil-flight-segments",
+                                    expected_key_fingerprint=args.expected_key_fingerprint,
+                                    expected_salt_id=args.expected_salt_id,
+                                    normalization_receipt=_load_normalization_receipt(
+                                        args.normalization_receipt
+                                    ),
+                                )
+                            )
+            enforce_lake_cap(root, lake_cap)
+        elif args.command == "segment":
+            if not args.normalized_artifact:
+                raise AcquisitionError("segment requires --normalized-artifact")
+            artifacts = [
+                value.expanduser().resolve(strict=True) for value in args.normalized_artifact
+            ]
+            output = build_flight_segments(
+                artifacts,
+                root / "derived" / "civil-flight-segments",
+                expected_key_fingerprint=args.expected_key_fingerprint,
+                expected_salt_id=args.expected_salt_id,
+                normalization_receipt=_load_normalization_receipt(args.normalization_receipt),
+            )
+            enforce_lake_cap(root, lake_cap)
+        elif args.command == "evaluate-civil":
+            if (
+                not args.normalized_artifact and not args.normalized_map
+            ) or not args.segment_artifact:
+                raise AcquisitionError(
+                    "evaluate-civil requires normalized artifact mapping and --segment-artifact"
+                )
+            mapping = {}
+            for value in args.normalized_map:
+                key, separator, path = value.partition("=")
+                if not separator or key in mapping:
+                    raise AcquisitionError("--normalized-map requires unique CONTENT_KEY=PATH")
+                mapping[key] = Path(path).expanduser().resolve(strict=True)
+            if mapping and args.normalized_artifact:
+                raise AcquisitionError("use either --normalized-map or --normalized-artifact")
+            normalized = mapping or {
+                path.resolve().name: path.resolve() for path in args.normalized_artifact
+            }
+            segments = args.segment_artifact.expanduser().resolve(strict=True)
+            models = args.model or ["cv-gs", "cvvr", "ctrv-vr"]
+            mass_categories = tuple(args.mass_category or ("AV",))
+            policies = [
+                ModelPolicy(
+                    CivilModel(model),
+                    step_seconds=args.step_seconds,
+                    mass_sensitivity=mass_categories if model.startswith("bada-") else ("AV",),
+                    bada_dir=args.bada_dir,
+                )
+                for model in models
+            ]
+            output = evaluate_civil_artifact(
+                normalized,
+                segments,
+                root / "derived" / "civil-replay",
+                policies,
+                limit=args.limit,
+                prehistory_seconds=args.prehistory_seconds,
+            )
+            enforce_lake_cap(root, lake_cap)
+        elif args.command == "civil-statistics":
+            if not args.replay_artifact:
+                raise AcquisitionError("civil-statistics requires --replay-artifact")
+            mapping = {}
+            for value in args.normalized_map:
+                key, separator, path = value.partition("=")
+                if not separator or key in mapping:
+                    raise AcquisitionError("--normalized-map requires unique CONTENT_KEY=PATH")
+                mapping[key] = Path(path).expanduser().resolve(strict=True)
+            if not mapping or not args.segment_artifact:
+                raise AcquisitionError("civil-statistics requires --normalized-map and --segment-artifact")
+            output = build_civil_statistics(
+                args.replay_artifact.expanduser().resolve(strict=True),
+                root / "derived" / "civil-statistics",
+                normalized_artifacts=mapping,
+                segment_artifact=args.segment_artifact.expanduser().resolve(strict=True),
+                bootstrap_samples=args.bootstrap_samples,
+                seed=args.seed,
+            )
+            enforce_lake_cap(root, lake_cap)
         else:
             output = []
             for s in sources:
@@ -124,7 +354,14 @@ def main(argv=None):
                 if path.exists():
                     output.append(verify_source(s, path))
         print(json.dumps(output, indent=2, sort_keys=True) + "\n", end="")
-    except (AcquisitionError, OSError, json.JSONDecodeError) as exc:
+    except (
+        AcquisitionError,
+        ADSBiqError,
+        AircraftTypeCatalogError,
+        OSError,
+        json.JSONDecodeError,
+        PermissionError,
+    ) as exc:
         print(f"Observation data error: {exc}", file=sys.stderr)
         return 2
     return 0

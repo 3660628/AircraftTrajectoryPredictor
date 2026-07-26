@@ -3304,6 +3304,41 @@
           "sha256": "fa36b7b2971f06b5090508dc7c438d2e6e465c948f4fa3ef76460b82d0914973",
           "size": 2845,
           "mediaType": "text/markdown"
+        },
+        {
+          "path": "src/log_to_flash/E8/config_controller.txt",
+          "gitBlob": "848fc52dc4658f22217bfdf85527c52a41a3f5e8",
+          "sha256": "b853f56f111f33571ebfea34b9cd13f9e8176ba71a267e0913599546adc62fb7",
+          "size": 661,
+          "mediaType": "text/plain"
+        },
+        {
+          "path": "src/log_to_flash/E8/config_motor.txt",
+          "gitBlob": "44fb25d48a45962757fde4909a058df7fd4105b2",
+          "sha256": "dedd126010633d25a9636293eb60a210fdaea697645748c5424801b3de89e1cf",
+          "size": 584,
+          "mediaType": "text/plain"
+        },
+        {
+          "path": "src/log_to_flash/E9/config_controller.txt",
+          "gitBlob": "1901943251c2d043bad8f1e82e0b3dc163cdba7e",
+          "sha256": "72ed27ffbc8127fe55717eb2693b954794f3614e3fbed5a5725cbcd2a6d35927",
+          "size": 631,
+          "mediaType": "text/plain"
+        },
+        {
+          "path": "src/log_to_flash/E9/config_motor.txt",
+          "gitBlob": "f0b08fc192dfaa1ecabcc7a17449f45a07c28ccf",
+          "sha256": "8c01997031417b14ca4c330ef2d57e52b40a169ab25cb10857a32fac0a7b2302",
+          "size": 553,
+          "mediaType": "text/plain"
+        },
+        {
+          "path": "src/log_to_flash/collect_data.py",
+          "gitBlob": "b6202dc233a0570f5723a94cf9262ab9bd70db98",
+          "sha256": "dc8dc7e3c2c26c1e47390cc0f8f8da801bc63a6ab053607a74b0299b8cfbe501",
+          "size": 2985,
+          "mediaType": "text/x-python"
         }
       ],
       "license": {
@@ -3322,7 +3357,7 @@
         "maxFileBytes": 1048576,
         "maxTotalBytes": 150000000
       },
-      "notes": "Pinned commit/tree and every allowlisted blob/size/SHA-256 were verified on 2026-07-26. Includes complete controller_data and motor_data runs plus decrypt_data scripts, LICENSE, and README; photos, translated READMEs, and collection/config files are excluded.",
+      "notes": "Pinned commit/tree and every allowlisted blob/size/SHA-256 were verified on 2026-07-26. Includes all controller/motor logs, four E8/E9 controller/motor configs, collect_data.py, upstream decoder evidence, LICENSE, and README. Downloaded Python is evidence only and is never executed or dynamically imported.",
       "descriptor": {
         "dataType": "Crazyflie binary logs",
         "evidenceGrade": "direct-observational",

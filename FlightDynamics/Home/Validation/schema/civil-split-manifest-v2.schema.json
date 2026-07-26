@@ -1,0 +1,68 @@
+{
+  "$id": "civil-split-manifest-v2",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "civil-split-manifest-v2"
+    },
+    "status": {
+      "enum": [
+        "frozen",
+        "insufficient"
+      ]
+    },
+    "mode": {
+      "const": "date-aircraft-components"
+    },
+    "policy": {
+      "type": "string"
+    },
+    "inputInventoryDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "segmenterConfigDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "members": {
+      "type": "object"
+    },
+    "dateAssignments": {
+      "type": "object"
+    },
+    "requestedDateRoles": {
+      "type": "object"
+    },
+    "components": {
+      "type": "array"
+    },
+    "crossDateAircraft": {
+      "type": "object"
+    },
+    "constraints": {
+      "type": "object"
+    },
+    "splitDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "status",
+    "mode",
+    "policy",
+    "inputInventoryDigest",
+    "segmenterConfigDigest",
+    "members",
+    "dateAssignments",
+    "requestedDateRoles",
+    "components",
+    "crossDateAircraft",
+    "constraints",
+    "splitDigest"
+  ]
+}

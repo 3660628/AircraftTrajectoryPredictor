@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import stat
 import tarfile
 import tempfile
@@ -102,6 +103,7 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
         "sparseDiffSemantics",
         "attribution",
     }
+    descriptor_keys_with_schema = descriptor_keys | {"schemaExpectation"}
     license_keys = {
         "spdx",
         "termsUrl",
@@ -113,13 +115,24 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
     }
     github_item_keys = {"path", "gitBlob", "sha256", "size", "mediaType"}
     release_item_keys = {"path", "assetId", "releaseId", "tag", "sha256", "size", "mediaType"}
+    archive_keys = {"format", "members", "totalUncompressedSize"}
+    archive_member_keys = {"path", "size", "sha256"}
     seen = set()
     for source in sources:
-        if not isinstance(source, dict) or set(source) not in (common, common | {"descriptor"}):
+        allowed_source_shapes = (
+            common,
+            common | {"descriptor"},
+            common | {"archive"},
+            common | {"descriptor", "archive"},
+        )
+        if not isinstance(source, dict) or set(source) not in allowed_source_shapes:
             raise AcquisitionError("source fields violate strict schema")
         descriptor = source.get("descriptor")
         if descriptor is not None:
-            if not isinstance(descriptor, dict) or set(descriptor) != descriptor_keys:
+            if not isinstance(descriptor, dict) or set(descriptor) not in (
+                descriptor_keys,
+                descriptor_keys_with_schema,
+            ):
                 raise AcquisitionError(f"{source.get('id')}: invalid descriptor")
             if (
                 descriptor["evidenceGrade"] != "direct-observational"
@@ -164,6 +177,39 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
         include = source["include"]
         if not isinstance(include, list) or (source["download"] and not include):
             raise AcquisitionError(f"{sid}: invalid include")
+        archive = source.get("archive")
+        if archive is not None:
+            if (
+                not isinstance(archive, dict)
+                or set(archive) != archive_keys
+                or archive.get("format") != "zip"
+                or not isinstance(archive.get("members"), list)
+                or not archive["members"]
+                or not isinstance(archive.get("totalUncompressedSize"), int)
+                or archive["totalUncompressedSize"] <= 0
+            ):
+                raise AcquisitionError(f"{sid}: invalid archive declaration")
+            member_paths = set()
+            member_total = 0
+            for member in archive["members"]:
+                if not isinstance(member, dict) or set(member) != archive_member_keys:
+                    raise AcquisitionError(f"{sid}: invalid archive member")
+                member_path = safe_relative(str(member["path"])).as_posix()
+                if member_path in member_paths:
+                    raise AcquisitionError(f"{sid}: duplicate archive member")
+                member_paths.add(member_path)
+                if not isinstance(member["size"], int) or member["size"] < 0:
+                    raise AcquisitionError(f"{sid}: invalid archive member size")
+                member_sha = member["sha256"]
+                if (
+                    not isinstance(member_sha, str)
+                    or len(member_sha) != 64
+                    or any(c not in "0123456789abcdef" for c in member_sha)
+                ):
+                    raise AcquisitionError(f"{sid}: invalid archive member sha256")
+                member_total += member["size"]
+            if member_total != archive["totalUncompressedSize"]:
+                raise AcquisitionError(f"{sid}: archive uncompressed size mismatch")
         item_keys = release_item_keys if source["kind"] == "github-release" else github_item_keys
         paths = set()
         for item in include:
@@ -296,6 +342,80 @@ def check_archive(content: bytes, path: str, max_files: int, max_total: int) -> 
                 check((i.name, i.size) for i in a.getmembers() if i.isfile())
     except (tarfile.TarError, zipfile.BadZipFile) as exc:
         raise AcquisitionError(f"invalid archive: {path}") from exc
+
+
+def extract_declared_zip(source, archive_path: Path, destination: Path) -> dict[str, object]:
+    """Safely extract an exactly declared ZIP into a private content-addressed directory."""
+    declaration = source.get("archive")
+    if not isinstance(declaration, dict) or declaration.get("format") != "zip":
+        raise AcquisitionError(f"{source.get('id')}: ZIP declaration required")
+    expected = {member["path"]: member for member in declaration["members"]}
+    content_key = hashlib.sha256(
+        json.dumps(declaration, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    target = destination / content_key
+    receipt_path = target / "receipt.json"
+    if receipt_path.exists():
+        receipt = strict_json(receipt_path)
+        for name, member in expected.items():
+            path = safe_target(target, name)
+            if (
+                not path.is_file()
+                or path.is_symlink()
+                or path.stat().st_size != member["size"]
+                or hashlib.sha256(path.read_bytes()).hexdigest() != member["sha256"]
+            ):
+                raise AcquisitionError(f"extracted archive member drift: {name}")
+        return receipt
+    destination.mkdir(parents=True, exist_ok=True, mode=0o700)
+    stage = destination / f".{content_key}.partial"
+    if stage.exists():
+        raise AcquisitionError("partial archive extraction exists")
+    stage.mkdir(mode=0o700)
+    extracted = []
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            infos = [info for info in archive.infolist() if not info.is_dir()]
+            actual = {safe_relative(info.filename).as_posix(): info for info in infos}
+            if set(actual) != set(expected):
+                raise AcquisitionError("archive member inventory drift")
+            if sum(info.file_size for info in infos) != declaration["totalUncompressedSize"]:
+                raise AcquisitionError("archive uncompressed size drift")
+            for name, member in expected.items():
+                info = actual[name]
+                if info.file_size != member["size"] or info.flag_bits & 0x1:
+                    raise AcquisitionError(f"unsafe or size-drifted archive member: {name}")
+                target_path = safe_target(stage, name)
+                digest = hashlib.sha256()
+                total = 0
+                target_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                with archive.open(info) as src, target_path.open("xb") as dst:
+                    while chunk := src.read(1024 * 1024):
+                        total += len(chunk)
+                        if total > member["size"]:
+                            raise AcquisitionError(f"archive member exceeds declared size: {name}")
+                        digest.update(chunk)
+                        dst.write(chunk)
+                if total != member["size"] or digest.hexdigest() != member["sha256"]:
+                    raise AcquisitionError(f"archive member digest drift: {name}")
+                extracted.append({"path": name, "size": total, "sha256": digest.hexdigest()})
+        receipt = {
+            "schemaVersion": "1.0.0",
+            "source": source["id"],
+            "archiveSha256": hashlib.sha256(archive_path.read_bytes()).hexdigest(),
+            "contentKey": content_key,
+            "totalUncompressedSize": declaration["totalUncompressedSize"],
+            "members": extracted,
+        }
+        atomic_write(
+            stage / "receipt.json", (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()
+        )
+        os.replace(stage, target)
+        return receipt
+    except BaseException:
+        if stage.exists():
+            shutil.rmtree(stage, ignore_errors=True)
+        raise
 
 
 def atomic_write(path: Path, content: bytes) -> None:

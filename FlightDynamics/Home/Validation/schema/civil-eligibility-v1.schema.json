@@ -1,0 +1,314 @@
+{
+  "$id": "civil-eligibility-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "config": {
+      "additionalProperties": false,
+      "properties": {
+        "eligible_type_statuses": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "horizons_seconds": {
+          "items": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "max_gap_seconds": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "max_position_speed_knots": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "max_track_rate_deg_s": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "max_window_gap_seconds": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "min_adsb_nac_p": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_adsb_nic": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_adsb_sil": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "phase_enter_fpm": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "phase_exit_fpm": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "phase_min_duration_seconds": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "smoothing_points": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "window_stride_seconds": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_gap_seconds",
+        "max_position_speed_knots",
+        "phase_enter_fpm",
+        "phase_exit_fpm",
+        "phase_min_duration_seconds",
+        "smoothing_points",
+        "max_window_gap_seconds",
+        "max_track_rate_deg_s",
+        "horizons_seconds",
+        "window_stride_seconds",
+        "min_adsb_nic",
+        "min_adsb_nac_p",
+        "min_adsb_sil",
+        "eligible_type_statuses"
+      ],
+      "type": "object"
+    },
+    "configDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "counts": {
+      "additionalProperties": false,
+      "properties": {
+        "boundaryReasons": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "eligibleWindowsByType": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "normalizedRows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "segments": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "typeRows": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "windows": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "windowsByHorizon": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "windowsByPhase": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "normalizedRows",
+        "segments",
+        "windows",
+        "typeRows",
+        "eligibleWindowsByType",
+        "windowsByPhase",
+        "windowsByHorizon",
+        "boundaryReasons"
+      ],
+      "type": "object"
+    },
+    "funnel": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "additionalProperties": false,
+          "properties": {
+            "accepted": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "candidate_starts": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "continuity_rejected": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "endpoint_available": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "endpoint_unavailable": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "phase_eligible": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "phase_rejected": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "quality_eligible": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "quality_rejected": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type_eligible": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type_rejected": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "candidate_starts",
+            "endpoint_unavailable",
+            "endpoint_available",
+            "phase_rejected",
+            "phase_eligible",
+            "type_rejected",
+            "type_eligible",
+            "quality_rejected",
+            "quality_eligible",
+            "continuity_rejected",
+            "accepted"
+          ],
+          "type": "object"
+        },
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "inputSchemaVersion": {
+      "const": "adsbiq-normalized-v2"
+    },
+    "outputs": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sha256",
+          "bytes"
+        ],
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "schemaVersion": {
+      "const": "civil-eligibility-v1"
+    },
+    "segmenterVersion": {
+      "type": "string"
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "normalizedArtifactContentKey": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "normalizedTracksSha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "observationDate": {
+          "format": "date",
+          "type": "string"
+        },
+        "rawSha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "normalizedTracksSha256",
+        "rawSha256",
+        "observationDate",
+        "normalizedArtifactContentKey"
+      ],
+      "type": "object"
+    },
+    "status": {
+      "enum": [
+        "eligible",
+        "insufficient"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "status",
+    "reason",
+    "inputSchemaVersion",
+    "segmenterVersion",
+    "source",
+    "config",
+    "configDigest",
+    "counts",
+    "outputs",
+    "funnel"
+  ],
+  "type": "object"
+}

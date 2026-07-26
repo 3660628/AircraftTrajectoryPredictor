@@ -48,8 +48,164 @@
         "observationLevel": "network-received civil aircraft state",
         "automaticPass": false,
         "sparseDiffSemantics": true,
-        "attribution": "ADSBiq feeder network (ODbL-1.0)"
+        "attribution": "ADSBiq feeder network (ODbL-1.0)",
+        "schemaExpectation": "Parquet with UTC timestamp ts; sparse state identity/control columns hex,is_snapshot,is_removed; ADS-B state/type/quality/date columns required by adsbiq-normalized-v2"
       }
+    },
+    {
+      "id": "adsbiq-2026-06-29",
+      "kind": "github-release",
+      "title": "ADSBiq daily ADS-B sparse aircraft-state diffs (2026-06-29 UTC)",
+      "upstream": "https://github.com/Sky-Power-Services/adsbiq-data",
+      "revision": "8e3ee2c717696249f21c9a6de3ce08830aa71a1b",
+      "tree": "fcd2abd2b69a865a4d744b6f313b7ee148e0655b",
+      "include": [
+        {
+          "path": "aircraft_diffs_2026-06-29.parquet",
+          "assetId": 465433001,
+          "releaseId": 348622483,
+          "tag": "2026-06",
+          "sha256": "915aa0686d6917d8dcd327b3bf2e581cfa7682e99d169170c2e29a7a2a2c6997",
+          "size": 102280959,
+          "mediaType": "application/vnd.apache.parquet"
+        }
+      ],
+      "license": {
+        "spdx": "ODbL-1.0",
+        "termsUrl": "https://github.com/Sky-Power-Services/adsbiq-data/blob/2b1bfe9e533aa773fca2d0ac9a016a11a0eb5125/LICENSE",
+        "attribution": "ADSBiq feeder network",
+        "access": "allowed",
+        "runtime": "allowed",
+        "derivative": "allowed",
+        "redistribution": "allowed"
+      },
+      "purpose": "Independent direct observational civil-aircraft ADS-B state changes. Rows are adaptively thinned append-only sparse diffs, not complete trajectories or one-Hz snapshots.",
+      "download": true,
+      "limits": {
+        "maxFiles": 4,
+        "maxFileBytes": 500000000,
+        "maxTotalBytes": 500000000
+      },
+      "notes": "Release/tag/asset ID/size and GitHub-provided SHA-256 digest reverified via GitHub API on 2026-07-26; tag commit 8e3ee2c717696249f21c9a6de3ce08830aa71a1b. Reconstruct state by ordering by (hex, ts), resetting on is_snapshot, forward-filling null fields per hex, and honoring is_removed. Null in sparse diff means unchanged, not necessarily missing observation.",
+      "descriptor": {
+        "dataType": "ADS-B sparse state diffs in Parquet",
+        "evidenceGrade": "direct-observational",
+        "observationLevel": "network-received civil aircraft state",
+        "automaticPass": false,
+        "sparseDiffSemantics": true,
+        "attribution": "ADSBiq feeder network (ODbL-1.0)",
+        "schemaExpectation": "Parquet with UTC timestamp ts; sparse state identity/control columns hex,is_snapshot,is_removed; ADS-B state/type/quality/date columns required by adsbiq-normalized-v2"
+      }
+    },
+    {
+      "id": "adsbiq-2026-07-09",
+      "kind": "github-release",
+      "title": "ADSBiq daily ADS-B sparse aircraft-state diffs (2026-07-09 UTC)",
+      "upstream": "https://github.com/Sky-Power-Services/adsbiq-data",
+      "revision": "8e3ee2c717696249f21c9a6de3ce08830aa71a1b",
+      "tree": "fcd2abd2b69a865a4d744b6f313b7ee148e0655b",
+      "include": [
+        {
+          "path": "aircraft_diffs_2026-07-09.parquet",
+          "assetId": 471927036,
+          "releaseId": 348623556,
+          "tag": "2026-07",
+          "sha256": "6591d3190e7a92c60285bde194e2986aee3dc24611fa7bd45dee3ffdf2bdb6bb",
+          "size": 209586142,
+          "mediaType": "application/vnd.apache.parquet"
+        }
+      ],
+      "license": {
+        "spdx": "ODbL-1.0",
+        "termsUrl": "https://github.com/Sky-Power-Services/adsbiq-data/blob/2b1bfe9e533aa773fca2d0ac9a016a11a0eb5125/LICENSE",
+        "attribution": "ADSBiq feeder network",
+        "access": "allowed",
+        "runtime": "allowed",
+        "derivative": "allowed",
+        "redistribution": "allowed"
+      },
+      "purpose": "Independent direct observational civil-aircraft ADS-B state changes. Rows are adaptively thinned append-only sparse diffs, not complete trajectories or one-Hz snapshots.",
+      "download": true,
+      "limits": {
+        "maxFiles": 4,
+        "maxFileBytes": 500000000,
+        "maxTotalBytes": 500000000
+      },
+      "notes": "Release/tag/asset ID/size and GitHub-provided SHA-256 digest reverified via GitHub API on 2026-07-26; tag commit 8e3ee2c717696249f21c9a6de3ce08830aa71a1b. Reconstruct state by ordering by (hex, ts), resetting on is_snapshot, forward-filling null fields per hex, and honoring is_removed. Null in sparse diff means unchanged, not necessarily missing observation.",
+      "descriptor": {
+        "dataType": "ADS-B sparse state diffs in Parquet",
+        "evidenceGrade": "direct-observational",
+        "observationLevel": "network-received civil aircraft state",
+        "automaticPass": false,
+        "sparseDiffSemantics": true,
+        "attribution": "ADSBiq feeder network (ODbL-1.0)",
+        "schemaExpectation": "Parquet with UTC timestamp ts; sparse state identity/control columns hex,is_snapshot,is_removed; ADS-B state/type/quality/date columns required by adsbiq-normalized-v2"
+      }
+    },
+    {
+      "id": "mictronics-aircraft-database-2026-07-26",
+      "kind": "github",
+      "title": "Mictronics aircraft database for readsb IndexedDB",
+      "upstream": "https://github.com/Mictronics/aircraft-database",
+      "revision": "3e1b41607dd3e8706f48c26eb0504fcd117afda2",
+      "tree": "887524c94527fca38748527a82ae3661428cd8c6",
+      "include": [
+        {
+          "path": "indexedDB.zip",
+          "gitBlob": "34c311ce3be4a716580659ec0a555fa0d10b7d08",
+          "sha256": "7982ea53dee25e4840baa5b1a7983c613fc43093ab27ca19698c52b53a8b7681",
+          "size": 3326297,
+          "mediaType": "application/zip"
+        }
+      ],
+      "archive": {
+        "format": "zip",
+        "totalUncompressedSize": 15008712,
+        "members": [
+          {
+            "path": "dbversion.json",
+            "size": 15,
+            "sha256": "0ed85a85bef3ace826bdb6564a6522ba45e151ec873b389edfbbd95b3ca02fcc"
+          },
+          {
+            "path": "LICENSE",
+            "size": 19977,
+            "sha256": "11a6d83734845ad09d809667aa219857a5b985b28c258a2eebf5677668a6bd3b"
+          },
+          {
+            "path": "types.json",
+            "size": 110811,
+            "sha256": "cdfd0205f9925302b1a6cd6c266f5409cfd387a2eda2a3a9e51fb86bc2801514"
+          },
+          {
+            "path": "operators.json",
+            "size": 331884,
+            "sha256": "926825720378db37cb711593ae2a8fab96beca75b11096ebbebec0c722f877e8"
+          },
+          {
+            "path": "aircrafts.json",
+            "size": 14546025,
+            "sha256": "7809df270267183c3c1a419f3053e42280e33aaf67012870572e60e93907af7b"
+          }
+        ]
+      },
+      "license": {
+        "spdx": "ODC-By-1.0",
+        "termsUrl": "https://github.com/Mictronics/aircraft-database/blob/3e1b41607dd3e8706f48c26eb0504fcd117afda2/LICENSE",
+        "attribution": "Mictronics Aircraft Database contributors",
+        "access": "allowed",
+        "runtime": "allowed",
+        "derivative": "allowed",
+        "redistribution": "allowed"
+      },
+      "purpose": "Pinned external ICAO24-to-aircraft-type metadata used only for pre-pseudonymization type resolution; registration and operator fields are never loaded into normalized outputs.",
+      "download": true,
+      "limits": {
+        "maxFiles": 8,
+        "maxFileBytes": 500000000,
+        "maxTotalBytes": 500000000
+      },
+      "notes": "Commit, tree, Git blob, archive SHA-256, exact ZIP member inventory, uncompressed sizes, member SHA-256 digests, and embedded ODC-By-1.0 LICENSE verified on 2026-07-26."
     }
   ]
 }

@@ -67,3 +67,30 @@ python scripts/manage_scientific_baselines.py verify-local-a320 /path/to/local-b
 - 不能只为消除失败而放宽阈值；变更必须说明模型、数据或数值原因。
 
 运行 API 的 V&V 报告不会把缺失证据提升为 pass。一次成功执行最多建立 `runnable`；其余层保持 `not_run` 或 `insufficient`，直到实际评估被持久化。
+
+
+## Scientific CI and release claims
+
+The pull-request and push `core` job installs only the base package plus pytest/jsonschema. It excludes API, Parquet, weather, local raw observations, licensed BADA, external oracles, slow, and nightly tests. Optional surfaces run in isolated jobs. Reproduce the two required gates locally:
+
+```sh
+python -m pytest --ignore=tests/api --ignore=tests/test_adsbiq_reconstruction.py --ignore=tests/test_civil_flight_segments.py -m "not api and not local_raw and not local_bada and not licensed_data and not external_oracle and not slow and not nightly"
+python scripts/manage_scientific_baselines.py verify
+python -m pytest tests/physics tests/acceptance tests/test_scientific_baselines.py -m "(formula or invariant or convergence or golden) and not local_raw and not local_bada and not licensed_data and not external_oracle and not slow" --scientific-no-skip
+python -m pytest tests/test_adsbiq_reconstruction.py tests/test_civil_flight_segments.py tests/test_civil_replay.py tests/test_civil_statistics.py tests/uas/test_platform_release_gates.py tests/uas/test_observational_validation.py tests/uas/test_calibration_pipeline.py -m "not local_raw and not local_bada and not licensed_data and not external_oracle and not slow and not nightly" --scientific-no-skip
+```
+
+Nightly validation is scheduled or manually dispatched. GitHub-hosted runners cannot access local data. Manual inputs may identify license-permitted ADSBiq and Mictronics downloads; raw assets are held only under the runner temporary directory and are never uploaded. Licensed BADA runs only when the repository variable `ATP_BADA_CACHE_CONFIGURED=true`, a private cache exists, and `ATP_BADA_ARCHIVE_KEY` is present. BADA and raw observations are never artifacts. Missing evidence produces an explicit `insufficient` status artifact; it is not reported as validated.
+
+Software release and scientific validation are separate decisions:
+
+```sh
+python scripts/check_scientific_claim.py --claim none --output scientific-limitations.json
+python scripts/check_scientific_claim.py --claim development --output scientific-limitations.json
+python scripts/check_scientific_claim.py --claim observational-validation \
+  --statistics /private/trusted/statistics/report.json \
+  --civil-replay /private/trusted/replay \
+  --output scientific-limitations.json
+```
+
+`none` and `development` permit an ordinary package release and record limitations. `observational-validation` verifies a pre-generated trusted replay and statistics report. It requires a non-empty release split, at least three observation dates in every reported cell, unchanged frozen thresholds, sufficient overall and phase coverage, zero hard anomalies, and trusted replay/detail identity. An overall `insufficient` result fails only the scientific claim gate; it does not block the normal software package release. Current one-date civil evidence therefore fails an observational-validation claim by design.

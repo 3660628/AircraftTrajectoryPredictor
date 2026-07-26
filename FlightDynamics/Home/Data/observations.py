@@ -10,15 +10,31 @@ from pathlib import Path
 
 from .acquisition import AcquisitionError, atomic_write
 
+DEFAULT_LAKE_CAP_BYTES = 2 * 1024**3
+LAKE_CAP_ENV = "AIRCRAFT_TRAJECTORY_OBSERVATION_LAKE_CAP_BYTES"
+
+
+def observation_lake_cap(explicit: int | None = None) -> int:
+    """Resolve the configurable lake budget; explicit values override the environment."""
+    raw = explicit if explicit is not None else os.environ.get(LAKE_CAP_ENV, DEFAULT_LAKE_CAP_BYTES)
+    try:
+        cap = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise AcquisitionError(f"invalid observation lake cap: {raw!r}") from exc
+    if cap <= 0:
+        raise AcquisitionError("observation lake cap must be positive")
+    return cap
+
 
 def directory_size(root: Path) -> int:
     return sum(p.stat().st_size for p in root.rglob("*") if p.is_file() and not p.is_symlink())
 
 
-def enforce_lake_cap(root: Path, cap: int = 1_000_000_000) -> int:
+def enforce_lake_cap(root: Path, cap: int | None = None) -> int:
+    cap = observation_lake_cap(cap)
     size = directory_size(root) if root.exists() else 0
     if size > cap:
-        raise AcquisitionError(f"observation data lake exceeds {cap} bytes: {size}")
+        raise AcquisitionError(f"observation data lake exceeds configured {cap} bytes: {size}")
     return size
 
 
