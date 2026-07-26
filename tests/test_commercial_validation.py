@@ -77,10 +77,11 @@ def test_observation_schema_cleaning_and_grouped_split():
 
 
 @pytest.mark.observational
+@pytest.mark.local_bada
+@pytest.mark.licensed_data
 def test_kau_reference_probe_does_not_embed_raw_data():
     path = BADA / "ExternalDataLake/sources/kau-tbosim-980bc18/RadarData/201501/20150101.txt"
-    if not path.is_file():
-        pytest.skip("local KAU reference unavailable")
+    assert path.is_file(), "local KAU reference data is unavailable"
     report = probe_reference_format(path, source_id="kau-tbosim@980bc18")
     assert report["parseable"] and report["raw_content_embedded"] is False
     assert report["reality_accuracy_claim"] is False and report["sha256"]

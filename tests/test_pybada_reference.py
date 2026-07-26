@@ -174,6 +174,8 @@ def test_required_reference_checkout_fails_instead_of_skipping(tmp_path, monkeyp
         _require_or_skip_reference(tmp_path / "missing-reference")
 
 
+@pytest.mark.local_bada
+@pytest.mark.licensed_data
 def test_optional_local_pybada_integration():
     _require_or_skip_reference(LOCAL_REPO)
     result = query_pybada_reference(

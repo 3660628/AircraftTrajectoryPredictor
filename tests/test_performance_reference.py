@@ -140,9 +140,18 @@ def test_bada_file_lookup_rejects_ambiguous_direct_matches(tmp_path):
         _find_bada_file(tmp_path, "A320")
 
 
-def test_project_bada_directory_resolves_padded_a320():
-    bada = Path("FlightDynamics/Home/Bada381DataFiles")
-    assert _find_bada_file(bada, "A320") == bada / "A320__.OPF"
+def test_padded_a320_opf_is_resolved_and_parsed(tmp_path):
+    _, source_bada = _fixtures(tmp_path)
+    bada = tmp_path / "padded-bada"
+    bada.mkdir()
+    padded = bada / "A320__.OPF"
+    padded.write_bytes((source_bada / "A320.OPF").read_bytes())
+
+    assert _find_bada_file(bada, "A320") == padded
+    observations = parse_bada(bada, "A320")
+    assert next(item for item in observations if item.field == "wing_area").value == pytest.approx(
+        122.6
+    )
 
 
 def test_xml_rejects_wrong_units_and_entities(tmp_path):
@@ -178,10 +187,8 @@ def test_report_catalog_marks_duplicate_docx_blobs_without_parsing(tmp_path):
                for item in evidence)
 
 
-@pytest.mark.skipif(
-    not Path("FlightDynamics/Home/Bada381DataFiles/BlueSkyReference/repository/bluesky/resources/performance").is_dir(),
-    reason="ignored external reference data is unavailable",
-)
+@pytest.mark.local_bada
+@pytest.mark.licensed_data
 def test_optional_local_reference_integration():
     root = Path("FlightDynamics/Home/Bada381DataFiles/BlueSkyReference/repository/bluesky/resources/performance")
     assert parse_openap(root, "A320")

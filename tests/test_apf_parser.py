@@ -284,6 +284,8 @@ def test_nonjet_is_unavailable_for_every_phase(tmp_path):
         assert caught.value.reason == "arpm-engine-type-unsupported:turboprop"
 
 
+@pytest.mark.local_bada
+@pytest.mark.licensed_data
 def test_real_a320_a321_default_low_altitude_fails_closed_and_high_altitude_works():
     bada_root = Path(__file__).parents[1] / "FlightDynamics" / "Home" / "Bada381DataFiles"
     for aircraft in ("A320__", "A321__"):

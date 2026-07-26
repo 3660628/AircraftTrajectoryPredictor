@@ -87,6 +87,95 @@ def test_core_tests_do_not_import_home_api():
     assert violations == []
 
 
+def _pytest_marker_names(node):
+    return {
+        marker.attr
+        for marker in ast.walk(node)
+        if isinstance(marker, ast.Attribute)
+        and isinstance(marker.value, ast.Attribute)
+        and isinstance(marker.value.value, ast.Name)
+        and marker.value.value.id == "pytest"
+        and marker.value.attr == "mark"
+    }
+
+
+def _contains_restricted_bada_path(node, tainted_names):
+    return any(
+        (isinstance(child, ast.Constant)
+         and isinstance(child.value, str)
+         and "Bada381DataFiles" in child.value)
+        or (isinstance(child, ast.Name) and child.id in tainted_names)
+        for child in ast.walk(node)
+    )
+
+
+def test_core_tests_do_not_access_project_bada_directory():
+    tests_root = Path(__file__).parent
+    violations = []
+    for test_file in tests_root.rglob("*.py"):
+        module = ast.parse(test_file.read_text(encoding="utf-8"), filename=str(test_file))
+        module_markers = set()
+        restricted_globals = set()
+        for statement in module.body:
+            if isinstance(statement, ast.Assign):
+                assigned = {target.id for target in statement.targets if isinstance(target, ast.Name)}
+                if "pytestmark" in assigned:
+                    module_markers.update(_pytest_marker_names(statement.value))
+                if _contains_restricted_bada_path(statement.value, set()) and not any(
+                    isinstance(node, ast.Name) and node.id == "tmp_path"
+                    for node in ast.walk(statement.value)
+                ):
+                    restricted_globals.update(assigned)
+
+        for test in module.body:
+            if not isinstance(test, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if not test.name.startswith("test_"):
+                continue
+            markers = module_markers | _pytest_marker_names(test)
+            if markers & {"local_bada", "licensed_data"}:
+                continue
+
+            tainted_names = set(restricted_globals)
+            changed = True
+            while changed:
+                changed = False
+                for node in ast.walk(test):
+                    if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+                        continue
+                    value = node.value
+                    if value is None or not _contains_restricted_bada_path(value, tainted_names):
+                        continue
+                    if any(
+                        isinstance(child, ast.Name) and child.id == "tmp_path"
+                        for child in ast.walk(value)
+                    ):
+                        continue
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    names = {target.id for target in targets if isinstance(target, ast.Name)}
+                    if not names <= tainted_names:
+                        tainted_names.update(names)
+                        changed = True
+
+            for call in (node for node in ast.walk(test) if isinstance(node, ast.Call)):
+                if not _contains_restricted_bada_path(call, tainted_names):
+                    continue
+                if isinstance(call.func, ast.Name) and call.func.id in {"Path", "str", "repr"}:
+                    continue
+                if (
+                    isinstance(call.func, ast.Attribute)
+                    and isinstance(call.func.value, ast.Attribute)
+                    and isinstance(call.func.value.value, ast.Name)
+                    and call.func.value.value.id == "os"
+                    and call.func.value.attr == "environ"
+                    and call.func.attr == "get"
+                ):
+                    continue
+                violations.append(f"{test_file.relative_to(tests_root)}:{call.lineno}")
+
+    assert violations == []
+
+
 def test_corrected_full_mission_tests_declare_local_bada_markers():
     test_file = Path(__file__).parent / "physics" / "test_corrected_full_mission.py"
     module = ast.parse(test_file.read_text(encoding="utf-8"))
