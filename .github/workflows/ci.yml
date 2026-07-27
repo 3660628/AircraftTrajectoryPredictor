@@ -261,6 +261,8 @@ jobs:
           tests/test_research_workbench_phase1.py
           tests/test_stage2_orchestration.py
           tests/test_weather.py
+      - name: Validate maintained documentation
+        run: python scripts/check_documentation.py
       - name: Smoke-test documented commands
         run: python scripts/check_tutorial.py
 

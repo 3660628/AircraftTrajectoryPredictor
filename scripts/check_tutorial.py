@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke-test safe commands and required references in the Chinese tutorial."""
+"""Smoke-test commands and both language sections of the canonical tutorial."""
 
 from __future__ import annotations
 
@@ -10,7 +10,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TUTORIAL = ROOT / "docs" / "TUTORIAL.zh-CN.md"
+TUTORIAL = ROOT / "docs" / "TUTORIAL.md"
+ENGLISH_ANCHOR = '<a id="english"></a>'
+CHINESE_ANCHOR = '<a id="简体中文"></a>'
 REQUIRED_REFERENCES = (
     "AIRCRAFT_TRAJECTORY_BADA_DIR",
     "aircraft-trajectory-web --help",
@@ -45,9 +47,21 @@ def run(*arguments: str) -> None:
 
 def main() -> int:
     text = TUTORIAL.read_text(encoding="utf-8")
-    missing = [reference for reference in REQUIRED_REFERENCES if reference not in text]
-    if missing:
-        raise SystemExit(f"tutorial is missing required references: {', '.join(missing)}")
+    english_start = text.find(ENGLISH_ANCHOR)
+    chinese_start = text.find(CHINESE_ANCHOR)
+    if english_start < 0 or chinese_start < 0 or english_start >= chinese_start:
+        raise SystemExit("canonical tutorial has missing or misordered language anchors")
+    sections = {
+        "English": text[english_start:chinese_start],
+        "Simplified Chinese": text[chinese_start:],
+    }
+    failures = []
+    for language, section in sections.items():
+        missing = [reference for reference in REQUIRED_REFERENCES if reference not in section]
+        if missing:
+            failures.append(f"{language} section is missing: {', '.join(missing)}")
+    if failures:
+        raise SystemExit("tutorial required-reference check failed; " + "; ".join(failures))
     scenario = ROOT / "examples" / "scenarios" / "toulouse-orly.json"
     schema = ROOT / "FlightDynamics" / "Home" / "Scenarios" / "schema" / "scenario-v1.schema.json"
     json.loads(scenario.read_text(encoding="utf-8"))

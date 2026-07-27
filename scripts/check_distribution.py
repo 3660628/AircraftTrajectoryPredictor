@@ -32,6 +32,7 @@ REQUIRED_PATH_SUFFIXES = {
     "Home/Scenarios/schema/scenario-v1.schema.json",
     "Home/Scenarios/schema/scenario-v2.schema.json",
     "examples/scenarios/toulouse-orly.json",
+    "docs/TUTORIAL.md",
     "docs/TUTORIAL.zh-CN.md",
 }
 FORBIDDEN_COMPONENTS = {
@@ -45,6 +46,7 @@ FORBIDDEN_COMPONENTS = {
     "overlays",
     "uas-public-data",
     "publicdata",
+    "badadatabase",
 }
 LOCAL_SCENARIO_PATTERN = re.compile(r"(^|/)(scenarios|scenario-cache)(/|$)")
 

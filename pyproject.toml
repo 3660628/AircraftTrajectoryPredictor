@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aircraft-trajectory-predictor"
 version = "0.1.0"
-description = "基于 EUROCONTROL BADA 数据的喷气式飞机轨迹预测器"
+description = "Research toolkit for civil BADA point-mass and UAS point-mass/6-DoF trajectory modeling"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "GPL-3.0-or-later"

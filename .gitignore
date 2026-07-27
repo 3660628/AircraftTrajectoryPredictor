@@ -117,9 +117,11 @@ FlightDynamics/Home/ResultsFiles/*.xlsx
 # Licensed EUROCONTROL BADA data must remain external
 FlightDynamics/Home/Bada381DataFiles/
 FlightDynamics/Home/BadaAircraftPerformance/SYNONYM.NEW
+/BADADATAbase/
 
-# Web dependencies, builds, and browser test artifacts
+# Web dependencies, local environment overrides, builds, and browser test artifacts
 web/node_modules/
+web/.env.local
 web/dist/
 web/test-results/
 web/playwright-report/

@@ -46,3 +46,8 @@ def test_uas_raw_cache_and_large_formats_are_forbidden() -> None:
     assert MODULE._is_forbidden("Home/UAS/PublicData/raw/source/log.ulg")
     assert MODULE._is_forbidden("datasets/terrain.tif")
     assert MODULE._is_forbidden("datasets/telemetry.hdf5")
+
+
+def test_source_distribution_requires_canonical_and_compatibility_tutorials() -> None:
+    assert "docs/TUTORIAL.md" in MODULE.REQUIRED_PATH_SUFFIXES
+    assert "docs/TUTORIAL.zh-CN.md" in MODULE.REQUIRED_PATH_SUFFIXES

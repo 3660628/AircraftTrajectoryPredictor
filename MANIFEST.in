@@ -17,6 +17,7 @@ recursive-include FlightDynamics/Home/Validation/manifests *.json
 recursive-include FlightDynamics/Home/static *
 recursive-exclude FlightDynamics/Home/Bada381DataFiles *
 exclude FlightDynamics/Home/BadaAircraftPerformance/SYNONYM.NEW
+recursive-exclude BADADATAbase *
 recursive-exclude web/node_modules *
 recursive-exclude web/dist *
 global-exclude *.grib *.grib2 *.grb *.nc *.nc4 *.netcdf *.zarr
