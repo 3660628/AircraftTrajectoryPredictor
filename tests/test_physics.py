@@ -1,10 +1,16 @@
+import math
 from pathlib import Path
 
 import pytest
+from Home.BadaAircraftPerformance.BadaAircraftConfigurationFile import (
+    AircraftConfiguration,
+    EnergyShareFactor,
+)
 from Home.BadaAircraftPerformance.BadaAircraftPerformanceFile import (
     AircraftPerformance,
     fortran_float,
 )
+from Home.BadaAircraftPerformance.BadaEnergyFile import corrected_energy_share_factor
 from Home.BadaAircraftPerformance.BadaPhysicsFile import (
     compute_energy_share_factor,
     compute_load_factor,
@@ -12,6 +18,11 @@ from Home.BadaAircraftPerformance.BadaPhysicsFile import (
     mass_adjusted_stall_speed,
     meters_per_second_to_feet_per_minute,
 )
+from Home.BadaAircraftPerformance.CorrectedBadaPhysicsKernelFile import (
+    AtmosphereLayer,
+    SpeedLaw,
+)
+from Home.Environment.AtmosphereModel import geopotential_to_geometric
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -103,3 +114,127 @@ def test_aircraft_performance_instances_do_not_share_parsed_lines(tmp_path):
 
     assert len(first.dataLines) == 22
     assert second.dataLines == {0: "CD TEST 1 engines Jet L /"}
+
+
+@pytest.mark.parametrize(
+    "index,speed_law,layer,lapse_rate",
+    [
+        (0, SpeedLaw.CAS, AtmosphereLayer.TROPOSPHERE, -0.0065),
+        (1, SpeedLaw.CAS, AtmosphereLayer.ISOTHERMAL_OR_ABOVE, 0.0),
+        (2, SpeedLaw.MACH, AtmosphereLayer.TROPOSPHERE, -0.0065),
+        (3, SpeedLaw.MACH, AtmosphereLayer.ISOTHERMAL_OR_ABOVE, 0.0),
+    ],
+)
+def test_legacy_energy_share_factor_matches_corrected_standard_isa(
+        index, speed_law, layer, lapse_rate):
+    mach = 0.78
+    expected = corrected_energy_share_factor(
+        speed_law,
+        mach,
+        216.65 if layer is AtmosphereLayer.ISOTHERMAL_OR_ABOVE else 288.15,
+        lapse_rate,
+        9.80665,
+        287.05287,
+        1.4,
+        layer,
+        isa_temperature_k=(
+            216.65 if layer is AtmosphereLayer.ISOTHERMAL_OR_ABOVE else 288.15
+        ),
+    )
+    assert compute_energy_share_factor(index, mach) == pytest.approx(expected)
+
+
+def test_above_tropopause_cas_parentheses_regression_at_mach_point_78():
+    mach = 0.78
+    base = 1.0 + 0.2 * mach**2
+    expected = 1.0 / (
+        1.0 + base ** -2.5 * (base ** 3.5 - 1.0)
+    )
+    assert compute_energy_share_factor(1, mach) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "altitude,speed_law,expected",
+    [
+        (10_999.0, "CAS", 0),
+        (11_000.0, "CAS", 1),
+        (11_001.0, "CAS", 1),
+        (10_999.0, "Mach", 2),
+        (11_000.0, "Mach", 3),
+        (11_001.0, "Mach", 3),
+    ],
+)
+def test_energy_share_factor_selects_tropopause_branch(
+        altitude, speed_law, expected):
+    selector = EnergyShareFactor()
+    assert selector.configurationIndexFor(altitude, speed_law) == expected
+
+
+def test_legacy_production_selector_converts_geometric_altitude_to_geopotential():
+    aircraft = AircraftConfiguration.__new__(AircraftConfiguration)
+    aircraft.energyShareFactor = EnergyShareFactor()
+    transition_geometric = geopotential_to_geometric(11_000.0)
+
+    aircraft._computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
+        0.78, 11_000.0, "CAS"
+    )
+    assert aircraft.energyShareFactor.currentSpeedConfiguration == (
+        "constant-CAS-below-tropopause"
+    )
+
+    aircraft._computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
+        0.78, transition_geometric, "CAS"
+    )
+    assert aircraft.energyShareFactor.currentSpeedConfiguration == (
+        "constant-CAS-above-tropopause"
+    )
+    assert transition_geometric == pytest.approx(11_019.067832000108)
+
+
+@pytest.mark.parametrize(
+    "mach", [-0.01, float("nan"), float("inf"), "0.78", True]
+)
+def test_energy_share_factor_rejects_invalid_mach(mach):
+    with pytest.raises(ValueError, match="mach"):
+        compute_energy_share_factor(0, mach)
+
+
+def test_energy_share_factor_rejects_invalid_result_domain():
+    with pytest.raises(ValueError, match="denominator"):
+        compute_energy_share_factor(0, 1e200)
+
+
+@pytest.mark.parametrize(
+    "mass,bank,expected_load",
+    [
+        (64_000.0, 0.0, 1.0),
+        (48_000.0, 30.0, 1.0 / math.cos(math.radians(30.0))),
+        (64_000.0, 60.0, 2.0),
+    ],
+)
+def test_stall_speed_combines_mass_and_coordinated_load(mass, bank, expected_load):
+    load_factor = AircraftConfiguration._coordinatedLoadFactor(bank, 0.0)
+    assert load_factor == pytest.approx(expected_load)
+    assert mass_adjusted_stall_speed(100.0, mass, 64_000.0, load_factor) == pytest.approx(
+        100.0 * math.sqrt(mass / 64_000.0 * expected_load)
+    )
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        (0.0, 64_000.0, 64_000.0, 1.0),
+        (100.0, 0.0, 64_000.0, 1.0),
+        (100.0, 64_000.0, 0.0, 1.0),
+        (100.0, 64_000.0, 64_000.0, 0.0),
+        (100.0, float("nan"), 64_000.0, 1.0),
+    ],
+)
+def test_stall_speed_rejects_nonpositive_or_nonfinite_inputs(values):
+    with pytest.raises(ValueError, match="finite positive"):
+        mass_adjusted_stall_speed(*values)
+
+
+def test_coordinated_stall_envelope_rejects_nonpositive_bank_cosine():
+    with pytest.raises(ValueError, match="cosine"):
+        AircraftConfiguration._coordinatedLoadFactor(90.0, 0.0)

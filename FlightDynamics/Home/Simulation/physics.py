@@ -74,6 +74,27 @@ class PhysicsConfig:
             raise ValueError("event_max_iterations must be an integer between 1 and 10000")
         if not isinstance(self.atmosphere, AtmosphereConfig):
             raise TypeError("atmosphere must be an AtmosphereConfig")
+        if self.mode in {"legacy", "hybrid"}:
+            standard_pressure = math.isclose(
+                self.atmosphere.reference_sea_level_pressure_pascal,
+                101_325.0,
+                rel_tol=0.0,
+                abs_tol=1e-6,
+            )
+            supported_profile = self.atmosphere.pressure_profile_mode in {
+                "standard_isa", "bada_isa_deviation",
+            }
+            if (
+                self.atmosphere.delta_isa_kelvin != 0.0
+                or not standard_pressure
+                or not supported_profile
+            ):
+                raise ValueError(
+                    f"{self.mode} physics uses the fixed standard ISA atmosphere and "
+                    "requires delta_isa_kelvin == 0, "
+                    "reference_sea_level_pressure_pascal == 101325, and "
+                    "pressure_profile_mode standard_isa or bada_isa_deviation"
+                )
 
     @property
     def implementation(self) -> str:

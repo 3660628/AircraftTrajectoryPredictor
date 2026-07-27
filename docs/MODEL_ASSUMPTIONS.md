@@ -19,6 +19,7 @@ This document covers the civil point-mass BADA paths. UAS assumptions are docume
 | Default CLI mode | Yes | No; select `--physics-mode corrected` or scenario configuration. |
 | Principal BADA inputs | `SYNONYM.NEW` and OPF | OPF and APF; version-matched GPF is required for dependent low-altitude rules. |
 | Numerics | Existing segment propagation | Separate atmosphere, force/energy, midpoint/RK2, and event coordination. |
+| Atmosphere | Fixed standard ISA only (`ΔISA = 0 K`, sea-level pressure `101325 Pa`); unsupported legacy/hybrid requests fail explicitly. | Configurable atmosphere contract; non-standard atmosphere remains supported. |
 | Evidence | Traditional main path with known physical limitations | Strongest for Jet, clean, high-altitude Mach cruise; full phases are experimental-supported. |
 | Fallback | Not applicable | No silent fallback; hybrid mode is forbidden in civil replay. |
 

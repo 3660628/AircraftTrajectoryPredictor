@@ -316,7 +316,46 @@
             }
           ]
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "properties": {
+                "mode": {
+                  "const": "corrected"
+                }
+              },
+              "required": [
+                "mode"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "atmosphere": {
+                "properties": {
+                  "delta_isa_kelvin": {
+                    "const": 0.0
+                  },
+                  "reference_sea_level_pressure_pascal": {
+                    "const": 101325.0
+                  },
+                  "sea_level_pressure_pascal": {
+                    "const": 101325.0
+                  },
+                  "pressure_profile_mode": {
+                    "enum": [
+                      "standard_isa",
+                      "bada_isa_deviation"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

@@ -5,20 +5,36 @@ STANDARD_GRAVITY_METERS_PER_SQUARE_SECOND = 9.80665
 
 
 def compute_energy_share_factor(speed_configuration_index, mach):
+    if isinstance(mach, bool) or not isinstance(mach, (int, float)) or not math.isfinite(mach):
+        raise ValueError("mach must be a finite non-negative number")
+    if mach < 0.0:
+        raise ValueError("mach must be a finite non-negative number")
+
+    try:
+        base = 1.0 + ((1.4 - 1.0) / 2.0) * mach * mach
+        compressibility = base ** (-1.0 / (1.4 - 1.0)) * (
+            base ** (1.4 / (1.4 - 1.0)) - 1.0
+        )
+        lapse_term = (
+            1.4 * 287.05287 * -0.0065 * mach * mach / (2.0 * 9.80665)
+        )
+    except OverflowError as exc:
+        raise ValueError(
+            "energy share factor denominator must be finite and positive"
+        ) from exc
     if speed_configuration_index == 0:
-        esf1 = 1.0 + (1.4 * 287.05287 * -0.0065 * mach * mach) / (2.0 * 9.80665)
-        esf2 = (1.0 + ((1.4 - 1.0) / 2.0) * mach * mach) ** (-1.0 / (1.4 - 1.0))
-        esf3 = (1.0 + ((1.4 - 1.0) / 2.0) * mach * mach) ** (1.4 / (1.4 - 1.0)) - 1.0
-        return (esf1 + esf2 * esf3) ** -1.0
-    if speed_configuration_index == 1:
-        esf1 = 1.0 + (((1.4 - 1.0) / 2.0) * mach * mach) ** (-1.0 / (1.4 - 1.0))
-        esf2 = (1.0 + ((1.4 - 1.0) / 2.0) * mach * mach) ** (1.4 / (1.4 - 1.0))
-        return (1.0 + esf1 * (esf2 - 1.0)) ** -1.0
-    if speed_configuration_index == 2:
-        return (1.0 + (1.4 * 287.05287 * -0.0065 * mach * mach) / (2.0 * 9.80665)) ** -1.0
-    if speed_configuration_index == 3:
-        return 1.0
-    raise ValueError("unknown speed configuration index")
+        denominator = 1.0 + lapse_term + compressibility
+    elif speed_configuration_index == 1:
+        denominator = 1.0 + compressibility
+    elif speed_configuration_index == 2:
+        denominator = 1.0 + lapse_term
+    elif speed_configuration_index == 3:
+        denominator = 1.0
+    else:
+        raise ValueError("unknown speed configuration index")
+    if not math.isfinite(denominator) or denominator <= 0.0:
+        raise ValueError("energy share factor denominator must be finite and positive")
+    return 1.0 / denominator
 
 
 def meters_per_second_to_feet_per_minute(vertical_speed_meters_second):
@@ -56,5 +72,18 @@ def msl_to_agl_meters(altitude_msl_meters, terrain_elevation_msl_meters):
     return altitude_msl_meters - terrain_elevation_msl_meters
 
 
-def mass_adjusted_stall_speed(vstall_kcas, current_mass_kilograms, reference_mass_kilograms):
-    return vstall_kcas * math.sqrt(current_mass_kilograms / reference_mass_kilograms)
+def mass_adjusted_stall_speed(
+        vstall_kcas, current_mass_kilograms, reference_mass_kilograms, load_factor=1.0):
+    values = {
+        "stall speed": vstall_kcas,
+        "current mass": current_mass_kilograms,
+        "reference mass": reference_mass_kilograms,
+        "load factor": load_factor,
+    }
+    for name, value in values.items():
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value <= 0.0):
+            raise ValueError(f"{name} must be a finite positive number")
+    return vstall_kcas * math.sqrt(
+        current_mass_kilograms / reference_mass_kilograms * load_factor
+    )

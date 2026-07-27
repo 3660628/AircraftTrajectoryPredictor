@@ -189,6 +189,24 @@ class PhysicsConfig(ApiModel):
     event_max_iterations: int = Field(default=40, ge=1, le=10000)
     atmosphere: AtmosphereConfig = Field(default_factory=AtmosphereConfig)
 
+    @model_validator(mode="after")
+    def validate_fixed_isa_mode(self):
+        if self.mode in {"legacy", "hybrid"} and (
+            self.atmosphere.delta_isa_kelvin != 0.0
+            or abs(
+                self.atmosphere.reference_sea_level_pressure_pascal - 101_325.0
+            ) > 1e-6
+            or self.atmosphere.pressure_profile_mode
+            not in {"standard_isa", "bada_isa_deviation"}
+        ):
+            raise ValueError(
+                f"{self.mode} physics uses the fixed standard ISA atmosphere and "
+                "requires delta_isa_kelvin == 0, "
+                "reference_sea_level_pressure_pascal == 101325, and "
+                "pressure_profile_mode standard_isa or bada_isa_deviation"
+            )
+        return self
+
 
 class DatasetKeyModel(ApiModel):
     domain: str = Field(min_length=1)

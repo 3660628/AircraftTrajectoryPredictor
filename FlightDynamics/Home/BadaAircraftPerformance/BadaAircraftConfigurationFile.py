@@ -29,22 +29,21 @@ Created on 22 february 2015
 
 import math
 
+from Home.BadaAircraftPerformance.BadaAircraftMassFile import AircraftMass
 from Home.BadaAircraftPerformance.BadaAircraftPerformanceFile import AircraftPerformance
 from Home.BadaAircraftPerformance.BadaEngineFile import Engine
-from Home.BadaAircraftPerformance.BadaAircraftMassFile import AircraftMass
-from Home.BadaAircraftPerformance.BadaParameterSetFile import BadaParameterSet
+from Home.BadaAircraftPerformance.BadaFlightEnvelopeFile import FlightEnvelope
 from Home.BadaAircraftPerformance.BadaGroundMovementFile import GroundMovement
-from Home.BadaAircraftPerformance.BadaTransitionAltitudeFile import TransitionAltitude
+from Home.BadaAircraftPerformance.BadaParameterSetFile import BadaParameterSet
 from Home.BadaAircraftPerformance.BadaPhysicsFile import (
     compute_airborne_lift_newtons,
     compute_energy_share_factor,
     mass_adjusted_stall_speed,
     meters_per_second_to_feet_per_minute,
 )
-
-from Home.BadaAircraftPerformance.BadaFlightEnvelopeFile import FlightEnvelope
-
+from Home.BadaAircraftPerformance.BadaTransitionAltitudeFile import TransitionAltitude
 from Home.Environment.Atmosphere import Atmosphere
+from Home.Environment.AtmosphereModel import geometric_to_geopotential
 from Home.Environment.Earth import Earth
 
 Knots2MetersPerSecond = 0.514444444
@@ -60,6 +59,9 @@ ThreeDegreesGlideSlope = 3
 GlideSlopeStart2TouchDownNauticalMiles = 5 # 5 nautical miles from start of glide slope to runway touch down
 
 
+
+
+STANDARD_ISA_TROPOPAUSE_GEOPOTENTIAL_METERS = 11000.0
 
 
 class EnergyShareFactor(object):
@@ -80,6 +82,34 @@ class EnergyShareFactor(object):
 
     def setConstantMachbelowTropopause(self):
         self.currentSpeedConfiguration = self.SpeedConfiguration[2]
+
+    def configurationIndexFor(self, pressureAltitudeGeopotentialMeters, speedLaw):
+        if (isinstance(pressureAltitudeGeopotentialMeters, bool)
+                or not isinstance(pressureAltitudeGeopotentialMeters, (int, float))
+                or not math.isfinite(pressureAltitudeGeopotentialMeters)):
+            raise ValueError("pressure altitude must be a finite number")
+        normalizedSpeedLaw = str(speedLaw).strip().upper()
+        if normalizedSpeedLaw not in {"CAS", "MACH"}:
+            raise ValueError("speed law must be CAS or Mach")
+        aboveTropopause = (
+            pressureAltitudeGeopotentialMeters
+            >= STANDARD_ISA_TROPOPAUSE_GEOPOTENTIAL_METERS
+            or math.isclose(
+                pressureAltitudeGeopotentialMeters,
+                STANDARD_ISA_TROPOPAUSE_GEOPOTENTIAL_METERS,
+                rel_tol=0.0,
+                abs_tol=1e-9,
+            )
+        )
+        return (0 if normalizedSpeedLaw == "CAS" else 2) + int(aboveTropopause)
+
+    def computeForAltitudeAndSpeedLaw(
+            self, mach, pressureAltitudeGeopotentialMeters, speedLaw):
+        configurationIndex = self.configurationIndexFor(
+            pressureAltitudeGeopotentialMeters, speedLaw
+        )
+        self.currentSpeedConfiguration = self.SpeedConfiguration[configurationIndex]
+        return compute_energy_share_factor(configurationIndex, mach)
 
     def computeEnergyShareFactor(self, mach):
         configuration_index = self.SpeedConfiguration.index(self.currentSpeedConfiguration)
@@ -135,10 +165,10 @@ class AircraftConfiguration(FlightEnvelope):
         ''' init mother class '''
         FlightEnvelope.__init__(self, aircraftPerformance, ICAOcode , atmosphere, earth)
 
-        assert isinstance(atmosphere, Atmosphere) and not(atmosphere is None)
+        assert isinstance(atmosphere, Atmosphere) and atmosphere is not None
         self.atmosphere = atmosphere
 
-        assert isinstance(earth, Earth) and not(earth is None)
+        assert isinstance(earth, Earth) and earth is not None
         self.earth = earth
 
         self.aircraftMass = AircraftMass(aircraftPerformance)
@@ -186,6 +216,19 @@ class AircraftConfiguration(FlightEnvelope):
 
     def getAircraftInitialMassKilograms(self):
         return self.aircraftMass.getInitialMassKilograms()
+
+    def _computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
+            self, mach, geometricAltitudeMslMeters, speedLaw):
+        selector = getattr(
+            self.energyShareFactor, "computeForAltitudeAndSpeedLaw", None
+        )
+        if selector is not None:
+            pressureAltitudeGeopotentialMeters = geometric_to_geopotential(
+                geometricAltitudeMslMeters
+            )
+            return selector(mach, pressureAltitudeGeopotentialMeters, speedLaw)
+        # Preserve compatibility with injected legacy energy-share collaborators.
+        return self.energyShareFactor.computeEnergyShareFactor(mach)
 
     def getMinimumMassKilograms(self):
         return self.aircraftMass.getMinimumMassKilograms()
@@ -536,33 +579,56 @@ class AircraftConfiguration(FlightEnvelope):
         return liftCoeff
 
 
-    def computeApproachStallSpeedCasKnots(self):
+    def computeApproachStallSpeedCasKnots(
+            self, bank_angle_degrees=0.0, flight_path_angle_degrees=0.0):
         VstallKcas = self.getVstallKcas('AP')
 
         ''' theoretical air speed corrected by mass differences '''
         aircraftReferenceMassKilograms = self.aircraftMass.getReferenceMassKilograms()
         aircraftMassKilograms = self.aircraftMass.getCurrentMassKilograms()
         Vstall = mass_adjusted_stall_speed(
-            VstallKcas, aircraftMassKilograms, aircraftReferenceMassKilograms
+            VstallKcas, aircraftMassKilograms, aircraftReferenceMassKilograms,
+            self._coordinatedLoadFactor(bank_angle_degrees, flight_path_angle_degrees),
         )
         #print self.className + ': {0} - CAS stall speed= {1} Knots'.format(str(self.aircraftCurrentConfiguration), str(Vstall))
         return Vstall
 
 
-    def computeLandingStallSpeedCasKnots(self):
+    def computeLandingStallSpeedCasKnots(
+            self, bank_angle_degrees=0.0, flight_path_angle_degrees=0.0):
         VstallKcas = self.getVstallKcas('LD')
 
         ''' theoretical air speed corrected by mass differences '''
         aircraftReferenceMassKilograms = self.aircraftMass.getReferenceMassKilograms()
         aircraftMassKilograms = self.aircraftMass.getCurrentMassKilograms()
         Vstall = mass_adjusted_stall_speed(
-            VstallKcas, aircraftMassKilograms, aircraftReferenceMassKilograms
+            VstallKcas, aircraftMassKilograms, aircraftReferenceMassKilograms,
+            self._coordinatedLoadFactor(bank_angle_degrees, flight_path_angle_degrees),
         )
         #print self.className + ': {0} - CAS stall speed= {1} Knots'.format(str(self.aircraftCurrentConfiguration), str(Vstall))
         return Vstall
 
 
-    def computeStallSpeedCasKnots(self):
+    @staticmethod
+    def _coordinatedLoadFactor(bank_angle_degrees, flight_path_angle_degrees):
+        values = {
+            "bank angle": bank_angle_degrees,
+            "flight path angle": flight_path_angle_degrees,
+        }
+        for name, value in values.items():
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(value)):
+                raise ValueError(f"{name} must be a finite number")
+        cosineBank = math.cos(math.radians(bank_angle_degrees))
+        if cosineBank <= 1e-12:
+            raise ValueError("bank angle cosine must be positive")
+        return max(
+            1.0,
+            math.cos(math.radians(flight_path_angle_degrees)) / cosineBank,
+        )
+
+    def computeStallSpeedCasKnots(
+            self, bank_angle_degrees=0.0, flight_path_angle_degrees=0.0):
         '''
         Aircraft operating speeds vary with the aircraft mass.
         This variation is calculated according to the formula below:
@@ -626,7 +692,12 @@ class AircraftConfiguration(FlightEnvelope):
 
         aircraftReferenceMassKilograms = self.aircraftMass.getReferenceMassKilograms()
         aircraftMassKilograms = self.aircraftMass.getCurrentMassKilograms()
-        Vstall = VstallKcas * math.sqrt ( aircraftMassKilograms / aircraftReferenceMassKilograms )
+        Vstall = mass_adjusted_stall_speed(
+            VstallKcas,
+            aircraftMassKilograms,
+            aircraftReferenceMassKilograms,
+            self._coordinatedLoadFactor(bank_angle_degrees, flight_path_angle_degrees),
+        )
         #print self.className + ': {0} - CAS stall speed= {1} Knots'.format(str(self.aircraftCurrentConfiguration), str(Vstall))
         return Vstall
 
@@ -673,12 +744,12 @@ class AircraftConfiguration(FlightEnvelope):
         lastAltitudeAglMeters = lastAltitudeMeanSeaLevelMeters - self.departureAirportAltitudeMSLmeters
         altitudeAglMeters = altitudeMeanSeaLevelMeters - self.departureAirportAltitudeMSLmeters
         if (lastAltitudeAglMeters * Meter2Feet <= 400.0) and (altitudeAglMeters * Meter2Feet > 400.0):
-                if self.TakeOffMaxAltitudeThresholdReached == False:
+                if not self.TakeOffMaxAltitudeThresholdReached:
                     print(self.className + ': Take-Off max altitude threshold reached')
                     self.TakeOffMaxAltitudeThresholdReached = True
 
         if (lastAltitudeAglMeters * Meter2Feet <= 2000.0) and (altitudeAglMeters * Meter2Feet > 2000.0):
-                if self.InitialClimbMaxAltitudeThresholdReached == False:
+                if not self.InitialClimbMaxAltitudeThresholdReached:
                     print(self.className + ': Initial-Climb max altitude threshold reached')
                     self.InitialClimbMaxAltitudeThresholdReached = True
 
@@ -698,9 +769,13 @@ class AircraftConfiguration(FlightEnvelope):
                                                         trueAirSpeedMetersSecond,
                                                          currentPosition,
                                                          distanceStillToFlyMeters,
-                                                         distanceToLastFixMeters):
+                                                         distanceToLastFixMeters,
+                                                         bankAngleDegrees=0.0,
+                                                         flightPathAngleDegrees=0.0):
         ''' deceleration from current speed to approach speed '''
-        approachStallSpeedCasKnots = self.computeApproachStallSpeedCasKnots()
+        approachStallSpeedCasKnots = self.computeApproachStallSpeedCasKnots(
+            bankAngleDegrees, flightPathAngleDegrees
+        )
         approachStallSpeedCasMeterPerSeconds = approachStallSpeedCasKnots * Knots2MetersPerSecond
 
         approachStallSpeedTasMeterPerSeconds = self.atmosphere.cas2tas(cas = approachStallSpeedCasMeterPerSeconds,
@@ -720,9 +795,13 @@ class AircraftConfiguration(FlightEnvelope):
                                                          trueAirSpeedMetersSecond,
                                                          currentPosition,
                                                          distanceStillToFlyMeters,
-                                                         distanceToLastFixMeters):
+                                                         distanceToLastFixMeters,
+                                                         bankAngleDegrees=0.0,
+                                                         flightPathAngleDegrees=0.0):
         ''' deceleration from current speed (assume it is approach) to landing speed '''
-        landingStallSpeedCasKnots = self.computeLandingStallSpeedCasKnots()
+        landingStallSpeedCasKnots = self.computeLandingStallSpeedCasKnots(
+            bankAngleDegrees, flightPathAngleDegrees
+        )
         landingStallSpeedCasMeterPerSeconds = landingStallSpeedCasKnots * Knots2MetersPerSecond
 
         landingStallSpeedTasMeterPerSeconds = self.atmosphere.cas2tas(cas = landingStallSpeedCasMeterPerSeconds,
@@ -745,9 +824,13 @@ class AircraftConfiguration(FlightEnvelope):
                                                          trueAirSpeedMetersSecond,
                                                          currentPosition,
                                                          distanceStillToFlyMeters,
-                                                         distanceToLastFixMeters):
+                                                         distanceToLastFixMeters,
+                                                         bankAngleDegrees=0.0,
+                                                         flightPathAngleDegrees=0.0):
         ''' deceleration from current speed (assume it is approach) to landing speed '''
-        landingStallSpeedCasKnots = self.computeLandingStallSpeedCasKnots()
+        landingStallSpeedCasKnots = self.computeLandingStallSpeedCasKnots(
+            bankAngleDegrees, flightPathAngleDegrees
+        )
         landingStallSpeedCasMeterPerSeconds = landingStallSpeedCasKnots * Knots2MetersPerSecond
 
         landingStallSpeedTasMeterPerSeconds = self.atmosphere.cas2tas(cas = landingStallSpeedCasMeterPerSeconds,
@@ -785,7 +868,6 @@ class AircraftConfiguration(FlightEnvelope):
         trueAirSpeedMetersSecond = self.getCurrentTrueAirSpeedMetersSecond()
         currentDistanceFlownMeters = self.getCurrentDistanceFlownMeters()
         flightPathAngleDegrees = self.getFlightPathAngleDegrees()
-        phaseAtStepStart = self.aircraftCurrentConfiguration
 
         thrustNewtons = self.computeThrustNewtons(altitudeMeanSeaLevelMeters * Meter2Feet)
         dragNewtons = self.computeDragNewtons(aircraftMassKilograms,
@@ -819,7 +901,7 @@ class AircraftConfiguration(FlightEnvelope):
             aircraftAcceleration = aircraftAcceleration / aircraftMassKilograms
             trueAirSpeedMetersSecond += aircraftAcceleration * deltaTimeSeconds
 
-            VStallSpeedCASKnots = self.computeStallSpeedCasKnots()
+            VStallSpeedCASKnots = self.computeStallSpeedCasKnots(0.0, 0.0)
             ''' move to Take-Off as soon as Stall CAS reached '''
             if ( ( self.atmosphere.tas2cas(tas = trueAirSpeedMetersSecond ,
                        altitude = altitudeMeanSeaLevelMeters,
@@ -847,7 +929,9 @@ class AircraftConfiguration(FlightEnvelope):
             mach = self.atmosphere.tas2mach(tas = trueAirSpeedMetersSecond ,
                        altitude = altitudeMeanSeaLevelMeters,
                      speed_units = 'm/s', alt_units = 'm')
-            ESF = self.energyShareFactor.computeEnergyShareFactor(mach)
+            ESF = self._computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
+                mach, altitudeMeanSeaLevelMeters, "CAS"
+            )
 
             ''' compute Altitude change '''
             ROCD  = ( ((thrustNewtons - dragNewtons) * trueAirSpeedMetersSecond) / ( aircraftMassKilograms * gravityCenter ) ) * ESF
@@ -859,7 +943,9 @@ class AircraftConfiguration(FlightEnvelope):
             trueAirSpeedMetersSecond += aircraftAcceleration * deltaTimeSeconds
 
             ''' is it time to move from TakeOff to Climb configuration '''
-            initialClimbStallSpeedCasKnots = self.computeStallSpeedCasKnots()
+            initialClimbStallSpeedCasKnots = self.computeStallSpeedCasKnots(
+                bankAngleDegrees, flightPathAngleDegrees
+            )
             casKnots = self.atmosphere.tas2cas(tas = trueAirSpeedMetersSecond ,
                        altitude = altitudeMeanSeaLevelMeters ,
                                                   temp='std',
@@ -880,7 +966,9 @@ class AircraftConfiguration(FlightEnvelope):
                                   alt_units = 'm',
                                   speed_units = 'm/s')
 
-            ESF = self.energyShareFactor.computeEnergyShareFactor(mach)
+            ESF = self._computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
+                mach, altitudeMeanSeaLevelMeters, "CAS"
+            )
             ''' compute Altitude change '''
             ROCD  = ( ((thrustNewtons - dragNewtons) * trueAirSpeedMetersSecond) / ( aircraftMassKilograms * gravityCenter ) ) * ESF
             deltaAltitudeMeters = ROCD * deltaTimeSeconds
@@ -917,9 +1005,11 @@ class AircraftConfiguration(FlightEnvelope):
             if (mach >= self.getTargetCruiseMach() - 0.01):
                 print(self.className + ': cruise mach= {0:.2f} reached - alt= {1:.2f} feet'.format(mach, altitudeMeanSeaLevelMeters * Meter2Feet))
                 self.cruiseSpeedReached = True
-                self.energyShareFactor.setConstantMachbelowTropopause()
 
-            ESF = self.energyShareFactor.computeEnergyShareFactor(mach)
+            ESF = self._computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
+                mach, altitudeMeanSeaLevelMeters,
+                "Mach" if self.cruiseSpeedReached else "CAS",
+            )
 
             ''' compute Altitude change '''
             ROCD  = ( ((thrustNewtons - dragNewtons) * trueAirSpeedMetersSecond) / ( aircraftMassKilograms * gravityCenter ) ) * ESF
@@ -937,7 +1027,7 @@ class AircraftConfiguration(FlightEnvelope):
             ''' check if target cruise altitude is reached '''
             if ( altitudeMeanSeaLevelMeters >= (self.getTargetCruiseFlightLevelMeters() - 10.0)):
                 ''' target cruise altitude reached '''
-                if self.cruiseLevelReached == False:
+                if not self.cruiseLevelReached:
                     print(self.className + ': cruise level reached= {0:.2f} meters = {1:.2f} feet'.format(altitudeMeanSeaLevelMeters, altitudeMeanSeaLevelMeters * Meter2Feet))
                     self.cruiseLevelReached = True
                 self.setCruiseConfiguration(elapsedTimeSeconds + deltaTimeSeconds)
@@ -962,9 +1052,11 @@ class AircraftConfiguration(FlightEnvelope):
 
             if mach >= ( self.getTargetCruiseMach() - 0.001):
                 self.cruiseSpeedReached = True
-                self.energyShareFactor.setConstantMachbelowTropopause()
 
-            ESF = self.energyShareFactor.computeEnergyShareFactor(mach)
+            ESF = self._computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
+                mach, altitudeMeanSeaLevelMeters,
+                "Mach" if self.cruiseSpeedReached else "CAS",
+            )
 
             ''' compute Altitude change '''
             if not( altitudeMeanSeaLevelMeters >= (self.getTargetCruiseFlightLevelMeters() - 10.0)):
@@ -1004,7 +1096,9 @@ class AircraftConfiguration(FlightEnvelope):
             aircraftAcceleration = self.computeDescentDecelerationMeterPerSquareSeconds(trueAirSpeedMetersSecond = trueAirSpeedMetersSecond,
                                                                                         currentPosition = currentPosition,
                                                                                         distanceStillToFlyMeters = distanceStillToFlyMeters,
-                                                                                        distanceToLastFixMeters = distanceToLastFixMeters)
+                                                                                        distanceToLastFixMeters = distanceToLastFixMeters,
+                                                                                        bankAngleDegrees = bankAngleDegrees,
+                                                                                        flightPathAngleDegrees = flightPathAngleDegrees)
             trueAirSpeedMetersSecond += aircraftAcceleration * deltaTimeSeconds
             deltaDistanceMeters = trueAirSpeedMetersSecond * math.cos(math.radians(flightPathAngleDegrees))* deltaTimeSeconds
             #print 'acceleration= {0:.2f} - speed= {1:.2f} - distance= {2:.2f}'.format(aircraftAcceleration, trueAirSpeedMetersSecond, deltaDistanceMeters)
@@ -1027,7 +1121,9 @@ class AircraftConfiguration(FlightEnvelope):
                 altitudeMeanSeaLevelMeters += deltaAltitudeMeters
 
             ''' compute stall speed to change configuration to approach '''
-            VStallSpeedCASKnots = self.computeStallSpeedCasKnots()
+            VStallSpeedCASKnots = self.computeStallSpeedCasKnots(
+                bankAngleDegrees, flightPathAngleDegrees
+            )
             ''' move to Approach as soon as Approach Stall CAS reached '''
             if  (( self.atmosphere.tas2cas(tas = trueAirSpeedMetersSecond ,
                        altitude = altitudeMeanSeaLevelMeters, speed_units = 'm/s', alt_units = 'm') * MeterSecond2Knots ) <= (VStallSpeedCASKnots)):
@@ -1044,7 +1140,9 @@ class AircraftConfiguration(FlightEnvelope):
             aircraftDeceleration = self.computeApproachDecelerationMeterPerSquareSeconds(trueAirSpeedMetersSecond = trueAirSpeedMetersSecond,
                                                                                          currentPosition = currentPosition,
                                                                                          distanceStillToFlyMeters = distanceStillToFlyMeters,
-                                                                                         distanceToLastFixMeters = distanceToLastFixMeters)
+                                                                                         distanceToLastFixMeters = distanceToLastFixMeters,
+                                                                                         bankAngleDegrees = bankAngleDegrees,
+                                                                                         flightPathAngleDegrees = flightPathAngleDegrees)
             trueAirSpeedMetersSecond += aircraftDeceleration * deltaTimeSeconds
             deltaDistanceMeters = trueAirSpeedMetersSecond * math.cos(math.radians(flightPathAngleDegrees))* deltaTimeSeconds
 
@@ -1067,7 +1165,9 @@ class AircraftConfiguration(FlightEnvelope):
                 altitudeMeanSeaLevelMeters += deltaAltitudeMeters
 
             ''' compute stall speed to change configuration to landing '''
-            VStallSpeedCASKnots = self.computeStallSpeedCasKnots()
+            VStallSpeedCASKnots = self.computeStallSpeedCasKnots(
+                bankAngleDegrees, flightPathAngleDegrees
+            )
             ''' move to Landing as soon as Stall CAS reached '''
             if ( ( self.atmosphere.tas2cas(tas = trueAirSpeedMetersSecond ,
                        altitude = altitudeMeanSeaLevelMeters,
@@ -1083,7 +1183,9 @@ class AircraftConfiguration(FlightEnvelope):
             aircraftDeceleration = self.computeLandingDecelerationMeterPerSquareSeconds(trueAirSpeedMetersSecond = trueAirSpeedMetersSecond,
                                                                                          currentPosition = currentPosition,
                                                                                          distanceStillToFlyMeters = distanceStillToFlyMeters,
-                                                                                         distanceToLastFixMeters = distanceToLastFixMeters)
+                                                                                         distanceToLastFixMeters = distanceToLastFixMeters,
+                                                                                         bankAngleDegrees = bankAngleDegrees,
+                                                                                         flightPathAngleDegrees = flightPathAngleDegrees)
             trueAirSpeedMetersSecond += aircraftDeceleration * deltaTimeSeconds
             deltaDistanceMeters = trueAirSpeedMetersSecond * math.cos(math.radians(flightPathAngleDegrees))* deltaTimeSeconds
 
@@ -1222,7 +1324,6 @@ class AircraftConfiguration(FlightEnvelope):
     def computeDescentRateFeetPerMinute(self):
         ''' use descent thrust '''
 
-        altitudeMeanSeaLevelMeters = self.getCurrentAltitudeSeaLevelMeters()
         #descentThrust = self.computeDescentThrustNewtons(altitudeMeanSeaLevelMeters*Meter2Feet)
         '''
         Descent thrust is calculated as a ratio of the maximum climb thrust given by expression 3.7-4, with

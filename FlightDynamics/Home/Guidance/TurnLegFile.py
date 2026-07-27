@@ -262,7 +262,8 @@ class TurnLeg(Graph):
                                      elapsedTimeSeconds = 0.0,
                                      distanceStillToFlyMeters = 0.0,
                                      simulatedAltitudeSeaLevelMeters = 0.0,
-                                     flightPathAngleDegrees = 3.0 ):
+                                     flightPathAngleDegrees = 3.0,
+                                     bankAngleDegrees = 5.0):
 
         ''' the simulated arrival turn leg is built backwards
         from the start of the descending glide slope backwards to a distance as top of glide slope '''
@@ -296,7 +297,9 @@ class TurnLeg(Graph):
                 intermediateWayPoint = self.initialWayPoint
 
             ''' aircraft fly '''
-            trueAirspeedMeterSeconds = cas2tas(cas = self.aircraft.computeLandingStallSpeedCasKnots(),
+            trueAirspeedMeterSeconds = cas2tas(cas = self.aircraft.computeLandingStallSpeedCasKnots(
+                bankAngleDegrees, flightPathAngleDegrees
+            ),
                                                altitude = simulatedAltitudeSeaLevelMeters,
                                                temp = 'std',
                                                speed_units = 'kt',
@@ -359,7 +362,9 @@ class TurnLeg(Graph):
                                      bankAngleDegrees = 5.0):
 
         ''' if it is the last turn then need to reach the final way point => top of glide slope '''
-        tasMetersPerSecond = cas2tas(cas = self.aircraft.computeLandingStallSpeedCasKnots(),
+        tasMetersPerSecond = cas2tas(cas = self.aircraft.computeLandingStallSpeedCasKnots(
+                bankAngleDegrees, flightPathAngleDegrees
+            ),
                                                altitude = simulatedAltitudeSeaLevelMeters,
                                                temp = 'std',
                                                speed_units = 'kt',

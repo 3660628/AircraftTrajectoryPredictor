@@ -19,6 +19,7 @@
 | 默认 CLI 模式 | 是 | 否；通过 `--physics-mode corrected` 或场景配置选择。 |
 | 主要 BADA 输入 | `SYNONYM.NEW` 与 OPF | OPF 与 APF；依赖低空规则时还要求版本匹配的 GPF。 |
 | 数值路径 | 既有航段推进 | 独立大气、力/能量、midpoint/RK2 与事件协调。 |
+| 大气 | 仅支持固定标准 ISA（`ΔISA = 0 K`、海平面压力 `101325 Pa`）；不支持的 legacy/hybrid 请求会明确失败。 | 使用可配置大气契约；继续支持非标准大气。 |
 | 证据 | 具有已知物理限制的传统主路径 | 最强证据限于 Jet、clean、高空 Mach cruise；完整阶段为 experimental-supported。 |
 | 回退 | 不适用 | 不静默回退；民航 replay 禁止 hybrid。 |
 

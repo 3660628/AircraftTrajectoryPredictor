@@ -101,7 +101,7 @@ def test_scenario_v1_old_and_physics_roundtrip(tmp_path):
         "physics",
         "ABC",
         physics=PhysicsConfig(
-            mode="legacy",
+            mode="corrected",
             event_max_iterations=64,
             atmosphere=AtmosphereConfig(5.0, 100000.0),
         ),
@@ -150,19 +150,19 @@ def test_cli_physics_flags_and_old_namespace_compatibility(tmp_path, monkeypatch
     assert captured[-1].physics == PhysicsConfig()
     cli.run(
         Namespace(
-            **base, physics_mode="legacy", delta_isa_k=0.0,
+            **base, physics_mode="corrected", delta_isa_k=0.0,
             sea_level_pressure_pa=100000.0
         )
     )
     assert captured[-1].physics == PhysicsConfig(
-        mode="legacy", atmosphere=AtmosphereConfig(0.0, 100000.0)
+        mode="corrected", atmosphere=AtmosphereConfig(0.0, 100000.0)
     )
 
 
 def test_atmosphere_wire_alias_migrates_and_new_name_is_serialized():
     with pytest.warns(DeprecationWarning, match="deprecated"):
         config = PhysicsConfig.from_mapping(
-            {"atmosphere": {"sea_level_pressure_pascal": 100_000.0}}
+            {"mode": "corrected", "atmosphere": {"sea_level_pressure_pascal": 100_000.0}}
         )
     assert config.atmosphere.reference_sea_level_pressure_pascal == 100_000.0
     atmosphere = config.to_dict()["atmosphere"]
@@ -178,6 +178,7 @@ def test_scenario_legacy_pressure_key_reads_but_writes_new_name(tmp_path):
         "route": "ABC",
         "simulation": {
             "physics": {
+                "mode": "corrected",
                 "atmosphere": {"sea_level_pressure_pascal": 99_500.0}
             }
         },
@@ -235,7 +236,7 @@ def test_atmosphere_contract_matches_domain(atmosphere, valid):
         "version": 1,
         "name": "atmosphere-contract",
         "route": "ABC",
-        "simulation": {"physics": {"atmosphere": atmosphere}},
+        "simulation": {"physics": {"mode": "corrected", "atmosphere": atmosphere}},
     }
     try:
         with warnings.catch_warnings():
@@ -390,3 +391,29 @@ def test_local_bada_381_a320_legacy_one_step_contract(monkeypatch):
         "state_aircraft_mass_consistency",
     )
 
+
+
+@pytest.mark.parametrize("mode", ["legacy", "hybrid"])
+@pytest.mark.parametrize(
+    "atmosphere",
+    [
+        AtmosphereConfig(delta_isa_kelvin=1.0),
+        AtmosphereConfig(reference_sea_level_pressure_pascal=100_000.0),
+        AtmosphereConfig(pressure_profile_mode="hydrostatic_delta_isa"),
+    ],
+)
+def test_fixed_isa_modes_reject_nonstandard_atmosphere(mode, atmosphere):
+    with pytest.raises(ValueError, match=f"{mode} physics uses the fixed standard ISA"):
+        PhysicsConfig(mode=mode, atmosphere=atmosphere)
+
+
+@pytest.mark.parametrize(
+    "atmosphere",
+    [
+        AtmosphereConfig(delta_isa_kelvin=5.0),
+        AtmosphereConfig(reference_sea_level_pressure_pascal=100_000.0),
+        AtmosphereConfig(pressure_profile_mode="hydrostatic_delta_isa"),
+    ],
+)
+def test_corrected_accepts_nonstandard_atmosphere(atmosphere):
+    assert PhysicsConfig(mode="corrected", atmosphere=atmosphere).atmosphere == atmosphere
