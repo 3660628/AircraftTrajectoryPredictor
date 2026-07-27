@@ -209,6 +209,10 @@ class ConstraintController:
                 raise ConstraintUnreachableError(
                     f"level constraint at {level.fixName!r} cannot be controlled "
                     f"within {usable_distance:.0f} m")
+            if level.datum == "pressure":
+                raise ConstraintUnreachableError(
+                    "flight-level constraint cannot use the generic geometric-MSL "
+                    "altitude controller")
             if not hasattr(aircraft, "setConstraintAltitude"):
                 raise ConstraintUnreachableError(
                     f"level constraint at {level.fixName!r} has no controller")

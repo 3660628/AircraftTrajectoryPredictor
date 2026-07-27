@@ -18,7 +18,7 @@ This document covers the civil point-mass BADA paths. UAS assumptions are docume
 | --- | --- | --- |
 | Default CLI mode | Yes | No; select `--physics-mode corrected` or scenario configuration. |
 | Principal BADA inputs | `SYNONYM.NEW` and OPF | OPF and APF; version-matched GPF is required for dependent low-altitude rules. |
-| Numerics | Existing segment propagation | Separate atmosphere, force/energy, midpoint/RK2, and event coordination. |
+| Numerics | Existing segment propagation; descent/approach/landing are geometry-constrained compatibility models and do not claim total-energy closure. | Separate atmosphere, force/energy, midpoint/RK2, and event coordination. |
 | Atmosphere | Fixed standard ISA only (`ΔISA = 0 K`, sea-level pressure `101325 Pa`); unsupported legacy/hybrid requests fail explicitly. | Configurable atmosphere contract; non-standard atmosphere remains supported. |
 | Evidence | Traditional main path with known physical limitations | Strongest for Jet, clean, high-altitude Mach cruise; full phases are experimental-supported. |
 | Fallback | Not applicable | No silent fallback; hybrid mode is forbidden in civil replay. |
@@ -39,6 +39,8 @@ Registry and manifest records, not prose, determine source, version, digest, and
 ## Low-altitude GPF boundary
 
 The current local runtime-authority set does not establish availability of version-matched BADA 3.8.1 `BADA.GPF` rules. Requests that require CVmin, speed increments, or Hmax therefore fail with `BADA_GPF_RULES_UNAVAILABLE`. OPF, APF, BADA 4, or BADA 3.16 cannot substitute for that contract. Repository operational policies such as the 50 ft phase transition and 2,000/3,000 ft configuration transitions are not parsed BADA 3.8.1 GPF thresholds.
+
+Legacy approach/landing speed targets use the mass/load-adjusted stall CAS only as a hard lower envelope boundary. They do not add an unauthoritative GPF increment and are not certification or nominal low-altitude BADA claims.
 
 Synthetic `target_cas_knots` with `source_role=synthetic-fixture` and an explicit `ruleset_id` can test algorithms. It establishes project regression only and does not support nominal low-altitude BADA accuracy.
 

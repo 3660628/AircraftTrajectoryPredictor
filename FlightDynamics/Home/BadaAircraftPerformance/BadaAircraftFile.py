@@ -27,6 +27,8 @@ Created on 12 octobre 2014
 '''
 
 from Home.BadaAircraftPerformance.BadaAircraftConfigurationFile import AircraftConfiguration
+from Home.BadaAircraftPerformance.BadaPhysicsFile import compute_load_factor
+from Home.Environment.AtmosphereModel import geometric_to_geopotential
 from Home.Guidance.SimulationResultFile import TrajectorySample
 from Home.Guidance.SpeedScheduleFile import SpeedSchedule
 from Home.Guidance.WayPointFile import WayPoint
@@ -93,7 +95,20 @@ class BadaAircraft(AircraftConfiguration):
     maximumConstraintVerticalSpeed = 15.0
 
     def setConstraintTrueAirSpeed(self, targetMetersPerSecond):
-        self.constraintTargetTrueAirSpeedMetersSecond = float(targetMetersPerSecond)
+        target = float(targetMetersPerSecond)
+        if self.StateVector.aircraftStateHistory and (
+                self.isDescent() or self.isApproach() or self.isLanding()):
+            altitude = self.getCurrentAltitudeSeaLevelMeters()
+            target_cas_knots = self.atmosphere.tas2cas(
+                tas=target, altitude=altitude, speed_units="m/s", alt_units="m"
+            ) * 1.9438444924406
+            stall_cas_knots = self.computeStallSpeedCasKnots(
+                0.0, self.getFlightPathAngleDegrees())
+            if target_cas_knots < stall_cas_knots:
+                from Home.Guidance.ConstraintsFile import ConstraintUnreachableError
+                raise ConstraintUnreachableError(
+                    "speed constraint is below the mass/load-adjusted stall boundary")
+        self.constraintTargetTrueAirSpeedMetersSecond = target
         self.constraintTargetMach = None
 
     def setConstraintMach(self, targetMach):
@@ -101,6 +116,7 @@ class BadaAircraft(AircraftConfiguration):
         self.constraintTargetTrueAirSpeedMetersSecond = None
 
     def setConstraintAltitude(self, targetAltitudeMeters):
+        """Set a geometric MSL altitude target; pressure levels are unsupported."""
         self.constraintTargetAltitudeMeters = float(targetAltitudeMeters)
 
     def clearConstraintTargets(self):
@@ -179,7 +195,7 @@ class BadaAircraft(AircraftConfiguration):
             distanceStillToFlyMeters, currentPosition, distanceToLastFixMeters,
             bankAngleDegrees=0.0, wind=None, targetTrackDegrees=None,
             airHeadingDegrees=None, maximumGroundDistanceMeters=None,
-            boundaryEventId=None, stepEndEventId=None):
+            boundaryEventId=None, stepEndEventId=None, _legacyRetryDepth=0):
         """Preview, validate, and atomically commit one legacy BADA step."""
         assert isinstance(currentPosition, WayPoint)
         history = self.StateVector.aircraftStateHistory
@@ -187,6 +203,8 @@ class BadaAircraft(AircraftConfiguration):
             raise ValueError("aircraft state must be initialized before fly")
         initial = tuple(next(iter(history[-1].values())))
         effective_dt = float(deltaTimeSeconds)
+        if effective_dt <= 0.0:
+            raise ValueError("legacy step duration must be positive")
         initial_ground = None
         if wind is not None:
             from Home.Environment.GroundSpeedWind import GroundSpeed
@@ -224,31 +242,48 @@ class BadaAircraft(AircraftConfiguration):
             self.canonicalTrajectorySamples = canonical_samples
         samples_length = len(canonical_samples)
         energy_mode = getattr(self.energyShareFactor, "currentSpeedConfiguration", None)
+        retry_dt = None
         try:
             end, distance, altitude = super(BadaAircraft, self).fly(
                 elapsedTimeSeconds, effective_dt, mass_before, distanceStillToFlyMeters,
-                currentPosition, distanceToLastFixMeters, bankAngleDegrees)
+                currentPosition, distanceToLastFixMeters, bankAngleDegrees,
+                horizontalGroundSpeedMetersSecond=(
+                    initial_ground.groundSpeedMetersPerSecond
+                    if initial_ground is not None else None))
             if len(history) != history_length + 1:
                 raise RuntimeError("legacy integrator must propose exactly one state")
             candidate = history[-1]
             values = next(iter(candidate.values()))
-            if target_speed is not None:
-                values[1] = target_speed
             if target_altitude is not None:
                 values[0] = target_altitude
             altitude = values[0]
-            solution = None
-            if wind is not None:
-                from Home.Environment.GroundSpeedWind import GroundSpeed
-                if airHeadingDegrees is not None:
-                    solution = GroundSpeed(wind).solve(values[1], airHeadingDegrees)
-                elif targetTrackDegrees is not None:
-                    solution = GroundSpeed(wind).solveForTrack(values[1], targetTrackDegrees)
-                if solution is not None:
-                    distance = solution.groundSpeedMetersPerSecond * effective_dt
-                    values[2] = initial[2] + distance
-            if maximumGroundDistanceMeters is not None and distance > maximumGroundDistanceMeters + 1.0e-6:
-                raise RuntimeError("aircraft violated the ground-distance step bound")
+            if target_speed is not None:
+                if self.isDescent() or self.isApproach() or self.isLanding():
+                    target_cas_knots = self.atmosphere.tas2cas(
+                        tas=target_speed, altitude=altitude,
+                        speed_units="m/s", alt_units="m") * 1.9438444924406
+                    stall_cas_knots = self.computeStallSpeedCasKnots(
+                        bankAngleDegrees, values[5])
+                    if target_cas_knots < stall_cas_knots:
+                        from Home.Guidance.ConstraintsFile import ConstraintUnreachableError
+                        raise ConstraintUnreachableError(
+                            "resolved speed target is below the mass/load-adjusted "
+                            "stall boundary")
+                values[1] = target_speed
+            candidate.pressureAltitudeGeopotentialMeters = geometric_to_geopotential(
+                altitude)
+            # The parent geometry uses the step-start wind solution; preserve that
+            # same solution for endpoint and diagnostic metadata.
+            solution = initial_ground
+            if maximumGroundDistanceMeters is not None and (
+                    distance > maximumGroundDistanceMeters
+                    + self.physics_config.event_tolerance_meters):
+                if _legacyRetryDepth >= self.physics_config.event_max_iterations:
+                    raise RuntimeError(
+                        "legacy ground-distance bound retry did not converge")
+                retry_dt = effective_dt * maximumGroundDistanceMeters / distance
+                retry_dt *= 1.0 - 1.0e-12
+                raise RuntimeError("retry legacy ground-distance boundary")
             endpoint = currentPosition.getWayPointAtDistanceBearing(
                 Name="", DistanceMeters=max(0.0, distance),
                 BearingDegrees=(solution.resultingGroundTrackDegrees if solution is not None
@@ -311,6 +346,13 @@ class BadaAircraft(AircraftConfiguration):
                 setattr(self, key, value)
             if energy_mode is not None:
                 self.energyShareFactor.currentSpeedConfiguration = energy_mode
+            if retry_dt is not None and retry_dt > 0.0:
+                return self._fly_legacy(
+                    elapsedTimeSeconds, retry_dt, distanceStillToFlyMeters,
+                    currentPosition, distanceToLastFixMeters, bankAngleDegrees,
+                    wind, targetTrackDegrees, airHeadingDegrees,
+                    maximumGroundDistanceMeters, boundaryEventId, stepEndEventId,
+                    _legacyRetryDepth + 1)
             raise
 
     def _trajectorySample(self, state, position, effective_dt, termination, events):
@@ -337,6 +379,16 @@ class BadaAircraft(AircraftConfiguration):
             kernelImplementation=getattr(state, "kernelImplementation", None),
             pressureAltitudeGeopotentialMeters=getattr(
                 state, "pressureAltitudeGeopotentialMeters", None
+            ),
+            gravityMetersPerSquareSecond=getattr(
+                state, "gravityMetersPerSquareSecond", None
+            ),
+            loadFactor=getattr(state, "loadFactor", None),
+            flightPathAngleEvaluationDegrees=getattr(
+                state, "flightPathAngleEvaluationDegrees", None
+            ),
+            diagnosticEvaluationPoint=getattr(
+                state, "diagnosticEvaluationPoint", None
             ))
 
     def _corrected_runtime(self, current_mass):
@@ -489,6 +541,9 @@ class BadaAircraft(AircraftConfiguration):
             maximum_ground_distance_m=maximumGroundDistanceMeters)
         final = result.final_state.numeric
         evaluation = evaluate_phase_derivative(final, result.final_state.mode, context)
+        evaluation_gravity = evaluation.gravity_mps2
+        lift_gravity = evaluation_gravity if evaluation_gravity is not None else 9.80665
+        evaluation_flight_path_angle = 0.0
         distance = final.distance - initial.numeric.distance
         if (maximumGroundDistanceMeters is not None
                 and distance > maximumGroundDistanceMeters + self.physics_config.event_tolerance_meters):
@@ -534,7 +589,9 @@ class BadaAircraft(AircraftConfiguration):
                 elapsedTimeSeconds + result.effective_dt, final.tas, final.altitude,
                 final.distance, remaining, final.mass, flight_path_angle,
                 evaluation.forces.thrust_newtons, evaluation.forces.drag_newtons,
-                final.mass * 9.80665 / max(math.cos(math.radians(bankAngleDegrees)), 1e-9),
+                final.mass * lift_gravity
+                * math.cos(math.radians(evaluation_flight_path_angle))
+                / max(math.cos(math.radians(bankAngleDegrees)), 1e-9),
                 aircraft_ended, bankAngleDegrees=bankAngleDegrees,
                 latitudeDegrees=endpoint.getLatitudeDegrees(),
                 longitudeDegrees=endpoint.getLongitudeDegrees(),
@@ -549,7 +606,16 @@ class BadaAircraft(AircraftConfiguration):
                 kernelImplementation="corrected",
                 pressureAltitudeGeopotentialMeters=(
                     final.pressure_altitude_geopotential_m
-                ))
+                ),
+                gravityMetersPerSquareSecond=evaluation_gravity,
+                loadFactor=(compute_load_factor(
+                    final.mass * evaluation_gravity
+                    * math.cos(math.radians(evaluation_flight_path_angle))
+                    / max(math.cos(math.radians(bankAngleDegrees)), 1e-9),
+                    final.mass, evaluation_gravity)
+                    if evaluation_gravity is not None else None),
+                flightPathAngleEvaluationDegrees=evaluation_flight_path_angle,
+                diagnosticEvaluationPoint="step-end")
             candidate = history[-1]
             self.aircraftMass.currentMassKilograms = final.mass
             self.aircraftCurrentConfiguration = phase_after
@@ -626,7 +692,13 @@ class BadaAircraft(AircraftConfiguration):
                                             trueAirSpeedMetersSecond,
                                             airportFieldElevationAboveSeaLevelMeters,
                                             aircraftMassKilograms)
-        if self.physics_mode != "legacy":
+        if self.physics_mode == "legacy":
+            self.StateVector.aircraftStateHistory[
+                -1
+            ].pressureAltitudeGeopotentialMeters = geometric_to_geopotential(
+                airportFieldElevationAboveSeaLevelMeters
+            )
+        else:
             from Home.Environment.AtmosphereModel import (
                 AtmosphereModel,
                 AtmosphereProfileMode,

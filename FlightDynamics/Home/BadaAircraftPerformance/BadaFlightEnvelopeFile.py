@@ -217,7 +217,8 @@ class FlightEnvelope(AeroDynamics):
                                   dragNewtons                   ,
                                   liftNewtons                   ,
                                   endOfSimulation              ,
-                                  bankAngleDegrees=0.0):
+                                  bankAngleDegrees=0.0,
+                                  **metadata):
 
         self.StateVector.updateAircraftStateVector(elapsedTimeSeconds           ,
                                                    trueAirSpeedMetersPerSecond  ,
@@ -230,7 +231,8 @@ class FlightEnvelope(AeroDynamics):
                                                    dragNewtons                   ,
                                                    liftNewtons                   ,
                                                    endOfSimulation              ,
-                                                   bankAngleDegrees)
+                                                   bankAngleDegrees,
+                                                   **metadata)
 
         calibratedAirSpeedKnots = self.atmosphere.tas2cas(tas = trueAirSpeedMetersPerSecond ,
                                                   altitude = altitudeMeanSeaLevelMeters,

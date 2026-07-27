@@ -38,6 +38,7 @@ from Home.BadaAircraftPerformance.BadaParameterSetFile import BadaParameterSet
 from Home.BadaAircraftPerformance.BadaPhysicsFile import (
     compute_airborne_lift_newtons,
     compute_energy_share_factor,
+    compute_load_factor,
     mass_adjusted_stall_speed,
     meters_per_second_to_feet_per_minute,
 )
@@ -62,6 +63,8 @@ GlideSlopeStart2TouchDownNauticalMiles = 5 # 5 nautical miles from start of glid
 
 
 STANDARD_ISA_TROPOPAUSE_GEOPOTENTIAL_METERS = 11000.0
+LEGACY_SPEED_EPSILON_METERS_PER_SECOND = 1.0e-9
+LEGACY_DISTANCE_TOLERANCE_METERS = 1.0e-6
 
 
 class EnergyShareFactor(object):
@@ -785,9 +788,13 @@ class AircraftConfiguration(FlightEnvelope):
         distanceToApproachFixMeters = currentPosition.getDistanceMetersTo(self.approachWayPoint)
         ''' patch 17th May 2015 '''
         distanceToApproachFixMeters = distanceToLastFixMeters
-        timeToFlySeconds = (distanceToApproachFixMeters) / (trueAirSpeedMetersSecond)
+        if trueAirSpeedMetersSecond <= LEGACY_SPEED_EPSILON_METERS_PER_SECOND:
+            raise ValueError("legacy descent deceleration requires positive TAS")
+        if distanceToApproachFixMeters <= LEGACY_DISTANCE_TOLERANCE_METERS:
+            raise ValueError("legacy descent deceleration requires positive remaining distance")
+        timeToFlySeconds = distanceToApproachFixMeters / trueAirSpeedMetersSecond
         ''' need to substract a threshold here 10.0 m/S to be sure to avoid tangenting '''
-        descentDecelerationMeterPerSquareSeconds = (approachStallSpeedTasMeterPerSeconds - 20.0 - trueAirSpeedMetersSecond) / timeToFlySeconds
+        descentDecelerationMeterPerSquareSeconds = (approachStallSpeedTasMeterPerSeconds - trueAirSpeedMetersSecond) / timeToFlySeconds
         return  descentDecelerationMeterPerSquareSeconds
 
 
@@ -812,9 +819,13 @@ class AircraftConfiguration(FlightEnvelope):
         distanceToTouchDownMeters = currentPosition.getDistanceMetersTo(self.arrivalRunWayTouchDownWayPoint)
         distanceToTouchDownMeters = distanceToLastFixMeters
         ''' patch 17th May 2015 '''
-        timeToFlySeconds = (distanceToTouchDownMeters) / (trueAirSpeedMetersSecond)
+        if trueAirSpeedMetersSecond <= LEGACY_SPEED_EPSILON_METERS_PER_SECOND:
+            raise ValueError("legacy descent deceleration requires positive TAS")
+        if distanceToTouchDownMeters <= LEGACY_DISTANCE_TOLERANCE_METERS:
+            raise ValueError("legacy descent deceleration requires positive remaining distance")
+        timeToFlySeconds = distanceToTouchDownMeters / trueAirSpeedMetersSecond
         ''' need to substract a threshold here 10.0 m/S to be sure to avoid tangenting '''
-        approachDecelerationMeterPerSquareSeconds = (landingStallSpeedTasMeterPerSeconds - 10.0 - trueAirSpeedMetersSecond) / timeToFlySeconds
+        approachDecelerationMeterPerSquareSeconds = (landingStallSpeedTasMeterPerSeconds - trueAirSpeedMetersSecond) / timeToFlySeconds
         if (approachDecelerationMeterPerSquareSeconds > 0.0):
             approachDecelerationMeterPerSquareSeconds = -0.1
         return  approachDecelerationMeterPerSquareSeconds
@@ -840,9 +851,13 @@ class AircraftConfiguration(FlightEnvelope):
         ''' distance from current to touch-down '''
         distanceToTouchDownMeters = currentPosition.getDistanceMetersTo(self.arrivalRunWayTouchDownWayPoint)
         ''' patch 17th May 2015 '''
-        timeToFlySeconds = (distanceToTouchDownMeters) / (trueAirSpeedMetersSecond)
+        if trueAirSpeedMetersSecond <= LEGACY_SPEED_EPSILON_METERS_PER_SECOND:
+            raise ValueError("legacy descent deceleration requires positive TAS")
+        if distanceToTouchDownMeters <= LEGACY_DISTANCE_TOLERANCE_METERS:
+            raise ValueError("legacy descent deceleration requires positive remaining distance")
+        timeToFlySeconds = distanceToTouchDownMeters / trueAirSpeedMetersSecond
         ''' need to substract a threshold here 10.0 m/S to be sure to avoid tangenting '''
-        approachDecelerationMeterPerSquareSeconds = (landingStallSpeedTasMeterPerSeconds - 10.0 - trueAirSpeedMetersSecond) / timeToFlySeconds
+        approachDecelerationMeterPerSquareSeconds = (landingStallSpeedTasMeterPerSeconds - trueAirSpeedMetersSecond) / timeToFlySeconds
         if (approachDecelerationMeterPerSquareSeconds > 0.0):
             approachDecelerationMeterPerSquareSeconds = -0.1
         return  approachDecelerationMeterPerSquareSeconds
@@ -857,7 +872,8 @@ class AircraftConfiguration(FlightEnvelope):
             distanceStillToFlyMeters,
             currentPosition,
             distanceToLastFixMeters,
-            bankAngleDegrees=0.0):
+            bankAngleDegrees=0.0,
+            horizontalGroundSpeedMetersSecond=None):
 
         endOfSimulation = False
         '''
@@ -868,6 +884,8 @@ class AircraftConfiguration(FlightEnvelope):
         trueAirSpeedMetersSecond = self.getCurrentTrueAirSpeedMetersSecond()
         currentDistanceFlownMeters = self.getCurrentDistanceFlownMeters()
         flightPathAngleDegrees = self.getFlightPathAngleDegrees()
+        initialMassForDiagnostics = aircraftMassKilograms
+        initialFlightPathAngleDegrees = flightPathAngleDegrees
 
         thrustNewtons = self.computeThrustNewtons(altitudeMeanSeaLevelMeters * Meter2Feet)
         dragNewtons = self.computeDragNewtons(aircraftMassKilograms,
@@ -879,6 +897,8 @@ class AircraftConfiguration(FlightEnvelope):
         #print self.className + ': elapsed time= {0} seconds ... thrust= {1} newtons ... drag= {2} newtons'.format(elapsedTimeSeconds, thrustNewtons, dragNewtons)
         gravityCenter = self.earth.gravity(self.earth.getRadiusMeters()+altitudeMeanSeaLevelMeters,
                                            math.radians(latitudeDegrees))[0]
+        liftGravityMetersPerSquareSecond = self.earth.gravity(
+            self.earth.getRadiusMeters(), math.radians(latitudeDegrees))[0]
         liftNewtons = self.computeLiftNewtons(
             aircraftMassKilograms,
             altitudeMeanSeaLevelMeters,
@@ -1091,7 +1111,8 @@ class AircraftConfiguration(FlightEnvelope):
             ''' as aircraft configuration is clean , this phase transforms potential energy in kinetic energy to maintain a Mach '''
             ''' energy is negative as thrust lower to drag '''
 
-            ESF = 0.8
+            # Legacy descent is geometry-constrained for compatibility; it does not
+            # claim total-energy closure.
             ''' compute new True Air Speed '''
             aircraftAcceleration = self.computeDescentDecelerationMeterPerSquareSeconds(trueAirSpeedMetersSecond = trueAirSpeedMetersSecond,
                                                                                         currentPosition = currentPosition,
@@ -1100,7 +1121,11 @@ class AircraftConfiguration(FlightEnvelope):
                                                                                         bankAngleDegrees = bankAngleDegrees,
                                                                                         flightPathAngleDegrees = flightPathAngleDegrees)
             trueAirSpeedMetersSecond += aircraftAcceleration * deltaTimeSeconds
-            deltaDistanceMeters = trueAirSpeedMetersSecond * math.cos(math.radians(flightPathAngleDegrees))* deltaTimeSeconds
+            deltaDistanceMeters = (
+                horizontalGroundSpeedMetersSecond * deltaTimeSeconds
+                if horizontalGroundSpeedMetersSecond is not None
+                else trueAirSpeedMetersSecond
+                * math.cos(math.radians(flightPathAngleDegrees)) * deltaTimeSeconds)
             #print 'acceleration= {0:.2f} - speed= {1:.2f} - distance= {2:.2f}'.format(aircraftAcceleration, trueAirSpeedMetersSecond, deltaDistanceMeters)
 
             ''' check altitude versus approach altitude '''
@@ -1113,6 +1138,8 @@ class AircraftConfiguration(FlightEnvelope):
                 ''' patch Robert : 17th May 2015 '''
                 distanceToTargetApproachFixMeters = distanceToLastFixMeters
                 deltaAltitudeToTargetApproachFixMeters = self.approachWayPoint.getAltitudeMeanSeaLevelMeters() - 20.0 - altitudeMeanSeaLevelMeters
+                if distanceToTargetApproachFixMeters <= LEGACY_DISTANCE_TOLERANCE_METERS:
+                    raise ValueError("legacy descent glide slope requires positive remaining distance")
                 approachGlideSlopeDegrees = math.degrees(math.atan(deltaAltitudeToTargetApproachFixMeters / distanceToTargetApproachFixMeters))
                 deltaAltitudeMeters = math.tan(math.radians(approachGlideSlopeDegrees)) * deltaDistanceMeters
 
@@ -1144,7 +1171,11 @@ class AircraftConfiguration(FlightEnvelope):
                                                                                          bankAngleDegrees = bankAngleDegrees,
                                                                                          flightPathAngleDegrees = flightPathAngleDegrees)
             trueAirSpeedMetersSecond += aircraftDeceleration * deltaTimeSeconds
-            deltaDistanceMeters = trueAirSpeedMetersSecond * math.cos(math.radians(flightPathAngleDegrees))* deltaTimeSeconds
+            deltaDistanceMeters = (
+                horizontalGroundSpeedMetersSecond * deltaTimeSeconds
+                if horizontalGroundSpeedMetersSecond is not None
+                else trueAirSpeedMetersSecond
+                * math.cos(math.radians(flightPathAngleDegrees)) * deltaTimeSeconds)
 
             distanceToTargetApproachFixMeters = currentPosition.getDistanceMetersTo(self.approachWayPoint)
             ''' patch 17th May 2015 '''
@@ -1157,6 +1188,8 @@ class AircraftConfiguration(FlightEnvelope):
                 deltaAltitudeMeters = 0.0
                 ROCD = 0.0
             else:
+                if distanceToTargetApproachFixMeters <= LEGACY_DISTANCE_TOLERANCE_METERS:
+                    raise ValueError("legacy approach glide slope requires positive remaining distance")
                 approachGlideSlopeDegrees = math.degrees(math.atan(deltaAltitudeToTargetApproachFixMeters / distanceToTargetApproachFixMeters))
                 deltaAltitudeMeters = math.tan(math.radians(approachGlideSlopeDegrees)) * deltaDistanceMeters
                 ''' compute ROCD '''
@@ -1187,10 +1220,16 @@ class AircraftConfiguration(FlightEnvelope):
                                                                                          bankAngleDegrees = bankAngleDegrees,
                                                                                          flightPathAngleDegrees = flightPathAngleDegrees)
             trueAirSpeedMetersSecond += aircraftDeceleration * deltaTimeSeconds
-            deltaDistanceMeters = trueAirSpeedMetersSecond * math.cos(math.radians(flightPathAngleDegrees))* deltaTimeSeconds
+            deltaDistanceMeters = (
+                horizontalGroundSpeedMetersSecond * deltaTimeSeconds
+                if horizontalGroundSpeedMetersSecond is not None
+                else trueAirSpeedMetersSecond
+                * math.cos(math.radians(flightPathAngleDegrees)) * deltaTimeSeconds)
 
             distanceToRunWayTouchDownMeters = currentPosition.getDistanceMetersTo(self.arrivalRunWayTouchDownWayPoint)
             deltaAltitudeToRunWayTouchDownMeters = self.arrivalRunWayTouchDownWayPoint.getAltitudeMeanSeaLevelMeters() - 10.0 - altitudeMeanSeaLevelMeters
+            if distanceToRunWayTouchDownMeters <= LEGACY_DISTANCE_TOLERANCE_METERS:
+                raise ValueError("legacy landing glide slope requires positive remaining distance")
             approachGlideSlopeDegrees = math.degrees(math.atan(deltaAltitudeToRunWayTouchDownMeters / distanceToRunWayTouchDownMeters))
             deltaAltitudeMeters = math.tan(math.radians(approachGlideSlopeDegrees)) * deltaDistanceMeters
 
@@ -1230,6 +1269,18 @@ class AircraftConfiguration(FlightEnvelope):
         else:
             raise ValueError('not yet implemented')
 
+        if (self.isDescent() or self.isApproach() or self.isLanding()):
+            candidateCasKnots = self.atmosphere.tas2cas(
+                tas=trueAirSpeedMetersSecond, altitude=altitudeMeanSeaLevelMeters,
+                speed_units='m/s', alt_units='m') * MeterSecond2Knots
+            stallCasKnots = self.computeStallSpeedCasKnots(
+                bankAngleDegrees, flightPathAngleDegrees)
+            if candidateCasKnots < stallCasKnots:
+                raise ValueError(
+                    "legacy airborne step would commit CAS below the "
+                    f"mass/load-adjusted stall boundary ({candidateCasKnots:.6f} < "
+                    f"{stallCasKnots:.6f} knots)")
+
         ''' aircraft mass decreases according to fuel flow '''
         if self.isCruise():
             fuelFlowPhase = 'cruise'
@@ -1267,7 +1318,15 @@ class AircraftConfiguration(FlightEnvelope):
             trueAirSpeedMetersSecond, altitudeMeanSeaLevelMeters,
             currentDistanceFlownMeters, distanceStillToFlyMeters,
             aircraftMassKilograms, flightPathAngleDegrees, thrustNewtons,
-            dragNewtons, liftNewtons, endOfSimulation, bankAngleDegrees)
+            dragNewtons, liftNewtons, endOfSimulation, bankAngleDegrees,
+            pressureAltitudeGeopotentialMeters=geometric_to_geopotential(
+                altitudeMeanSeaLevelMeters),
+            gravityMetersPerSquareSecond=liftGravityMetersPerSquareSecond,
+            loadFactor=compute_load_factor(
+                liftNewtons, initialMassForDiagnostics,
+                liftGravityMetersPerSquareSecond),
+            flightPathAngleEvaluationDegrees=initialFlightPathAngleDegrees,
+            diagnosticEvaluationPoint="step-start")
         endOfSimulation = endOfSimulation or envelopeTermination
 
         ''' return delta distance and altitude changes '''

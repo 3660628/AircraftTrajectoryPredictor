@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | 默认 CLI 模式 | 是 | 否；通过 `--physics-mode corrected` 或场景配置选择。 |
 | 主要 BADA 输入 | `SYNONYM.NEW` 与 OPF | OPF 与 APF；依赖低空规则时还要求版本匹配的 GPF。 |
-| 数值路径 | 既有航段推进 | 独立大气、力/能量、midpoint/RK2 与事件协调。 |
+| 数值路径 | 既有航段推进；下降/进近/着陆属于几何约束的兼容模型，不声称总能量闭合。 | 独立大气、力/能量、midpoint/RK2 与事件协调。 |
 | 大气 | 仅支持固定标准 ISA（`ΔISA = 0 K`、海平面压力 `101325 Pa`）；不支持的 legacy/hybrid 请求会明确失败。 | 使用可配置大气契约；继续支持非标准大气。 |
 | 证据 | 具有已知物理限制的传统主路径 | 最强证据限于 Jet、clean、高空 Mach cruise；完整阶段为 experimental-supported。 |
 | 回退 | 不适用 | 不静默回退；民航 replay 禁止 hybrid。 |
@@ -39,6 +39,8 @@ Corrected 在能力契约允许时可以表示地面滑跑、起飞、爬升、�
 ## 低空 GPF 边界
 
 当前本地 runtime-authority 集合尚不能证明存在版本匹配的 BADA 3.8.1 `BADA.GPF` 规则。依赖 CVmin、速度增量或 Hmax 的请求因此以 `BADA_GPF_RULES_UNAVAILABLE` 失败。OPF、APF、BADA 4 或 BADA 3.16 不能替代该契约。仓库采用的 50 ft 阶段切换和 2,000/3,000 ft 配置切换属于 operational policy，不是从 BADA 3.8.1 GPF 解析的阈值。
+
+Legacy 进近/着陆速度目标只把质量/载荷修正后的失速 CAS 作为硬包线下界；它不补入无权威依据的 GPF increment，也不构成认证或 nominal low-altitude BADA 声明。
 
 带 `source_role=synthetic-fixture` 与显式 `ruleset_id` 的合成 `target_cas_knots` 可测试算法，但只建立项目回归，不能支持 nominal low-altitude BADA 准确性。
 

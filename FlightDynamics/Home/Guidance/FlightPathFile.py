@@ -193,7 +193,7 @@ class FlightPath(FlightPlan):
                              distanceToLastFixMeters = distanceToLastFixMeters)
         self.finalRoute.addGraph(turnLeg)
 
-        if (endOfSimulation == False):
+        if (not endOfSimulation):
             print(' ==================== end of turn leg  ==================== ')
 
             endOfTurnLegWayPoint = self.finalRoute.getLastVertex().getWeight()
@@ -276,7 +276,7 @@ class FlightPath(FlightPlan):
         self.flightListIndex = 0
         ''' loop over the fix list '''
         endOfSimulation = False
-        while (endOfSimulation == False) and (self.flightListIndex < len(self.fixList)):
+        while (not endOfSimulation) and (self.flightListIndex < len(self.fixList)):
             #print  self.className + ': initial heading degrees= ' + str(initialHeadingDegrees) + ' degrees'
 
             ''' get the next fix '''
@@ -495,6 +495,10 @@ class FlightPath(FlightPlan):
             self.finalRoute.addGraph(descentGlideSlope)
             if endOfSimulation and not self.aircraft.isArrivalGroundRun():
                 return False, "aircraft-terminated-during-glide-slope"
+            if not self.aircraft.isArrivalGroundRun():
+                from Home.exceptions import SimulationIncompleteError
+                raise SimulationIncompleteError(
+                    "arrival ground run cannot begin while aircraft remains airborne")
             endOfDescentGlideSlope = self.finalRoute.getLastVertex().getWeight()
 
             #print '================= add arrival ground run ================'
@@ -593,7 +597,7 @@ class FlightPath(FlightPlan):
                 continue
             observation = {
                 'altitudeMeters': sample.altitudeMeters,
-                'pressureAltitudeMeters': sample.altitudeMeters,
+                'pressureAltitudeMeters': sample.pressureAltitudeGeopotentialMeters,
             }
             if sample.trueAirSpeedMetersPerSecond is not None:
                 observation['speedKnots'] = sample.trueAirSpeedMetersPerSecond * 1.94384449

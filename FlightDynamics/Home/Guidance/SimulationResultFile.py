@@ -37,6 +37,10 @@ class TrajectorySample:
     stateSequenceNumber: int | None = None
     kernelImplementation: str | None = None
     pressureAltitudeGeopotentialMeters: float | None = None
+    gravityMetersPerSquareSecond: float | None = None
+    loadFactor: float | None = None
+    flightPathAngleEvaluationDegrees: float | None = None
+    diagnosticEvaluationPoint: str | None = None
 
     def __post_init__(self) -> None:
         if not self.sampleId:

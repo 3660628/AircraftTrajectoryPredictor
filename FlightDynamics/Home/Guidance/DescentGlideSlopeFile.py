@@ -26,24 +26,20 @@ Created on November 24, 2014
 start in aircraft approach configuration and end when aircraft speed reaches landing speed
 
 '''
-import time
 import math
-
-from Home.Environment.GroundSpeedWind import StillAirWindField
+import time
 import unittest
 
-from Home.Environment.RunWaysDatabaseFile import RunWayDataBase, RunWay
-from Home.Environment.AirportDatabaseFile import AirportsDatabase
-
-from Home.Environment.Atmosphere import Atmosphere
-from Home.Environment.Earth import Earth
-
-from Home.Guidance.GraphFile import Graph
-
-from Home.Guidance.WayPointFile import WayPoint, Airport
 from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BadaAircraftDatabase
 from Home.BadaAircraftPerformance.BadaAircraftFile import BadaAircraft
-
+from Home.Environment.AirportDatabaseFile import AirportsDatabase
+from Home.Environment.Atmosphere import Atmosphere
+from Home.Environment.Earth import Earth
+from Home.Environment.GroundSpeedWind import StillAirWindField
+from Home.Environment.RunWaysDatabaseFile import RunWay, RunWayDataBase
+from Home.exceptions import SimulationIncompleteError
+from Home.Guidance.GraphFile import Graph
+from Home.Guidance.WayPointFile import Airport, WayPoint
 
 NauticalMiles2Meters = 1852. # meters
 Meter2NauticalMiles = 0.000539956803
@@ -139,7 +135,7 @@ class DescentGlideSlope(Graph):
         endOfSimulation = False
         newIntermediatePoint = None
 
-        while ( (endOfSimulation == False) and
+        while ( (not endOfSimulation) and
                (aircraftAltitudeMeanSeaLevelMeters >= fieldElevationAboveSeaLevelMeters) and
                not( self.aircraft.isArrivalGroundRun()) ):
             ''' initial way point '''
@@ -150,6 +146,15 @@ class DescentGlideSlope(Graph):
             self.bearingDegrees = intermediateWayPoint.getBearingDegreesTo(self.runWayTouchDownPoint)
             #print self.className + ': bearing to touch down= {0:.2f} degrees'.format(self.bearingDegrees)
 
+            maximumGroundDistanceMeters = min(
+                max(0.0, distanceStillToFlyMeters),
+                max(0.0, distanceToLastFixMeters))
+            if maximumGroundDistanceMeters <= 1.0e-6:
+                if self.aircraft.isArrivalGroundRun():
+                    break
+                raise SimulationIncompleteError(
+                    "descent glide-slope distance budget exhausted while aircraft "
+                    "remains airborne")
             ''' aircraft fly '''
             endOfSimulation, deltaDistanceMeters , aircraftAltitudeMeanSeaLevelMeters = self.aircraft.fly(
                                                                     elapsedTimeSeconds = elapsedTimeSeconds,
@@ -162,10 +167,14 @@ class DescentGlideSlope(Graph):
                                                                         intermediateWayPoint.getLatitudeDegrees(),
                                                                         intermediateWayPoint.getLongitudeDegrees(),
                                                                         elapsedTimeSeconds),
-                                                                    targetTrackDegrees = self.bearingDegrees)
+                                                                    targetTrackDegrees = self.bearingDegrees,
+                                                                    maximumGroundDistanceMeters=maximumGroundDistanceMeters,
+                                                                    boundaryEventId="guidance.glide-slope-distance-boundary")
             flownDistanceMeters += deltaDistanceMeters
-            distanceStillToFlyMeters -= deltaDistanceMeters
-            distanceToLastFixMeters -= deltaDistanceMeters
+            distanceStillToFlyMeters = max(
+                0.0, distanceStillToFlyMeters - deltaDistanceMeters)
+            distanceToLastFixMeters = max(
+                0.0, distanceToLastFixMeters - deltaDistanceMeters)
             ''' update aircraft state vector '''
             elapsedTimeSeconds += getattr(self.aircraft, "lastFlyDeltaTimeSeconds", deltaTimeSeconds)
 
@@ -188,7 +197,7 @@ class DescentGlideSlope(Graph):
             index += 1
         ''' set the name of the last point '''
         Name = 'slope-pt-{0}-{1:.2f}-Nm'.format(index, flownDistanceMeters*Meter2NauticalMiles)
-        if not(newIntermediatePoint is None):
+        if newIntermediatePoint is not None:
             newIntermediatePoint.setName(Name = Name)
         return endOfSimulation
 
@@ -283,7 +292,7 @@ class Test_DescentGlideSlope(unittest.TestCase):
                                         earth = earth)
                 aircraft.dump()
 
-        assert not (aircraft is None)
+        assert aircraft is not None
         print('==================== runways database ==================== '+ time.strftime("%c"))
         runWaysDatabase = RunWayDataBase()
         assert runWaysDatabase.read()
@@ -303,8 +312,6 @@ class Test_DescentGlideSlope(unittest.TestCase):
                                                    aircraft = aircraft,
                                                    arrivalAirport = MarseilleMarignane )
 
-        initialWayPoint = WayPoint(Name = 'startOfDescentGlideSlope',
-                                   )
         print("=========== DescentGlideSlope build the glide slope  =========== " + time.strftime("%c"))
     #     threeDegreesGlideSlope.buildGlideSlope(deltaTimeSeconds = 0.1,
     #                         elapsedTimeSeconds = 0.0,

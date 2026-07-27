@@ -151,3 +151,81 @@ def test_level_datums_are_explicit():
     _, msl, _ = analyseConstraint(1, "A080")
     assert flight_level.datum == "pressure"
     assert msl.datum == "msl"
+
+
+def _glide_for_budget_test(aircraft):
+    from Home.Guidance.DescentGlideSlopeFile import DescentGlideSlope
+
+    glide = object.__new__(DescentGlideSlope)
+    glide.aircraft = aircraft
+    glide.arrivalAirport = type("Airport", (), {
+        "getFieldElevationAboveSeaLevelMeters": lambda self: 0.0})()
+    glide.runWayTouchDownPoint = WayPoint("TD", 0.0, 1.0, 0.0)
+    glide.bearingDegrees = 90.0
+    glide.windField = ConstantWindField(Wind())
+    return glide
+
+
+def test_glide_slope_zero_budget_fails_closed_while_airborne():
+    from Home.exceptions import SimulationIncompleteError
+
+    aircraft = type("Aircraft", (), {
+        "getCurrentAltitudeSeaLevelMeters": lambda self: 1000.0,
+        "isArrivalGroundRun": lambda self: False,
+    })()
+    glide = _glide_for_budget_test(aircraft)
+    with pytest.raises(SimulationIncompleteError, match="budget exhausted.*airborne"):
+        glide.buildGlideSlope(1.0, 0.0, WayPoint("P", 0.0, 0.0, 1000.0),
+                              0.0, 0.0, 0.0)
+
+
+def test_glide_slope_zero_budget_completes_only_on_ground_run():
+    aircraft = type("Aircraft", (), {
+        "getCurrentAltitudeSeaLevelMeters": lambda self: 0.0,
+        "isArrivalGroundRun": lambda self: True,
+    })()
+    glide = _glide_for_budget_test(aircraft)
+    assert glide.buildGlideSlope(
+        1.0, 0.0, WayPoint("P", 0.0, 0.0, 0.0), 0.0, 0.0, 0.0) is False
+
+
+def test_flight_path_refuses_ground_run_while_airborne(monkeypatch):
+    from Home.exceptions import SimulationIncompleteError
+    from Home.Guidance.FlightPathFile import FlightPath
+
+    point = WayPoint("P", 0.0, 0.0, 1000.0)
+    point.setElapsedTimeSeconds(0.0)
+    vertex = type("Vertex", (), {"getWeight": lambda self: point})()
+    route = type("Route", (), {
+        "getLastVertex": lambda self: vertex,
+        "getLengthMeters": lambda self: 0.0,
+        "addGraph": lambda self, graph: None,
+    })()
+    aircraft = type("Aircraft", (), {
+        "isArrivalGroundRun": lambda self: False,
+    })()
+    flight = object.__new__(FlightPath)
+    flight.finalRoute = route
+    flight.aircraft = aircraft
+    flight.arrivalRunway = type("Runway", (), {
+        "getTrueHeadingDegrees": lambda self: 90.0})()
+    flight.arrivalAirport = object()
+    flight.touchDownWayPoint = WayPoint("TD", 0.0, 0.01, 0.0)
+    flight.windField = ConstantWindField(Wind())
+    flight.flightLengthMeters = 1000.0
+    flight.flightListIndex = 0
+    flight.deltaTimeSeconds = 1.0
+    flight.isDomestic = lambda: True
+    flight.isInBound = lambda: False
+    flight.computeDistanceToLastFixMeters = lambda **_kwargs: 1000.0
+
+    class Turn:
+        def __init__(self, **_kwargs): pass
+        def buildTurnLeg(self, **_kwargs): return False
+    class Glide:
+        def __init__(self, **_kwargs): pass
+        def buildGlideSlope(self, **_kwargs): return False
+    monkeypatch.setattr("Home.Guidance.FlightPathFile.TurnLeg", Turn)
+    monkeypatch.setattr("Home.Guidance.FlightPathFile.DescentGlideSlope", Glide)
+    with pytest.raises(SimulationIncompleteError, match="ground run.*airborne"):
+        flight.buildArrivalPhase(90.0)

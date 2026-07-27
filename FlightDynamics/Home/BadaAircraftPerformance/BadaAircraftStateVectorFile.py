@@ -66,6 +66,12 @@ class AircraftStateSample(dict):
         self.pressureAltitudeGeopotentialMeters = metadata.get(
             "pressureAltitudeGeopotentialMeters"
         )
+        self.gravityMetersPerSquareSecond = metadata.get("gravityMetersPerSquareSecond")
+        self.loadFactor = metadata.get("loadFactor")
+        self.flightPathAngleEvaluationDegrees = metadata.get(
+            "flightPathAngleEvaluationDegrees"
+        )
+        self.diagnosticEvaluationPoint = metadata.get("diagnosticEvaluationPoint")
         super().__init__({self.elapsedTimeSeconds: self._values})
 
     @staticmethod
@@ -290,7 +296,9 @@ class StateVector(object):
                 thrustNewtons = valueList[6]
                 dragNewtons = valueList[7]
                 liftNewtons = valueList[8]
-                loadFactor = compute_load_factor(liftNewtons, aircraftMassKilograms)
+                loadFactor = getattr(stateVectorHistory, "loadFactor", None)
+                if loadFactor is None:
+                    loadFactor = compute_load_factor(liftNewtons, aircraftMassKilograms)
 
                 calibratedAirSpeedMetersSecond = self.atmosphere.tas2cas(tas = trueAirSpeedMetersSecond,
                                                   altitude = altitudeMeanSeaLevelMeters,
