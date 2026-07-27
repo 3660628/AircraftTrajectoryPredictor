@@ -1,31 +1,37 @@
-# UAS SixDOF 研究核心
+# UAS Six-Degree-of-Freedom Research Model
 
-> 用途：概述六自由度模型的运行契约和能力边界。适用对象：UAS 仿真使用者、模型开发者和验证人员。
+[English](UAS_SIX_DOF.md) | [简体中文](UAS_SIX_DOF.zh-CN.md)
 
-`Home.UAS.SixDOF` 与民航 `BadaAircraftPerformance` 隔离。`point_mass_v1` 与 `six_dof_v1` 都是现有可选动力学；平台由 [UAS_PLATFORMS.md](UAS_PLATFORMS.md) 中的 registry 选择。
+> Scope: runtime contract, physical assumptions, numerical method, and validation limits of `Home.UAS.SixDOF`.
 
-## Frames 与状态
+The UAS implementation is isolated from civil `BadaAircraftPerformance`. Both `point_mass_v1` and `six_dof_v1` are selectable dynamics; the platform registry selects the implementation and parameter artifacts.
 
-所有量使用 SI。位置与地速使用本地 ENU；机体系向量、力矩、角速率和作用点使用 FRD。四元数采用 Hamilton `wxyz`，主动把 body FRD 旋转到 ENU，并在接受的步后归一化。
+## Frames and state
 
-`six_dof_state_v1` 状态包含时间、ENU 位置/地速、姿态四元数、FRD 角速率、执行器、转子电气状态以及电池 charge/RC/temperature。机器契约以 `Home.UAS.SixDOF.types` 为准。
+All quantities use SI units. Position and ground velocity use local ENU. Body vectors, forces, moments, angular rates, and application points use FRD. Hamilton `wxyz` quaternions actively rotate body-FRD vectors into ENU and are normalized after each accepted step. The authoritative immutable state types are in [`Home.UAS.SixDOF.types`](../FlightDynamics/Home/UAS/SixDOF/types.py).
 
-## 积分与调度
+The `six_dof_state_v1` state includes time, ENU position and ground velocity, attitude, FRD angular rate, actuator states, rotor electrical states, and battery charge, RC, and temperature states.
 
-固定步长 RK4 在每个 stage 重新计算导数，并用一致权重积累诊断。多速率调度器以整数 tick 运行 mission、guidance、position、attitude、sensor、estimator 和 output 通道，使用 sample-and-hold。默认频率由 `RateConfig` 与解析后的平台参数决定，不在 Markdown 固定复制。
+## Equations and assumptions
 
-随机传感器由 `(run_seed, sensor_id, sample_index)` 派生。环境、gust 和控制状态采用 checkpoint/commit/rollback 语义；只有接受的 tick 才提交状态。
+The rigid body uses Newton-Euler translation and rotation. The implementation assumes a rigid vehicle, parameterized mass and inertia, a local Cartesian frame, and model-specific aerodynamic and propulsion maps. It does not model structural flexibility, damage, rotor wake interaction at CFD fidelity, electromagnetic effects, or certification-grade sensor and actuator behavior unless an explicit component implements them.
 
-## Electric plant 与环境
+`ElectricQuadrotorSystem` couples the environment, local inflow, Thevenin battery, ESC, DC motor, CT/CQ maps, rigid-body loads, and electrical/thermal states at each RK4 stage. Ground effect is experimental and disabled by default; enabling it requires an explicit rotor radius and valid `h/R` envelope. Research fixed-wing and quadrotor parameter sets are synthetic baselines, not manufacturer-validated aircraft models.
 
-`ElectricQuadrotorSystem` 在每个 RK4 stage 联立环境、局部入流、Thevenin 电池、ESC、直流电机、CT/CQ 映射、刚体载荷与热/电荷状态。诊断包含请求/交付功率、电流、电压、转子 RPM/推力/扭矩、包线和能量闭合。
+## Integration and scheduling
 
-环境快照包含风、密度、压力、温度、地形和冻结 gust。平均风只进入一次；gust 单独叠加。地效是默认关闭的实验组件，需显式半径和 `h/R` 包线。
+The model uses fixed-step RK4 and recomputes derivatives at all four stages. Diagnostics are accumulated with RK4-consistent weights. An integer-tick multi-rate scheduler runs mission, guidance, position, attitude, sensor, estimator, and output channels with sample-and-hold behavior. Runtime rates come from `RateConfig` and resolved platform parameters.
 
-## 输出与门禁
+Random sensor streams derive from `(run_seed, sensor_id, sample_index)`. Scheduler, mission, controller, estimator, sensors, and wind use checkpoint/commit/rollback semantics; rejected ticks do not advance their accepted state.
 
-运行结果包含低频 canonical trajectory 与高频 full-state；Web 通过 `/api/v2/simulations/{id}/full-state` 分页显示，并提供 JSONL 下载。因此“无 Web UI”已经过时。
+## Environment and outputs
 
-典型 typed gates 包括非有限状态、连续电池限制、propeller map 越界、碰撞/事件定位、参数缺失与平台 capability。Crazyflie 电气 plant 缺校准 overlay 时 fail closed，不代入合成默认值。
+An environment snapshot supplies wind, density, pressure, temperature, terrain, and frozen gust. Mean wind is applied once and gust is added separately. Low-frequency canonical trajectories and high-frequency full state are distinct outputs. The web API exposes paginated full state at `/api/v2/simulations/{id}/full-state` and supports JSONL download.
 
-研究固定翼和四旋翼参数是合成基线，不代表具体制造商产品。验证等级见 [VALIDATION.md](VALIDATION.md)，低空环境见 [LOW_ALTITUDE_ENVIRONMENT.md](LOW_ALTITUDE_ENVIRONMENT.md)。
+Typed gates cover non-finite states, continuous battery limits, propeller-map bounds, collision/event location, missing parameters, and platform capability. A gate demonstrates enforcement of a declared contract; it does not prove that its threshold or underlying physics is correct for a real vehicle.
+
+## V&V limitations
+
+Verification should cover equations, invariants, convergence, determinism, event handling, and artifact identity. Validation requires independent observations with uncertainty and domain coverage. Calibration uses observations to estimate parameters and therefore cannot serve as independent validation on the same split. For Crazyflie, missing calibrated electrical-plant values cause a fail-closed result, and bundled evidence remains insufficient for reality-accuracy claims.
+
+See [UAS Platforms](UAS_PLATFORMS.md), [UAS Calibration](UAS_CALIBRATION.md), [Low-Altitude Environment](LOW_ALTITUDE_ENVIRONMENT.md), and [Validation](VALIDATION.md).

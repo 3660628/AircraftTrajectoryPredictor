@@ -1,10 +1,10 @@
-# ATP Web 开发
+# ATP Web Development
 
-> 用途：说明 React 前端的安装、后端联调、API 分工、测试与静态构建。适用对象：Web 开发者和本地集成人员。
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-前端使用 Vite、React 和 TypeScript。当前 Vite 工具链要求 Node `^20.19.0 || >=22.12.0`；依赖锁定以 `package-lock.json` 为准。具体约束以已锁定 Vite 包的 `engines.node` 为权威。
+The frontend uses Vite, React, and TypeScript. The locked Vite toolchain requires Node `^20.19.0 || >=22.12.0`; `package-lock.json` defines dependency resolution, and the installed Vite package's `engines.node` field is authoritative for the exact runtime constraint.
 
-## 安装与开发
+## Install and run
 
 ```bash
 cd web
@@ -12,29 +12,29 @@ npm ci
 npm run dev
 ```
 
-另开终端启动回环后端：
+Start the loopback backend in a separate terminal:
 
 ```bash
 python -m pip install -e ".[web]"
 aircraft-trajectory-web --host 127.0.0.1 --port 8000
 ```
 
-复制 `.env.example` 后可配置：
+The following variables may be set in a local copy of `.env.example`:
 
-- `VITE_API_BASE_URL`：默认 `/api/v1`
-- `VITE_API_V2_BASE_URL`：默认 `/api/v2`
-- `VITE_MAP_STYLE_URL`：可选 MapLibre style JSON；其 source 可使用 `pmtiles://...`
+- `VITE_API_BASE_URL`: defaults to `/api/v1`.
+- `VITE_API_V2_BASE_URL`: defaults to `/api/v2`.
+- `VITE_MAP_STYLE_URL`: optional MapLibre style JSON; its sources may use `pmtiles://...` URLs.
 
-启动器通过 URL fragment 传递进程内 token，前端移除 fragment 并保存到当前标签页 `sessionStorage`。不要把 token 写入 `.env`、日志或构建产物。
+The launcher passes an in-process token in the URL fragment. The frontend removes the fragment and stores the token in the current tab's `sessionStorage`. Tokens must not be written to `.env`, logs, or build artifacts.
 
-## API 职责
+## API boundaries
 
-- `/api/v1`：产品工作流，包括 config、catalog、route、simulation、history、batch、artifact 和 comparisons。
-- `/api/v2`：研究工作台，包括 data selection、model/platform cards、run manifest、V&V、SixDOF full-state 与 canonical downloads。
+- `/api/v1`: product workflow for configuration, catalogs, routes, simulations, history, batches, artifacts, and comparisons.
+- `/api/v2`: research workbench for data selection, model and platform cards, run manifests, V&V, SixDOF full state, and canonical downloads.
 
-OpenAPI 文档位于 `/api/v1/docs`。除 v1 health/config 的只读请求外，API 需要 `X-ATP-Session-Token`。
+OpenAPI documentation is served at `/api/v1/docs`. Except for read-only v1 health and configuration requests, API calls require `X-ATP-Session-Token`.
 
-## 测试与构建
+## Test and build
 
 ```bash
 npm test
@@ -43,10 +43,10 @@ npm run build
 npm run test:e2e
 ```
 
-`npm run build` 按 `vite.config.ts` 直接生成 Python 包内的 `FlightDynamics/Home/static/`，并清空后重建该目录。`web/dist/` 不是当前构建目标；不要手工维护任何生成副本。提交前应同时验证后端 API 与前端测试。
+`npm run build` follows `vite.config.ts`, clears and rebuilds `FlightDynamics/Home/static/`, and does not target `web/dist/`. Generated copies must not be maintained manually. Backend API and frontend checks should both pass before release.
 
-MapLibre、PMTiles 与 ECharts 通过动态 import 分块。未配置地图 style 时仍显示离线经纬网和轨迹。
+MapLibre, PMTiles, and ECharts are split through dynamic imports. Without a configured map style, the interface retains an offline latitude/longitude grid and trajectory display.
 
-## Demo 边界
+## Deployment and evidence limits
 
-Demo 数据只用于界面展示和开发，不建立 API 成功、模型正确或现实准确证据。真实 API 请求失败时，产品流程不得用 demo job 掩盖错误。Web 仅支持本机单用户研究工作流，不提供公网认证、TLS、多租户隔离或安全关键部署保证。
+Demo data supports interface development only. It does not establish API success, model correctness, or real-world accuracy, and a failed real API request must not be replaced with a demo job. The Web application is limited to a local, single-user research workflow and does not provide public-network authentication, TLS, multi-tenant isolation, or safety-critical deployment guarantees.

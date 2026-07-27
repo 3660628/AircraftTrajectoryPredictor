@@ -1,7 +1,17 @@
-# UAS 数据卡兼容索引
+# UAS Data Card Index
 
-> 用途：保留旧数据卡文档入口并指向权威契约。适用对象：沿用旧链接的数据使用者。
+[English](UAS_DATA_CARD.md) | [简体中文](UAS_DATA_CARD.zh-CN.md)
 
-校准数据、split、lineage、overlay、observational 与 trusted replay 的说明统一见 [UAS_CALIBRATION.md](UAS_CALIBRATION.md)。平台与 cards 的关系见 [UAS_PLATFORMS.md](UAS_PLATFORMS.md)。
+> Scope: stable documentation entry point for the authoritative UAS data card.
 
-机器数据卡是 [`uas.data-card.json`](../FlightDynamics/Home/UAS/Platforms/data/uas.data-card.json)，schema 位于 [`FlightDynamics/Home/UAS/Platforms/schema`](../FlightDynamics/Home/UAS/Platforms/schema)。也可通过 `/api/v2/cards/data/uas` 读取。机器 card 与 schema 是 claims、limitations 和 digest 的权威来源；本文不维护第二份事实副本。
+The machine-readable card is [`uas.data-card.json`](../FlightDynamics/Home/UAS/Platforms/data/uas.data-card.json), validated by [`data-card-v1.schema.json`](../FlightDynamics/Home/UAS/Platforms/schema/data-card-v1.schema.json). It is also exposed at `/api/v2/cards/data/uas`. The JSON card and schema are authoritative for claims, limitations, and digests; this page does not duplicate mutable claim values.
+
+The bundled dataset consists of redistributable platform parameter artifacts. Catalog metadata and public specifications are not observational evidence. The repository bundles no dataset that establishes physical reality accuracy.
+
+Interpret evidence labels as follows:
+
+- `synthetic`: generated fixtures or research baselines; suitable for software and numerical checks only;
+- `observational`: measured records with auditable provenance and domain identity;
+- `calibrated`: parameters fitted to an identified observational split; not independent validation.
+
+A Crazyflie observational claim requires direct, independent release holdouts covering motor/propeller, battery, and at least two flight groups. Other-platform component references and synthetic fixtures cannot satisfy that requirement. See [UAS Calibration](UAS_CALIBRATION.md) for split and replay controls and [UAS Platforms](UAS_PLATFORMS.md) for card-to-platform relationships.

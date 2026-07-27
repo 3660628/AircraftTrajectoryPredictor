@@ -1,21 +1,25 @@
-# 环境数据来源与许可
+# Environment Data Sources and Licenses
 
-> 用途：作为随包环境数据的合规权威说明。适用对象：使用、修改或再分发导航数据的人员。
+[English](DATA_LICENSE.md) | [简体中文](DATA_LICENSE.zh-CN.md)
 
-## 随包数据
+> Scope: authoritative compliance notice for navigation data distributed in this package.
 
-- `Airports.csv`：历史 OpenFlights airport database。OpenFlights 按 Open Database License（ODbL）发布；署名与条款见 <https://openflights.org/data.php>。
-- `RunWays.csv`：OurAirports `runways.csv` 的本地副本。
-- `WayPoints.csv`：文件名沿用历史命名，内容来源于 OurAirports `navaids.csv`。
+## Bundled files
 
-OurAirports 将其下载数据声明为 public domain；来源与说明见 <https://ourairports.com/data/>。
+- `Airports.csv` is a historical copy of the OpenFlights airport database. OpenFlights publishes the database under the Open Database License (ODbL); attribution and terms are available at <https://openflights.org/data.php>.
+- `RunWays.csv` is a local copy derived from OurAirports `runways.csv`.
+- `WayPoints.csv` retains a historical filename and contains data derived from OurAirports `navaids.csv`.
 
-## 外部补充
+OurAirports states that its downloadable data are public domain. Source information and current terms are available at <https://ourairports.com/data/>. Users who redistribute a database or a derived database must evaluate and preserve all applicable attribution, notice, and database-right obligations, including the ODbL obligations that apply to the OpenFlights-derived file.
 
-项目不再分发第三方 route-fix supplement。调用者可在拥有适当许可时，通过 `WayPointsDatabase(..., supplemental_path=...)` 注入兼容 CSV。外部 BADA、天气、地形、障碍物和空域数据适用各自许可，不因接入本项目而改变。
+## External data
 
-## 使用限制
+The project does not distribute a third-party route-fix supplement. A caller with appropriate rights may inject a compatible CSV through `WayPointsDatabase(..., supplemental_path=...)`. External BADA, weather, terrain, obstacle, airspace, and observational UAS data retain their original licenses. Loading, normalizing, calibrating against, or referencing them from this software does not grant redistribution rights or change their terms.
 
-这些数据只用于软件测试、研究和轨迹示例。它们不是认证航空信息，不保证完整、及时或适合真实导航。再分发时必须保留适用的署名、许可和数据库权利说明。
+Do not commit licensed or access-controlled datasets merely because a local test can read them. Keep raw assets outside distributable package paths, record source and version, and include license metadata in dataset descriptors and run manifests where supported.
 
-外部数据的获取与隔离规则见 [`docs/EXTERNAL_DATA.md`](../../../docs/EXTERNAL_DATA.md)。
+## Fitness and evidence limits
+
+Bundled navigation files support software tests, research, and trajectory examples. They are not certified aeronautical information and carry no guarantee of completeness, currency, positional accuracy, or fitness for operational navigation. A parser pass or successful route calculation verifies software behavior only; it does not validate the physical or operational truth of the records.
+
+See [`docs/EXTERNAL_DATA.md`](../../../docs/EXTERNAL_DATA.md) for acquisition, storage, and isolation rules.

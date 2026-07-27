@@ -1,7 +1,13 @@
-# UAS 模型卡兼容索引
+# UAS Model Card Index
 
-> 用途：保留旧文档入口并指向模型卡权威来源。适用对象：沿用旧链接的读者。
+[English](UAS_MODEL_CARD.md) | [简体中文](UAS_MODEL_CARD.zh-CN.md)
 
-UAS 模型范围、平台关系和证据解释统一见 [UAS_PLATFORMS.md](UAS_PLATFORMS.md)。SixDOF 技术契约见 [UAS_SIX_DOF.md](UAS_SIX_DOF.md)。
+> Scope: stable documentation entry point for UAS model cards and their interpretation.
 
-机器 model cards 位于 [`FlightDynamics/Home/UAS/Platforms/data`](../FlightDynamics/Home/UAS/Platforms/data)，也可通过 `/api/v2/models/{model_id}/card` 读取。机器 cards 与平台 registry 是 claims、limitations、experimental 状态和 digest 的权威来源；本文不复制这些事实。
+Machine-readable model cards are stored in [`FlightDynamics/Home/UAS/Platforms/data`](../FlightDynamics/Home/UAS/Platforms/data) and exposed at `/api/v2/models/{model_id}/card`. The cards and platform registry are authoritative for claims, limitations, experimental status, and digests.
+
+A model card separates software capability from scientific evidence. `runnable` means the implementation can execute under its declared contract. Formula, model-consistency, external-consistency, observational, and reality-accuracy findings require their own tests and evidence. Passing one category does not imply another.
+
+The Crazyflie 2.1 card marks the model experimental and intended for simulation, research, and teaching. It does not make a certification claim. Direct independent release holdouts are absent from the bundled distribution; therefore observational and reality-accuracy evidence remains insufficient. Synthetic fixtures and measurements from other platforms cannot be relabeled as Crazyflie evidence.
+
+See [UAS Platforms](UAS_PLATFORMS.md) for identities and parameter resolution, [UAS Six-DOF](UAS_SIX_DOF.md) for model assumptions, and [Validation](VALIDATION.md) for evidence categories.

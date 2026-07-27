@@ -1,35 +1,34 @@
-# 低空环境数据契约
+# Low-Altitude Environment Data Contract
 
-> 用途：说明低空地形、障碍物、空域和近地风的空间与运行时边界。适用对象：UAS 场景作者、provider 实现者和结果解释者。
+[English](LOW_ALTITUDE_ENVIRONMENT.md) | [简体中文](LOW_ALTITUDE_ENVIRONMENT.zh-CN.md)
 
-## 坐标与高度
+> Scope: spatial, provenance, runtime, and licensing boundaries for terrain, obstacles, airspace, and near-surface wind.
 
-- 水平输出使用 WGS84；本地动力学使用 ENU。
-- `ScenarioAnchor` 明确纬度、经度、正高和 geoid offset，并据此转换 WGS84/ECEF/ENU。
-- 轨迹高度输出为 orthometric MSL；地形净空和风测量高度使用 AGL。
-- `SpatialReference` 明确 CRS、轴序、经度约定、垂直参考、datum/geoid、单位、覆盖、分辨率、精度和 nodata。
+## Coordinates and vertical references
 
-不要混用 ellipsoidal、orthometric、pressure altitude 或 AGL。Anchor 的高度语义和数据垂直 datum 必须一致。
+Horizontal geodetic output uses WGS 84; local dynamics use ENU. `ScenarioAnchor` states latitude, longitude, orthometric height, and geoid offset for WGS84/ECEF/ENU conversion. Trajectory altitude output is orthometric MSL; terrain clearance and wind measurement height use AGL.
 
-## Provider 边界
+`SpatialReference` records CRS, axis order, longitude convention, vertical reference, datum/geoid, units, coverage, resolution, accuracy, and nodata policy. Ellipsoidal height, orthometric height, pressure altitude, and AGL are distinct quantities. A scenario anchor and a dataset must have compatible vertical semantics.
 
-运行时 provider 通过验证后的数据绑定构建，地形、障碍物、空域和近地风保持独立：
+## Provider boundaries
 
-- 地形 provider 返回 MSL 高程与精度；越界或插值触及 nodata 时失败。
-- 障碍物 provider 负责空间查询，不替代地形。
-- 空域 provider 保留水平几何、上下限参考和有效时段。
-- 近地风与民航压力层天气分离；均值、观测修正和冻结 gust 只组合一次。
+Validated data bindings construct independent providers:
 
-发行包只包含小型 `synthetic_dem_v1.json` 插值 fixture。真实 DEM 必须由本地数据绑定提供；GeoTIFF/COG 读取需安装 `.[terrain]`。
+- terrain returns MSL elevation and accuracy and rejects out-of-coverage or nodata-dependent interpolation;
+- obstacles support spatial queries and do not replace terrain;
+- airspace preserves horizontal geometry, lower and upper reference semantics, and effective time;
+- near-surface wind remains separate from civil pressure-level weather; mean wind, observational correction, and frozen gust are composed once.
 
-## Fail-closed 规则
+The distribution includes only the small [`synthetic_dem_v1.json`](../FlightDynamics/Home/Environment/terrain/data/synthetic_dem_v1.json) interpolation fixture. It verifies software behavior, not real terrain. Real DEM access requires a local data binding; GeoTIFF/COG support requires the `terrain` optional dependency.
 
-`terrain`、`obstacles` 或 `airspace` 的运行时权威若缺少明确水平 CRS 或已知垂直 datum，会被拒绝。未知许可、越界、nodata、非法几何或无法加载的绑定也不会静默降级为真实数据。
+## Fail-closed behavior
 
-未选择低空数据的 legacy provider 会显式使用 `terrain:synthetic-flat-legacy-v1`。这只是兼容平面，不是现实地形。
+Authoritative terrain, obstacle, or airspace data without an explicit horizontal CRS and known vertical datum are rejected. Unknown licensing, invalid geometry, out-of-coverage queries, nodata, and unloadable bindings do not silently become real data. A legacy run without selected low-altitude data uses `terrain:synthetic-flat-legacy-v1`, an explicit compatibility plane with no terrain-realism claim.
 
-## Manifest
+## Manifests, evidence, and licensing
 
-运行 manifest 应记录 provider/data selection、坐标系、单位、anchor、风、地形来源和边界/缺测策略。消费者应以运行 manifest 和机器 dataset descriptor 为准，不从图表或文件名猜测 datum、CRS 或来源。
+A run manifest should record provider and dataset selection, coordinates, units, anchor, wind and terrain sources, and boundary/missing-data policy. Consumers must use the manifest and machine dataset descriptor rather than infer datum, CRS, provenance, or license from plots and filenames.
 
-相关契约见 [`Home.Data.spatial`](../FlightDynamics/Home/Data/spatial.py)、[Scenario v2 schema](../FlightDynamics/Home/Scenarios/schema/scenario-v2.schema.json) 和 [外部数据](EXTERNAL_DATA.md)。
+Synthetic environment fixtures support contract and numerical tests. Observational weather or surveyed spatial data can support validation only within their recorded time, location, resolution, accuracy, and license. Calibration or bias correction does not convert an incomplete dataset into independently validated environmental truth.
+
+The core spatial contract is [`Home.Data.spatial`](../FlightDynamics/Home/Data/spatial.py); the scenario contract is [`scenario-v2.schema.json`](../FlightDynamics/Home/Scenarios/schema/scenario-v2.schema.json). Acquisition and isolation rules are in [External Data](EXTERNAL_DATA.md), and bundled navigation-data terms are in [Environment Data License](../FlightDynamics/Home/Environment/DATA_LICENSE.md).

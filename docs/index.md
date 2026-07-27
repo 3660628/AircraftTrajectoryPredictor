@@ -1,41 +1,45 @@
-# 文档导航
+# Documentation
 
-> 用途：作为项目自有 Markdown 文档的唯一导航入口。适用对象：使用者、研究人员和开发者。
+[English](index.md) | [简体中文](index.zh-CN.md)
 
-## 入门
+This index is the entry point for project-maintained Markdown documentation.
 
-- [项目 README](../README.md)：定位、成熟度、安装和最小验证。
-- [中文教程](TUTORIAL.zh-CN.md)：按顺序完成安装、Scenario v2、CLI、Web 与高级流程。
-- [Web 开发](../web/README.md)：前端安装、联调、测试与静态产物。
+## Getting started
 
-## 民航科学
+- [Project README](../README.md): scope, capability status, installation, and baseline checks.
+- [Tutorial](TUTORIAL.md): installation, Scenario v2, CLI, local Web operation, and advanced workflows.
+- [Web development](../web/README.md): frontend installation, backend integration, testing, and static assets.
 
-- [BADA 模型假设](MODEL_ASSUMPTIONS.md)：legacy/corrected 的模型与数据边界。
-- [验证与回归](VALIDATION.md)：证据等级、pytest marker、基线和阈值。
+## Civil-flight science
 
-## 数据与环境
+- [BADA model assumptions](MODEL_ASSUMPTIONS.md): legacy and corrected model and data boundaries.
+- [Validation and regression](VALIDATION.md): evidence levels, pytest markers, baselines, thresholds, and scientific claim gates.
+- [Civil observational validation](CIVIL_OBSERVATION_VALIDATION.md): replay, statistics, and observational-evidence limits.
 
-- [外部数据](EXTERNAL_DATA.md)：来源角色、许可、获取、registry、catalog 与 overlay。
-- [低空环境](LOW_ALTITUDE_ENVIRONMENT.md)：CRS、datum、anchor、provider、AGL 与 fail-closed 规则。
-- [环境数据许可](../FlightDynamics/Home/Environment/DATA_LICENSE.md)：随包导航数据的合规权威说明。
+## Data and environment
 
-机器权威文件：
+- [External data](EXTERNAL_DATA.md): source roles, licensing, acquisition, registries, catalogs, and overlays.
+- [Observation data](observation-data.md): civil observation-data management and provenance.
+- [Low-altitude environment](LOW_ALTITUDE_ENVIRONMENT.md): coordinate reference systems, datum, anchors, providers, AGL, and fail-closed rules.
+- [Environment data licensing](../FlightDynamics/Home/Environment/DATA_LICENSE.md): authoritative compliance notes for bundled navigation data.
+
+Machine-readable authorities:
 
 - [`external-data-sources.json`](external-data-sources.json)
 - [`uas-public-data-sources.json`](uas-public-data-sources.json)
 - [Scenario v2 schema](../FlightDynamics/Home/Scenarios/schema/scenario-v2.schema.json)
-- [科学基线 schema](../FlightDynamics/Home/Validation/schema/scientific-baseline-v1.schema.json)
+- [Scientific baseline schema](../FlightDynamics/Home/Validation/schema/scientific-baseline-v1.schema.json)
 
 ## UAS
 
-- [UAS 平台](UAS_PLATFORMS.md)：平台、模型、基础参数、overlay、cards 与证据入口。
-- [UAS SixDOF](UAS_SIX_DOF.md)：坐标系、状态、积分、调度、电气系统和输出。
-- [UAS 校准](UAS_CALIBRATION.md)：数据契约、拆分、阶段、overlay、观测与 trusted replay。
-- [UAS 模型卡兼容索引](UAS_MODEL_CARD.md)
-- [UAS 数据卡兼容索引](UAS_DATA_CARD.md)
+- [UAS platforms](UAS_PLATFORMS.md): platforms, models, base parameters, overlays, cards, and evidence entry points.
+- [UAS SixDOF](UAS_SIX_DOF.md): frames, state, integration, scheduling, electrical systems, and outputs.
+- [UAS calibration](UAS_CALIBRATION.md): data contracts, splits, stages, overlays, observations, and trusted replay.
+- [UAS model-card compatibility index](UAS_MODEL_CARD.md)
+- [UAS data-card compatibility index](UAS_DATA_CARD.md)
 
-## 开发
+## Development and validation
 
-- [历史测试清单](../tests/LEGACY_TEST_INVENTORY.md)：`aTest_*` 的定位和迁移规则。
-- [Web 开发](../web/README.md)
-- [验证与回归](VALIDATION.md)
+- [Legacy test inventory](../tests/LEGACY_TEST_INVENTORY.md): purpose and migration rules for `aTest_*` files.
+- [Web development](../web/README.md)
+- [Validation and regression](VALIDATION.md)
