@@ -1,0 +1,50 @@
+{
+  "authority": "repo-synthetic-fixture",
+  "contract": "bada-convergence-run-manifest-v1",
+  "data": [],
+  "expected_cells": [],
+  "manifest_sha256": "ed5926604d073c68e3440cd03f401bc970d66eb1a2cf97f29a61932d4ff3192f",
+  "specification": {
+    "aircraft": [
+      "A319",
+      "A320",
+      "A321"
+    ],
+    "altitude_grid_ft": [
+      5000.0,
+      15000.0,
+      25000.0,
+      35000.0
+    ],
+    "crossover_offsets_ft": [
+      -500.0,
+      500.0
+    ],
+    "durations_s": {
+      "climb": 300.0,
+      "cruise": 600.0,
+      "descent": 300.0
+    },
+    "mass_categories": [
+      "LO",
+      "AV",
+      "HI"
+    ],
+    "phases": [
+      "climb",
+      "cruise",
+      "descent"
+    ],
+    "policy": {
+      "bank_degrees": 0.0,
+      "delta_isa_k": 0.0,
+      "still_air": true
+    },
+    "steps_s": [
+      1.0,
+      0.5,
+      0.25
+    ]
+  },
+  "specification_sha256": "67ecaa6276facd879693326c6b80f0754e9dbba56ebaecf56e6b8f20c0507508"
+}

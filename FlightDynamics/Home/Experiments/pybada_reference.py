@@ -14,7 +14,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 REFERENCE_CLASSIFICATION = "external-oracle / not-ground-truth"
 LICENSE_PROVENANCE = {
@@ -24,6 +24,17 @@ LICENSE_PROVENANCE = {
     "relationship": ("trusted local checkout invoked unchanged in a subprocess for dependency "
                      "separation, not as a security sandbox; no upstream source or data copied"),
 }
+EXECUTION_TRUST = "trusted-local-code"
+ISOLATION = "environment-hygiene-only"
+
+
+class SandboxAdapter(Protocol):
+    """Optional real containment boundary supplied by the caller."""
+
+    def run(self, *, argv: list[str], input_text: str, env: dict[str, str], cwd: str,
+            timeout: float) -> subprocess.CompletedProcess[str]: ...
+
+
 CAVEATS = [
     "pyBADA is an external model oracle, not ground truth.",
     "The oracle BADA/data version may differ from the model integrated by this project.",
@@ -181,7 +192,10 @@ def _finite_list(values: list[float | int], label: str) -> list[float]:
 
 def query_pybada_reference(reference_repo: str | Path, *, family: str, version: str,
                             aircraft: str, altitudes_ft: list[float | int],
-                            delta_temp_k: float = 0.0, timeout: float = 120.0) -> dict[str, Any]:
+                            delta_temp_k: float = 0.0, timeout: float = 120.0,
+                            expected_commit: str | None = None,
+                            expected_code_tree: str | None = None,
+                            sandbox: SandboxAdapter | None = None) -> dict[str, Any]:
     """Run a trusted local pyBADA checkout in a dependency-isolated subprocess.
 
     The subprocess boundary is not a security sandbox.
@@ -198,6 +212,17 @@ def query_pybada_reference(reference_repo: str | Path, *, family: str, version: 
     altitudes = _finite_list(altitudes_ft, "altitudes_ft")
     if any(current <= previous for previous, current in zip(altitudes, altitudes[1:])):
         raise ValueError("altitudes_ft must be strictly increasing")
+    commit = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True,
+        text=True, timeout=5,
+    ).stdout.strip()
+    code_tree = _tree_digest(repo / "src")
+    if expected_commit is None and expected_code_tree is None:
+        raise ValueError("pyBADA trusted checkout requires explicit expected commit or code tree")
+    if expected_commit is not None and commit != expected_commit:
+        raise ValueError("pyBADA checkout commit is not explicitly trusted")
+    if expected_code_tree is not None and code_tree != expected_code_tree:
+        raise ValueError("pyBADA checkout code tree is not explicitly trusted")
     request = {"reference_repo": str(repo), "family": family, "version": version,
                "aircraft": aircraft, "altitudes_ft": altitudes, "delta_temp_k": delta}
     inherited_names = ("PATH", "HOME", "TMPDIR", "SYSTEMROOT", "WINDIR", "LANG", "LC_ALL")
@@ -205,9 +230,14 @@ def query_pybada_reference(reference_repo: str | Path, *, family: str, version: 
     env.update(PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1")
     try:
         with tempfile.TemporaryDirectory(prefix="pybada-reference-") as workdir:
-            completed = subprocess.run([sys.executable, "-I", "-c", _WORKER],
-                                       input=json.dumps(request), text=True, capture_output=True,
-                                       env=env, cwd=workdir, timeout=timeout, check=False)
+            argv = [sys.executable, "-I", "-c", _WORKER]
+            if sandbox is None:
+                completed = subprocess.run(argv, input=json.dumps(request), text=True,
+                                           capture_output=True, env=env, cwd=workdir,
+                                           timeout=timeout, check=False)
+            else:
+                completed = sandbox.run(argv=argv, input_text=json.dumps(request), env=env,
+                                        cwd=workdir, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         raise PyBADAReferenceError(f"oracle timed out after {timeout} seconds") from exc
     try:
@@ -220,11 +250,24 @@ def query_pybada_reference(reference_repo: str | Path, *, family: str, version: 
         raise PyBADAReferenceError(f"{error.get('type', 'oracle error')}: {error.get('message', '')}")
     result = envelope["result"]
     result.update(schema_version=2, classification=REFERENCE_CLASSIFICATION,
+                  execution_trust=EXECUTION_TRUST, isolation=(
+                      "sandbox-adapter" if sandbox is not None else ISOLATION
+                  ),
                   cross_version_not_ground_truth=True,
                   license_provenance=LICENSE_PROVENANCE, caveats=CAVEATS)
     json.dumps(result, allow_nan=False)
     return result
 
 
-__all__ = ["CAVEATS", "LICENSE_PROVENANCE", "PyBADAReferenceError",
-           "REFERENCE_CLASSIFICATION", "query_pybada_reference"]
+def _tree_digest(root: Path) -> str:
+    digest = __import__("hashlib").sha256()
+    for path in sorted(root.rglob("*")):
+        if path.is_file():
+            digest.update(path.relative_to(root).as_posix().encode())
+            digest.update(__import__("hashlib").sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+__all__ = ["CAVEATS", "EXECUTION_TRUST", "ISOLATION", "LICENSE_PROVENANCE",
+           "PyBADAReferenceError", "REFERENCE_CLASSIFICATION", "SandboxAdapter",
+           "query_pybada_reference"]

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from types import SimpleNamespace
 
 import pytest
@@ -67,3 +68,14 @@ def test_failed_legacy_candidate_rolls_back_every_mutation(monkeypatch):
     assert aircraft.aircraftMass.currentMassKilograms == 10_000.0
     assert aircraft.aircraftCurrentConfiguration == "cruise"
     assert aircraft.canonicalTrajectorySamples == []
+
+
+def test_state_vector_pressure_altitude_metadata_survives_deepcopy():
+    aircraft = _aircraft()
+    sample = aircraft.StateVector.aircraftStateHistory[-1]
+    sample.pressureAltitudeGeopotentialMeters = 1234.5
+
+    copied = copy.deepcopy(aircraft.StateVector)
+
+    assert copied.getCurrentPressureAltitudeGeopotentialMeters() == 1234.5
+    assert copied.aircraftStateHistory[-1] is not sample

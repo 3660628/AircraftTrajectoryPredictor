@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bada-cross-reference-point-manifest-v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "domain",
+    "report_salt",
+    "expected_point_count",
+    "ordered_point_hashes",
+    "required_field_hashes",
+    "manifest_digest"
+  ],
+  "properties": {
+    "domain": {
+      "const": "ATP/BADA-381/cross-reference/manifest/v1"
+    },
+    "report_salt": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "expected_point_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ordered_point_hashes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "uniqueItems": true
+    },
+    "required_field_hashes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "minItems": 1,
+        "uniqueItems": true
+      }
+    },
+    "manifest_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

@@ -132,7 +132,10 @@ class CruiseSegmentModel:
             events.append(
                 PhysicsEvent(
                     "speed-law-crossover",
-                    lambda snapshot, altitude=crossover_m: snapshot.numeric.altitude - altitude,
+                    lambda snapshot, altitude=crossover_m: (
+                        snapshot.numeric.pressure_altitude_geopotential_m
+                        - altitude
+                    ),
                     direction=1,
                     priority=0,
                     apply=lambda snapshot: CoordinatedState(
@@ -306,7 +309,7 @@ class CorrectedCruiseStepEngine:
         )
         if (
             crossover_feet is not None
-            and initial.numeric.altitude < crossover_feet * FEET_TO_METERS
+            and initial.numeric.pressure_altitude_geopotential_m < crossover_feet * FEET_TO_METERS
         ):
             raise CorrectedCapabilityError(
                 "corrected cruise step requires altitude at or above crossover"
@@ -340,11 +343,12 @@ class CorrectedCruiseStepEngine:
                 continue
             start = segment.start_state.numeric
             half_dt = 0.5 * segment.effective_dt
-            midpoint = NumericState(
-                start.altitude + half_dt * integration.k1.altitude,
-                start.tas + half_dt * integration.k1.tas,
-                start.distance + half_dt * integration.k1.distance,
-                start.mass + half_dt * integration.k1.mass,
+            midpoint = NumericState.from_dynamics(
+                geometric_altitude_m=start.geometric_altitude_m + half_dt * integration.k1.geometric_altitude_rate_mps,
+                pressure_altitude_geopotential_m=start.pressure_altitude_geopotential_m + half_dt * integration.k1.pressure_altitude_geopotential_rate_mps,
+                tas_mps=start.tas_mps + half_dt * integration.k1.tas_acceleration_mps2,
+                distance_m=start.distance_m + half_dt * integration.k1.distance_rate_mps,
+                mass_kg=start.mass_kg + half_dt * integration.k1.mass_rate_kgps,
             )
             result.append(
                 CruiseSegmentStageDiagnostics(

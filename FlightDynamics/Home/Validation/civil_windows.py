@@ -26,6 +26,17 @@ class CivilWindowError(ADSBiqError):
 
 
 @dataclass(frozen=True, slots=True)
+class VerifiedNormalizedSnapshot:
+    """Run-scoped verified normalized artifact; never retained in a path cache."""
+
+    artifact: Path
+    metadata: dict[str, Any]
+    parquet: Any
+    tracks_digest: str
+    identity: tuple[int, int, int, int]
+
+
+@dataclass(frozen=True, slots=True)
 class CivilObservation:
     timestamp: datetime
     latitude_deg: float
@@ -154,8 +165,28 @@ def _verify_derived(artifact: Path) -> tuple[dict[str, Any], dict[str, Any], Any
     return eligibility, split, segments, windows
 
 
+def _file_identity(path: Path) -> tuple[int, int, int, int]:
+    stat = path.stat()
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)
+
+
+def build_verified_normalized_snapshot(artifact: Path) -> VerifiedNormalizedSnapshot:
+    """Verify one artifact and bind its open Parquet handle to this evaluation run."""
+    resolved = artifact.expanduser().resolve(strict=True)
+    metadata, parquet = load_normalized_adsbiq(resolved)
+    tracks = resolved / "tracks.parquet"
+    return VerifiedNormalizedSnapshot(
+        artifact=resolved,
+        metadata=metadata,
+        parquet=parquet,
+        tracks_digest=metadata["output"]["sha256"],
+        identity=_file_identity(tracks),
+    )
+
+
 def _load_normalized_verified(artifact: Path) -> tuple[dict[str, Any], Any]:
-    return load_normalized_adsbiq(artifact)
+    snapshot = build_verified_normalized_snapshot(artifact)
+    return snapshot.metadata, snapshot.parquet
 
 
 def _observation(row: dict[str, Any]) -> CivilObservation:
@@ -216,16 +247,31 @@ def load_civil_window(
     *,
     prehistory_seconds: float = 0.0,
     _normalized_rows: tuple[dict[str, Any], ...] | None = None,
+    _normalized_rows_by_group: dict[str, tuple[dict[str, Any], ...]] | None = None,
+    _derived_verified: tuple[dict[str, Any], dict[str, Any], Any, Any] | None = None,
+    _segment_rows_by_id: dict[str, dict[str, Any]] | None = None,
+    _window_rows_by_id: dict[str, dict[str, Any]] | None = None,
+    _normalized_snapshots_by_key: dict[str, VerifiedNormalizedSnapshot] | None = None,
 ) -> LoadedCivilWindow:
     """Load one window while preserving a hard input/truth information boundary."""
     if prehistory_seconds < 0 or not math.isfinite(prehistory_seconds):
         raise CivilWindowError("prehistory_seconds must be finite and non-negative")
-    eligibility, split, segments, windows = _verify_derived(segment_artifact)
+    eligibility, split, segments, windows = (
+        _derived_verified
+        if _derived_verified is not None
+        else _verify_derived(segment_artifact)
+    )
     source_inventory = {
         entry["contentKey"]: entry
         for entry in eligibility.get("inputInventory", {}).get("artifacts", [])
     }
-    window = _read_one(windows, "window_id", window_id, "window_id")
+    window = (
+        _window_rows_by_id.get(window_id)
+        if _window_rows_by_id is not None
+        else _read_one(windows, "window_id", window_id, "window_id")
+    )
+    if window is None:
+        raise CivilWindowError("window_id must resolve to exactly one row")
     artifact_key = window.get("artifact_content_key")
     mapping = (
         normalized_artifact
@@ -239,13 +285,28 @@ def load_civil_window(
     selected_artifact = mapping[artifact_key].expanduser().resolve(strict=True)
     if selected_artifact.name != artifact_key:
         raise CivilWindowError("normalized mapping path/content key mismatch")
-    normalized_meta, normalized = _load_normalized_verified(selected_artifact)
+    snapshot = (
+        _normalized_snapshots_by_key[artifact_key]
+        if _normalized_snapshots_by_key is not None
+        else build_verified_normalized_snapshot(selected_artifact)
+    )
+    if snapshot.artifact != selected_artifact:
+        raise CivilWindowError("normalized snapshot path identity mismatch")
+    if snapshot.identity != _file_identity(selected_artifact / "tracks.parquet"):
+        raise CivilWindowError("normalized tracks changed after verification")
+    normalized_meta, normalized = snapshot.metadata, snapshot.parquet
     declared = source_inventory[artifact_key]
-    if declared.get("tracksSha256") != _sha256(selected_artifact / "tracks.parquet"):
+    if declared.get("tracksSha256") != snapshot.tracks_digest:
         raise CivilWindowError("normalized tracks provenance mismatch")
     if declared.get("rawSha256") != normalized_meta.get("raw", {}).get("sha256"):
         raise CivilWindowError("raw source provenance mismatch")
-    segment = _read_one(segments, "segment_id", window["segment_id"], "segment_id")
+    segment = (
+        _segment_rows_by_id.get(window["segment_id"])
+        if _segment_rows_by_id is not None
+        else _read_one(segments, "segment_id", window["segment_id"], "segment_id")
+    )
+    if segment is None:
+        raise CivilWindowError("segment_id must resolve to exactly one row")
     for field in (
         "artifact_content_key",
         "segment_id",
@@ -263,7 +324,11 @@ def load_civil_window(
         raise CivilWindowError("segment is absent from split manifest")
     rows = []
     lower = window["start_timestamp"] - timedelta(seconds=prehistory_seconds)
-    source_rows = _normalized_rows
+    source_rows = (
+        _normalized_rows_by_group.get(window["aircraft_group_id"], ())
+        if _normalized_rows_by_group is not None
+        else _normalized_rows
+    )
     if source_rows is None:
         collected = []
         for batch in normalized.iter_batches(columns=normalized.schema_arrow.names):
@@ -364,6 +429,8 @@ def load_civil_window(
 
 __all__ = [
     "CivilObservation",
+    "VerifiedNormalizedSnapshot",
+    "build_verified_normalized_snapshot",
     "CivilWindowError",
     "CivilWindowStart",
     "CivilWindowTruth",

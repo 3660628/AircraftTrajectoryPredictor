@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bada-convergence-run-manifest-v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "authority",
+    "specification",
+    "specification_sha256",
+    "data",
+    "expected_cells",
+    "manifest_sha256"
+  ],
+  "properties": {
+    "contract": {
+      "const": "bada-convergence-run-manifest-v1"
+    },
+    "authority": {
+      "enum": [
+        "local-bada-reconstructed",
+        "repo-synthetic-fixture"
+      ]
+    },
+    "specification": {
+      "type": "object"
+    },
+    "specification_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "data": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "logical_id",
+          "sha256"
+        ],
+        "properties": {
+          "logical_id": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "expected_cells": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "case_sha256"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "case_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

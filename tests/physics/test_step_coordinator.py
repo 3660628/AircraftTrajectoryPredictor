@@ -280,10 +280,11 @@ def test_validator_failure_after_event_is_transactional():
         if stage == "event" and snapshot.mode == "invalid":
             raise ValueError("rejected")
 
-    with pytest.raises(CoordinatorEventApplicationError, match="invalid state"):
+    with pytest.raises(CoordinatorEventApplicationError, match="rejected") as caught:
         coordinator(
             Model(altitude_rate(1.0), lambda *_: (event,)), state_validator=validator
         ).advance(initial, 1.0)
+    assert isinstance(caught.value.__cause__, ValueError)
     assert initial == state()
 
 

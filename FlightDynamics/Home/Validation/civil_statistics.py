@@ -133,7 +133,13 @@ def _compute_report(result: dict[str, Any], rows: list[dict[str, Any]], *, boots
             "clusterConcentration": {"maxShare": max(shares), "effectiveN": 1.0 / sum(share * share for share in shares)},
             "status": "development" if len(dates) < 3 else ("sufficient" if enough else "insufficient")})
     by_identity = {(r["window_id"], r["model"], r["mass_category"]): r for r in rows if r["status"] == "metric"}
-    pairs = [{"bada": bada, "baseline": by_identity[(window, "cvvr", None)]} for (window, model, category), bada in by_identity.items() if model == "bada-corrected" and (window, "cvvr", None) in by_identity]
+    pairs = [
+        {"bada": bada, "baseline": by_identity[(window, "cvvr", None)]}
+        for (window, model, category), bada in by_identity.items()
+        if model == "bada-corrected"
+        and category == "AV"
+        and (window, "cvvr", None) in by_identity
+    ]
     paired = {metric: _bootstrap_effects(pairs, metric, seed=seed, samples=bootstrap_samples) for metric in METRICS}
     coverage = result["coverage"]
     coverage_ratios = {model: (counts.get("metric", 0) / counts["eligible"] if counts.get("eligible") else 0.0) for model, counts in coverage.items()}

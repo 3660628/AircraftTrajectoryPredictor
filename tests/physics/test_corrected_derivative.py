@@ -28,9 +28,15 @@ from Home.BadaAircraftPerformance.CorrectedBadaPhysicsKernelFile import (
     FlightPhase,
     SpeedLaw,
 )
-from Home.Environment.AtmosphereModel import AtmosphereModel, cas_to_tas, mach_to_tas
+from Home.Environment.AtmosphereModel import (
+    AtmosphereModel,
+    AtmosphereProfileMode,
+    cas_to_tas,
+    mach_to_tas,
+)
 from Home.Environment.GroundSpeedWind import Wind
 from Home.Guidance.SpeedScheduleFile import (
+    SpeedConstraint,
     SpeedSchedule,
     SpeedScheduleUnavailableError,
     SpeedTarget,
@@ -168,6 +174,22 @@ def test_envelope_mass_stall_vmo_mmo_and_pressure_altitude(parameters):
 
 
 
+
+def test_turning_cruise_stall_envelope_includes_bank_load(parameters):
+    cas_context, cas_state = context_for(parameters, law=SpeedLaw.CAS)
+    turning_parameters = replace(
+        parameters,
+        stall_cas_mps=MappingProxyType({config: 220 * KNOT for config in Config}),
+    )
+    turning_context = replace(cas_context, parameters=turning_parameters, bank=60.0)
+
+    with pytest.raises(CorrectedEnvelopeError) as exc_info:
+        evaluate_corrected_derivative(cas_state, mode(SpeedLaw.CAS), turning_context)
+
+    assert exc_info.value.reason_code == "STALL_CAS_ENVELOPE"
+    assert exc_info.value.diagnostic["configuration"] == Config.CLEAN.value
+    assert exc_info.value.diagnostic["load_factor"] == pytest.approx(2.0)
+
 def test_hot_day_drag_above_corrected_available_thrust_is_typed(parameters):
     hot_parameters = replace(
         parameters,
@@ -215,3 +237,45 @@ def test_midpoint_recomputes_nontrim_command_at_k2(parameters):
     assert result.diagnostics.k1 != result.diagnostics.k2
     assert result.diagnostics.k1.mass != result.diagnostics.k2.mass
     assert result.diagnostics.k1.tas != result.diagnostics.k2.tas
+
+
+def test_corrected_cruise_schedule_uses_pressure_altitude_for_active_band(parameters):
+    atmosphere_model = AtmosphereModel(
+        reference_sea_level_pressure_pa=95_000.0,
+    )
+    geometric_altitude = 3_060.0
+    atmosphere = atmosphere_model.state_at(geometric_altitude)
+    assert atmosphere.pressure_altitude_geopotential_m > 3_500.0
+    target = SpeedTarget("CAS", 280.0)
+    schedule = SpeedSchedule(
+        {"cruise": target},
+        constraints=(
+            SpeedConstraint(
+                SpeedTarget("UNAVAILABLE", None, "ARPM", "blocked-pressure-band", "pressure-band"),
+                minimum_altitude_feet=10_000.0,
+                phases=("cruise",),
+                priority=50,
+            ),
+        ),
+    )
+    context = CorrectedDynamicsContext(parameters, atmosphere_model, schedule, 45.0)
+    state = NumericState(
+        geometric_altitude, cas_to_tas(280.0 * KNOT, atmosphere), 0.0, 60_000.0
+    )
+
+    with pytest.raises(SpeedScheduleUnavailableError, match="blocked-pressure-band"):
+        evaluate_corrected_derivative(state, mode(SpeedLaw.CAS), context)
+
+
+def test_corrected_derivative_rejects_hydrostatic_profile_explicitly(parameters):
+    context, state = context_for(parameters)
+    hydrostatic = replace(
+        context,
+        atmosphere_model=AtmosphereModel(
+            delta_isa_k=10.0,
+            pressure_profile_mode=AtmosphereProfileMode.HYDROSTATIC_DELTA_ISA,
+        ),
+    )
+
+    with pytest.raises(CorrectedCapabilityError, match="BADA_ISA_DEVIATION"):
+        evaluate_corrected_derivative(state, mode(), hydrostatic)

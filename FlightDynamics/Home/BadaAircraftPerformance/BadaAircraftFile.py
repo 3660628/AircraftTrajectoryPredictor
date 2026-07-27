@@ -334,7 +334,10 @@ class BadaAircraft(AircraftConfiguration):
             resultingGroundTrackDegrees=getattr(state, "groundTrackDegrees", None),
             airHeadingDegrees=getattr(state, "headingDegrees", None),
             terminationReason=termination, stateSequenceNumber=state.sequenceNumber,
-            kernelImplementation=getattr(state, "kernelImplementation", None))
+            kernelImplementation=getattr(state, "kernelImplementation", None),
+            pressureAltitudeGeopotentialMeters=getattr(
+                state, "pressureAltitudeGeopotentialMeters", None
+            ))
 
     def _corrected_runtime(self, current_mass):
         """Build immutable OPF/APF-backed corrected runtime inputs on first use."""
@@ -368,10 +371,17 @@ class BadaAircraft(AircraftConfiguration):
             pressure_profile_mode=AtmosphereProfileMode(
                 atmosphere_config.pressure_profile_mode),
         )
+        if atmosphere.pressure_profile_mode is not AtmosphereProfileMode.BADA_ISA_DEVIATION:
+            from Home.BadaAircraftPerformance.BadaCorrectedDynamicsFile import (
+                CorrectedCapabilityError,
+            )
+            raise CorrectedCapabilityError(
+                "corrected BADA production requires BADA_ISA_DEVIATION"
+            )
         return parameters, schedule, atmosphere
 
     @staticmethod
-    def _corrected_mode_for_phase(phase, altitude, schedule):
+    def _corrected_mode_for_phase(phase, altitude, schedule, atmosphere=None):
         from Home.BadaAircraftPerformance.BadaCorrectedDynamicsFile import (
             CorrectedCapabilityError,
             CorrectedMode,
@@ -404,8 +414,12 @@ class BadaAircraft(AircraftConfiguration):
             "cruise" if corrected_phase is FlightPhase.CRUISE else "descent")
         crossover = schedule.crossover_altitudes_feet.get(
             schedule_phase, schedule.crossover_altitude_feet)
-        speed_law = (SpeedLaw.MACH if crossover is not None and altitude / 0.3048 >= crossover
-                     else SpeedLaw.CAS)
+        schedule_altitude = (
+            atmosphere.state_at(altitude).pressure_altitude_geopotential_m
+            if atmosphere is not None else altitude
+        )
+        speed_law = (SpeedLaw.MACH if crossover is not None
+                     and schedule_altitude / 0.3048 >= crossover else SpeedLaw.CAS)
         return CorrectedMode(corrected_phase, configuration, speed_law)
 
     def _fly_corrected(self, elapsedTimeSeconds, deltaTimeSeconds,
@@ -433,14 +447,25 @@ class BadaAircraft(AircraftConfiguration):
         initial_values = tuple(next(iter(initial_sample.values())))
         mass = self.aircraftMass.getCurrentMassKilograms()
         parameters, schedule, atmosphere = self._corrected_runtime(mass)
+        pressure_altitude = (
+            self.StateVector.getCurrentPressureAltitudeGeopotentialMeters()
+        )
+        if pressure_altitude is None:
+            pressure_altitude = atmosphere.state_at(
+                initial_values[0]
+            ).pressure_altitude_geopotential_m
         mode = self._corrected_mode_for_phase(
-            self.aircraftCurrentConfiguration, initial_values[0], schedule)
+            self.aircraftCurrentConfiguration, pressure_altitude, schedule)
         stored_mode = getattr(self, "_correctedMode", None)
         if stored_mode is not None and stored_mode.phase.value == self.aircraftCurrentConfiguration:
             mode = stored_mode
         initial = CoordinatedState(
-            NumericState(initial_values[0], max(initial_values[1], 0.1),
-                         initial_values[2], mass), mode)
+            NumericState.from_dynamics(
+                geometric_altitude_m=initial_values[0],
+                pressure_altitude_geopotential_m=pressure_altitude,
+                tas_mps=max(initial_values[1], 0.1),
+                distance_m=initial_values[2], mass_kg=mass,
+            ), mode)
         step_wind = wind if wind is not None else Wind()
         departure_elevation = getattr(self, "departureAirportAltitudeMSLmeters", initial.numeric.altitude)
         touchdown = getattr(self, "arrivalRunWayTouchDownWayPoint", None)
@@ -460,20 +485,14 @@ class BadaAircraft(AircraftConfiguration):
             initial, deltaTimeSeconds, context,
             time_tolerance=self.physics_config.event_tolerance_seconds,
             value_tolerance=self.physics_config.event_tolerance_meters,
-            max_iterations=self.physics_config.event_max_iterations)
+            max_iterations=self.physics_config.event_max_iterations,
+            maximum_ground_distance_m=maximumGroundDistanceMeters)
         final = result.final_state.numeric
         evaluation = evaluate_phase_derivative(final, result.final_state.mode, context)
         distance = final.distance - initial.numeric.distance
-        if maximumGroundDistanceMeters is not None and distance > maximumGroundDistanceMeters:
-            # Re-integrate to the distance boundary; ground speed is positive and local.
-            bounded_dt = result.effective_dt * maximumGroundDistanceMeters / distance
-            result = advance_phase(initial, max(bounded_dt, 1e-9), context,
-                                   time_tolerance=self.physics_config.event_tolerance_seconds,
-                                   value_tolerance=self.physics_config.event_tolerance_meters,
-                                   max_iterations=self.physics_config.event_max_iterations)
-            final = result.final_state.numeric
-            evaluation = evaluate_phase_derivative(final, result.final_state.mode, context)
-            distance = final.distance - initial.numeric.distance
+        if (maximumGroundDistanceMeters is not None
+                and distance > maximumGroundDistanceMeters + self.physics_config.event_tolerance_meters):
+            raise CorrectedCapabilityError("corrected step violated ground-distance event bound")
         if result.effective_dt <= 0.0 or distance < 0.0:
             raise CorrectedCapabilityError("corrected step made no positive progress")
         bearing = evaluation.derivative.distance and context.track_degrees
@@ -496,8 +515,12 @@ class BadaAircraft(AircraftConfiguration):
         if stepEndEventId:
             events.append(Event(stepEndEventId, elapsedTimeSeconds + result.effective_dt))
         events = tuple(events)
+        terminal_event_ids = {record.event_id for record in result.event_records if record.terminal}
         terminal = result.termination == "terminal"
-        termination = Termination.COMPLETED if terminal and phase_after == "arrival-ground-run" else None
+        aircraft_ended = terminal and (
+            phase_after == "arrival-ground-run" or "fuel-envelope" in terminal_event_ids
+        )
+        termination = Termination.COMPLETED if aircraft_ended else None
         flight_path_angle = math.degrees(math.atan2(
             final.altitude - initial.numeric.altitude, max(distance, 1e-12)))
         remaining = max(0.0, distanceStillToFlyMeters - distance)
@@ -505,13 +528,14 @@ class BadaAircraft(AircraftConfiguration):
         samples_length = len(self.canonicalTrajectorySamples)
         mass_before = mass
         phase_snapshot = self.aircraftCurrentConfiguration
+        corrected_mode_snapshot = getattr(self, "_correctedMode", None)
         try:
             self.StateVector.updateAircraftStateVector(
                 elapsedTimeSeconds + result.effective_dt, final.tas, final.altitude,
                 final.distance, remaining, final.mass, flight_path_angle,
                 evaluation.forces.thrust_newtons, evaluation.forces.drag_newtons,
                 final.mass * 9.80665 / max(math.cos(math.radians(bankAngleDegrees)), 1e-9),
-                terminal, bankAngleDegrees=bankAngleDegrees,
+                aircraft_ended, bankAngleDegrees=bankAngleDegrees,
                 latitudeDegrees=endpoint.getLatitudeDegrees(),
                 longitudeDegrees=endpoint.getLongitudeDegrees(),
                 groundSpeedMetersPerSecond=evaluation.derivative.distance,
@@ -522,7 +546,10 @@ class BadaAircraft(AircraftConfiguration):
                 windDirectionDegrees=step_wind.windDirectionDegrees,
                 effectiveDeltaTimeSeconds=result.effective_dt, phase=phase_after,
                 events=events, terminationReason=termination.value if termination else None,
-                kernelImplementation="corrected")
+                kernelImplementation="corrected",
+                pressureAltitudeGeopotentialMeters=(
+                    final.pressure_altitude_geopotential_m
+                ))
             candidate = history[-1]
             self.aircraftMass.currentMassKilograms = final.mass
             self.aircraftCurrentConfiguration = phase_after
@@ -531,14 +558,19 @@ class BadaAircraft(AircraftConfiguration):
                 StepInput(elapsedTimeSeconds, deltaTimeSeconds,
                           currentPosition.getLatitudeDegrees(), currentPosition.getLongitudeDegrees(),
                           initial.numeric.altitude, initial.numeric.tas, mass, phase_before,
-                          target_track_degrees=targetTrackDegrees),
+                          target_track_degrees=targetTrackDegrees,
+                          pressure_altitude_geopotential_meters=(
+                              initial.numeric.pressure_altitude_geopotential_m
+                          )),
                 result.effective_dt, distance, final.altitude, final.tas, final.mass,
-                phase_after, terminal, termination,
+                phase_after, aircraft_ended, termination,
                 StepDiagnostics(result.effective_dt, deltaTimeSeconds,
                     {"thrust": evaluation.forces.thrust_newtons,
                      "drag": evaluation.forces.drag_newtons,
                      "lift": candidate.liftNewtons,
-                     "energyResidualWatts": evaluation.energy_residual_watts}, events))
+                     "energyResidualWatts": evaluation.energy_residual_watts}, events,
+                    final.pressure_altitude_geopotential_m),
+                final.pressure_altitude_geopotential_m)
             proposal.validate()
             self.lastStepProposal = proposal
             self.lastFlyDeltaTimeSeconds = result.effective_dt
@@ -550,12 +582,16 @@ class BadaAircraft(AircraftConfiguration):
             self.canonicalTrajectorySamples.append(self._trajectorySample(
                 candidate, endpoint, result.effective_dt,
                 termination.value if termination else None, events))
-            return terminal, distance, final.altitude
+            return aircraft_ended, distance, final.altitude
         except Exception:
             del history[history_length:]
             del self.canonicalTrajectorySamples[samples_length:]
             self.aircraftMass.currentMassKilograms = mass_before
             self.aircraftCurrentConfiguration = phase_snapshot
+            if corrected_mode_snapshot is None:
+                self.__dict__.pop("_correctedMode", None)
+            else:
+                self._correctedMode = corrected_mode_snapshot
             raise
 
     def fly(self, *args, **kwargs):
@@ -590,5 +626,27 @@ class BadaAircraft(AircraftConfiguration):
                                             trueAirSpeedMetersSecond,
                                             airportFieldElevationAboveSeaLevelMeters,
                                             aircraftMassKilograms)
+        if self.physics_mode != "legacy":
+            from Home.Environment.AtmosphereModel import (
+                AtmosphereModel,
+                AtmosphereProfileMode,
+            )
+            atmosphere_config = self.physics_config.atmosphere
+            model = AtmosphereModel(
+                reference_sea_level_pressure_pa=(
+                    atmosphere_config.reference_sea_level_pressure_pascal
+                ),
+                delta_isa_k=atmosphere_config.delta_isa_kelvin,
+                pressure_profile_mode=AtmosphereProfileMode(
+                    atmosphere_config.pressure_profile_mode
+                ),
+            )
+            self.StateVector.aircraftStateHistory[
+                -1
+            ].pressureAltitudeGeopotentialMeters = (
+                model.state_at(
+                    airportFieldElevationAboveSeaLevelMeters
+                ).pressure_altitude_geopotential_m
+            )
 
 

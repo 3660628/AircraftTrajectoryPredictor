@@ -273,6 +273,61 @@ class AtmosphereModel:
         object.__setattr__(self, "min_geometric_altitude_m", minimum)
         object.__setattr__(self, "max_geometric_altitude_m", maximum)
 
+    def state_for_dynamics(
+        self,
+        geometric_altitude_m: float,
+        pressure_altitude_geopotential_m: float,
+    ) -> AtmosphereState:
+        """Build the corrected-dynamics atmosphere from independent altitudes.
+
+        Static pressure and ISA temperature are selected by geopotential
+        pressure altitude. Physical geopotential altitude is derived only from
+        geometric altitude. This is the production entry point for corrected
+        BADA state evaluation.
+        """
+        geometric = _finite("geometric_altitude_m", geometric_altitude_m)
+        pressure_altitude = _finite(
+            "pressure_altitude_geopotential_m", pressure_altitude_geopotential_m
+        )
+        if not self.min_geometric_altitude_m <= geometric <= self.max_geometric_altitude_m:
+            raise AtmosphereDomainError(
+                f"geometric altitude must be in [{self.min_geometric_altitude_m}, "
+                f"{self.max_geometric_altitude_m}] m"
+            )
+        physical_geopotential = geometric_to_geopotential(geometric)
+        isa_temperature, standard_pressure, layer_index = _isa_temperature_pressure(
+            pressure_altitude
+        )
+        if self.pressure_profile_mode is AtmosphereProfileMode.HYDROSTATIC_DELTA_ISA:
+            pressure = self._hydrostatic_pressure(pressure_altitude)
+            hydrostatic_consistent = True
+        else:
+            pressure = standard_pressure * (
+                self.reference_sea_level_pressure_pa / STANDARD_SEA_LEVEL_PRESSURE_PA
+            )
+            hydrostatic_consistent = self.delta_isa_k == 0.0
+        temperature = isa_temperature + self.delta_isa_k
+        if temperature <= 0.0:
+            raise AtmosphereDomainError("delta_isa_k produces a non-positive temperature")
+        density = pressure / (R_AIR * temperature)
+        return AtmosphereState(
+            geometric_altitude_m=geometric,
+            geopotential_altitude_m=physical_geopotential,
+            pressure_altitude_geopotential_m=pressure_altitude,
+            pressure_altitude_extrapolated=False,
+            temperature_k=temperature,
+            isa_temperature_k=isa_temperature,
+            pressure_pa=pressure,
+            density_kg_m3=density,
+            speed_of_sound_mps=math.sqrt(GAMMA * R_AIR * temperature),
+            theta=temperature / STANDARD_SEA_LEVEL_TEMPERATURE_K,
+            delta=pressure / STANDARD_SEA_LEVEL_PRESSURE_PA,
+            sigma=density / STANDARD_SEA_LEVEL_DENSITY_KG_M3,
+            layer=_LAYER_NAMES[layer_index],
+            pressure_profile_mode=self.pressure_profile_mode,
+            hydrostatic_consistent=hydrostatic_consistent,
+        )
+
     def state_at(self, geometric_altitude_m: float) -> AtmosphereState:
         altitude = _finite("geometric_altitude_m", geometric_altitude_m)
         if not self.min_geometric_altitude_m <= altitude <= self.max_geometric_altitude_m:

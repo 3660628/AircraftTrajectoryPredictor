@@ -35,24 +35,29 @@ def corrected_energy_share_factor(
     gas_constant_j_per_kg_k: float,
     gamma: float,
     atmosphere_layer=None,
+    *,
+    isa_temperature_k: float,
 ) -> float:
     """Return the BADA total-energy share assigned to altitude change.
 
-    From ``(T-D)V = mg dh/dt + mV dV/dt``, imposing constant CAS or
-    constant Mach gives ``ESF = (1 + (V/g) dV/dh)^-1``.  Substitution of
-    compressible CAS and sound-speed relations gives these four cases:
+    This is the share of excess power assigned to *physical geopotential*
+    potential energy. From ``(T-D)V = mg dh/dt + mV dV/dt``, imposing
+    constant CAS or constant Mach gives ``ESF = (1 + (V/g) dV/dh)^-1``.
+    Substitution of compressible CAS and sound-speed relations gives:
 
-    * CAS/lapse: ``[1 + gamma*R*beta*M²/(2g) + Q(M)]^-1``
+    * CAS/lapse: ``[1 + gamma*R*beta*M²*Tisa/(2g*T) + Q(M)]^-1``
     * CAS/isothermal: ``[1 + Q(M)]^-1``
-    * Mach/lapse: ``[1 + gamma*R*beta*M²/(2g)]^-1``
+    * Mach/lapse: ``[1 + gamma*R*beta*M²*Tisa/(2g*T)]^-1``
     * Mach/isothermal: ``1``
 
     where ``Q=(1+aM²)^(-1/(gamma-1))*((1+aM²)^(gamma/(gamma-1))-1)``
     and ``a=(gamma-1)/2``.  Keeping both parentheses in Q corrects the
-    legacy above-tropopause CAS transcription error.  Ambient temperature is
-    validated because it defines Mach/TAS, although it cancels algebraically
-    from these local ESF forms.  ``atmosphere_layer`` may explicitly select
-    the lapse or isothermal branch; if omitted, zero lapse selects isothermal.
+    legacy above-tropopause CAS transcription error. ``Tisa/T`` converts the
+    ISA lapse with pressure altitude into the physical-geopotential gradient
+    under non-standard temperature. It is absent in an isothermal layer. Both
+    temperatures are required explicitly so legacy calls cannot silently treat
+    ambient temperature as ISA temperature. ``atmosphere_layer`` may explicitly
+    select the lapse or isothermal branch; if omitted, zero lapse selects it.
     """
     from Home.BadaAircraftPerformance.CorrectedBadaPhysicsKernelFile import (
         AtmosphereLayer,
@@ -63,14 +68,23 @@ def corrected_energy_share_factor(
         raise BadaEnergyDomainError("speed_law must be a SpeedLaw")
     m = _finite("mach", mach)
     temperature = _finite("temperature_k", temperature_k)
+    isa_temperature = _finite("isa_temperature_k", isa_temperature_k)
     beta = _finite("temperature_lapse_rate_k_per_m", temperature_lapse_rate_k_per_m)
     gravity = _finite("gravity_mps2", gravity_mps2)
     gas_constant = _finite("gas_constant_j_per_kg_k", gas_constant_j_per_kg_k)
     heat_ratio = _finite("gamma", gamma)
     if m < 0.0:
         raise BadaEnergyDomainError("mach must be non-negative")
-    if temperature <= 0.0 or gravity <= 0.0 or gas_constant <= 0.0 or heat_ratio <= 1.0:
-        raise BadaEnergyDomainError("temperature, gravity, gas constant, and gamma domain invalid")
+    if (
+        temperature <= 0.0
+        or isa_temperature <= 0.0
+        or gravity <= 0.0
+        or gas_constant <= 0.0
+        or heat_ratio <= 1.0
+    ):
+        raise BadaEnergyDomainError(
+            "ambient/ISA temperature, gravity, gas constant, and gamma domain invalid"
+        )
     if atmosphere_layer is None:
         layer = AtmosphereLayer.ISOTHERMAL_OR_ABOVE if beta == 0.0 else AtmosphereLayer.TROPOSPHERE
     elif isinstance(atmosphere_layer, AtmosphereLayer):
@@ -85,7 +99,10 @@ def corrected_energy_share_factor(
     compressibility = base ** (-1.0 / (heat_ratio - 1.0)) * (
         base ** (heat_ratio / (heat_ratio - 1.0)) - 1.0
     )
-    lapse_term = heat_ratio * gas_constant * beta * m * m / (2.0 * gravity)
+    lapse_term = (
+        heat_ratio * gas_constant * beta * m * m * isa_temperature
+        / (2.0 * gravity * temperature)
+    )
     denominator = 1.0
     if speed_law is SpeedLaw.CAS:
         denominator += compressibility
@@ -185,7 +202,12 @@ def pressure_altitude_rate_mps(
     temperature_k: float,
     delta_temperature_k: float,
 ) -> float:
-    """Return BADA pressure-altitude rate ``P*ESF/(m*g)*(T-ΔT)/T``."""
+    """Return pressure-coordinate rate ``P*ESF/(m*g)*Tisa/T``.
+
+    ESF partitions physical mechanical energy. The temperature ratio here is
+    only the conversion from physical geopotential rate to pressure-altitude
+    rate; it is not an additional potential-energy correction.
+    """
     power = _finite("excess_power_w", excess_power_w)
     esf = _finite("energy_share_factor", energy_share_factor)
     mass = _finite("mass_kg", mass_kg)
@@ -226,6 +248,41 @@ def tas_acceleration_mps2(
     return power * (1.0 - esf) / (mass * tas)
 
 
+
+@dataclass(frozen=True, slots=True)
+class CorrectedEnergyRates:
+    energy_share_factor: float
+    pressure_altitude_geopotential_rate_mps: float
+    physical_geopotential_altitude_rate_mps: float
+    geometric_altitude_rate_mps: float
+    tas_acceleration_mps2: float
+
+
+def corrected_airborne_energy_rates(
+    *, speed_law, mach: float, temperature_k: float, isa_temperature_k: float,
+    temperature_lapse_rate_k_per_m: float, physical_geopotential_altitude_m: float,
+    excess_power_w: float, mass_kg: float, tas_mps: float, gravity_mps2: float,
+    gas_constant_j_per_kg_k: float, gamma: float, atmosphere_layer, earth_radius_m: float,
+) -> CorrectedEnergyRates:
+    """Single production interface for corrected airborne BADA energy rates."""
+    esf = corrected_energy_share_factor(
+        speed_law, mach, temperature_k, temperature_lapse_rate_k_per_m,
+        gravity_mps2, gas_constant_j_per_kg_k, gamma, atmosphere_layer,
+        isa_temperature_k=isa_temperature_k,
+    )
+    pressure_rate = pressure_altitude_rate_mps(
+        excess_power_w, esf, mass_kg, gravity_mps2, temperature_k,
+        temperature_k - isa_temperature_k,
+    )
+    physical_geopotential_rate = pressure_rate * temperature_k / isa_temperature_k
+    geometric_rate = physical_geopotential_rate * (
+        earth_radius_m / (earth_radius_m - physical_geopotential_altitude_m)
+    ) ** 2
+    acceleration = tas_acceleration_mps2(excess_power_w, esf, mass_kg, tas_mps)
+    return CorrectedEnergyRates(
+        esf, pressure_rate, physical_geopotential_rate, geometric_rate, acceleration
+    )
+
 def specific_energy_residual_j_per_kg(
     initial_tas_mps: float,
     final_tas_mps: float,
@@ -262,8 +319,8 @@ def mechanical_energy_residual_joules(
 
 
 __all__ = [
-    "BadaEnergyDomainError", "IsaPressureAltitudeProperties", "bada_temperature_correction",
-    "corrected_energy_share_factor", "excess_power_watts", "isa_properties_at_pressure_altitude",
+    "BadaEnergyDomainError", "CorrectedEnergyRates", "IsaPressureAltitudeProperties", "bada_temperature_correction",
+    "corrected_airborne_energy_rates", "corrected_energy_share_factor", "excess_power_watts", "isa_properties_at_pressure_altitude",
     "isa_temperature_at_pressure_altitude", "mechanical_energy_residual_joules",
     "pressure_altitude_rate_mps", "rocd_mps",
     "specific_energy_residual_j_per_kg", "tas_acceleration_mps2",

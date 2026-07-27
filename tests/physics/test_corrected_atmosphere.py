@@ -265,3 +265,50 @@ def test_reference_slp_is_pressure_boundary_not_station_qnh_conversion():
 def test_cas_independent_reference_point():
     # Compressible subsonic pitot relation at p=22632.04 Pa, M=0.78.
     assert mach_to_cas(0.78, 22_632.04) == pytest.approx(132.66063, abs=1e-5)
+
+
+def test_dynamics_atmosphere_uses_pressure_altitude_for_pressure_and_geom_for_physics():
+    model = AtmosphereModel(delta_isa_k=12.0)
+    state = model.state_for_dynamics(geometric_altitude_m=1500.0, pressure_altitude_geopotential_m=2800.0)
+    expected_pressure = pressure_from_pressure_altitude(2800.0)
+    assert state.geometric_altitude_m == 1500.0
+    assert state.geopotential_altitude_m == pytest.approx(geometric_to_geopotential(1500.0))
+    assert state.pressure_altitude_geopotential_m == 2800.0
+    assert state.pressure_pa == pytest.approx(expected_pressure)
+    assert state.isa_temperature_k == pytest.approx(288.15 - 0.0065 * 2800.0)
+    assert state.temperature_k == pytest.approx(state.isa_temperature_k + 12.0)
+    assert state.density_kg_m3 == pytest.approx(state.pressure_pa / (287.05287 * state.temperature_k))
+
+
+def test_dynamics_atmosphere_accepts_negative_independent_altitudes():
+    state = AtmosphereModel().state_for_dynamics(-100.0, -250.0)
+    assert state.geometric_altitude_m == -100.0
+    assert state.pressure_altitude_geopotential_m == -250.0
+    assert state.pressure_pa > 101325.0
+
+
+def test_standard_isa_dual_altitudes_are_equal_at_same_geopotential_height():
+    hp = 5000.0
+    geom = geopotential_to_geometric(hp)
+    dual = AtmosphereModel().state_for_dynamics(geom, hp)
+    legacy = AtmosphereModel().state_at(geom)
+    assert dual.geometric_altitude_m == legacy.geometric_altitude_m
+    assert dual.geopotential_altitude_m == legacy.geopotential_altitude_m
+    assert dual.pressure_altitude_geopotential_m == pytest.approx(
+        legacy.pressure_altitude_geopotential_m
+    )
+    assert dual.pressure_pa == pytest.approx(legacy.pressure_pa)
+    assert dual.temperature_k == pytest.approx(legacy.temperature_k)
+
+
+def test_dynamics_atmosphere_preserves_configured_profile_mode_and_reference_slp():
+    model = AtmosphereModel(
+        reference_sea_level_pressure_pa=99_500.0,
+        delta_isa_k=12.0,
+        pressure_profile_mode=AtmosphereProfileMode.HYDROSTATIC_DELTA_ISA,
+    )
+
+    state = model.state_for_dynamics(1500.0, 2800.0)
+
+    assert state.pressure_profile_mode is AtmosphereProfileMode.HYDROSTATIC_DELTA_ISA
+    assert state.pressure_pa != pytest.approx(pressure_from_pressure_altitude(2800.0))

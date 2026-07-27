@@ -380,3 +380,70 @@ def test_multi_artifact_segmentation_accepts_verified_normalization_receipt(tmp_
         normalization_receipt=receipt,
     )
     assert result["inputInventory"]["inventoryDigest"]
+
+
+def test_replay_hashes_normalized_tracks_once_per_artifact(tmp_path, monkeypatch):
+    import Home.Validation.adsbiq as adsbiq
+    from Home.Simulation.civil_open_loop import CivilModel, ModelPolicy
+    from Home.Validation.civil_prediction import evaluate_civil_artifact
+
+    t = datetime(2026, 6, 28, tzinfo=timezone.utc)
+    rows = [
+        _row(t + timedelta(seconds=i * 20), is_snapshot=i == 0, lat=40 + i * 0.001)
+        for i in range(16)
+    ]
+    artifact = _artifact(tmp_path / "source", rows)
+    build_flight_segments(
+        artifact, tmp_path / "derived",
+        config=SegmentationConfig(phase_min_duration_seconds=20, horizons_seconds=(60,),
+                                  window_stride_seconds=60),
+    )
+    segments = next((tmp_path / "derived").glob("*"))
+    window_count = pq.read_table(segments / "window-index.parquet").num_rows
+    assert window_count > 1
+    original = adsbiq._file_sha256
+    calls = []
+
+    def counted(path):
+        if Path(path).name == "tracks.parquet":
+            calls.append(Path(path))
+        return original(path)
+
+    monkeypatch.setattr(adsbiq, "_file_sha256", counted)
+    report = evaluate_civil_artifact(
+        artifact, segments, tmp_path / "replay", [ModelPolicy(CivilModel.CV_GS)],
+        prehistory_seconds=0.0,
+    )
+    assert calls == [artifact / "tracks.parquet"]
+    assert report["coverage"]["cv-gs"]["eligible"] == window_count
+
+
+def test_run_snapshot_rejects_tracks_replacement(tmp_path):
+    from Home.Validation.civil_windows import (
+        CivilWindowError,
+        build_verified_normalized_snapshot,
+        load_civil_window,
+    )
+
+    t = datetime(2026, 6, 28, tzinfo=timezone.utc)
+    artifact = _artifact(
+        tmp_path / "source",
+        [_row(t + timedelta(seconds=i * 20), is_snapshot=i == 0) for i in range(8)],
+    )
+    build_flight_segments(
+        artifact, tmp_path / "derived",
+        config=SegmentationConfig(phase_min_duration_seconds=20, horizons_seconds=(60,),
+                                  window_stride_seconds=60),
+    )
+    segments = next((tmp_path / "derived").glob("*"))
+    window_id = pq.read_table(segments / "window-index.parquet").to_pylist()[0]["window_id"]
+    snapshot = build_verified_normalized_snapshot(artifact)
+    tracks = artifact / "tracks.parquet"
+    replacement = artifact / "replacement.parquet"
+    replacement.write_bytes(tracks.read_bytes())
+    replacement.replace(tracks)
+    with pytest.raises(CivilWindowError, match="changed after verification"):
+        load_civil_window(
+            artifact, segments, window_id,
+            _normalized_snapshots_by_key={artifact.name: snapshot},
+        )

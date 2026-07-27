@@ -1,0 +1,527 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bada-convergence-v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract",
+    "classification",
+    "run",
+    "data",
+    "cells",
+    "summary",
+    "content_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "contract": {
+      "const": "bada-convergence-v1-trust-2026-07"
+    },
+    "classification": {
+      "const": "local-licensed-model-verification-not-ground-truth"
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "config_sha256",
+        "generator",
+        "generator_sha256",
+        "validator_sha256",
+        "schema_sha256",
+        "git",
+        "manifest_schema_sha256"
+      ],
+      "properties": {
+        "config_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "generator": {
+          "const": "Home.Experiments.bada_convergence"
+        },
+        "generator_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "validator_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "schema_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "git": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "commit",
+            "dirty"
+          ],
+          "properties": {
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "dirty": {
+              "type": "boolean"
+            }
+          }
+        },
+        "manifest_schema_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "data": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "logical_id",
+          "sha256"
+        ],
+        "properties": {
+          "logical_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]+$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "cells": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "input",
+          "input_sha256",
+          "status",
+          "reason_code",
+          "failure_class"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "aircraft",
+              "phase",
+              "mass_category",
+              "case_sha256"
+            ],
+            "properties": {
+              "aircraft": {
+                "enum": [
+                  "A319",
+                  "A320",
+                  "A321"
+                ]
+              },
+              "phase": {
+                "enum": [
+                  "climb",
+                  "cruise",
+                  "descent"
+                ]
+              },
+              "mass_category": {
+                "enum": [
+                  "LO",
+                  "AV",
+                  "HI"
+                ]
+              },
+              "case_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          "input_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "not-applicable",
+              "input-insufficient",
+              "non-asymptotic"
+            ]
+          },
+          "reason_code": {
+            "type": "string"
+          },
+          "failure_class": {
+            "enum": [
+              "implementation",
+              "input",
+              "evidence",
+              null
+            ]
+          },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mode",
+              "source_sha256"
+            ],
+            "properties": {
+              "mode": {
+                "enum": [
+                  "CAS",
+                  "MACH"
+                ]
+              },
+              "source_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          "point": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "authority",
+              "source_sha256",
+              "metrics"
+            ],
+            "properties": {
+              "status": {
+                "enum": [
+                  "pass",
+                  "fail",
+                  "not-applicable",
+                  "input-insufficient",
+                  "non-asymptotic"
+                ]
+              },
+              "authority": {
+                "const": "independent-public-formulas-v1"
+              },
+              "source_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "reason_code"
+                  ],
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "pass",
+                        "fail",
+                        "not-applicable",
+                        "input-insufficient",
+                        "non-asymptotic"
+                      ]
+                    },
+                    "reason_code": {
+                      "type": "string"
+                    },
+                    "normalized_residual": {
+                      "type": "number"
+                    },
+                    "observed_order": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "contraction_ratio": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "noise_floor": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "status"
+                      ],
+                      "properties": {
+                        "status": {
+                          "enum": [
+                            "available",
+                            "noise-floor-unavailable"
+                          ]
+                        },
+                        "normalized_value": {
+                          "type": "number"
+                        },
+                        "reason_code": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "runs": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dt_s",
+                "status",
+                "event_sequence_sha256",
+                "terminal_sha256"
+              ],
+              "properties": {
+                "dt_s": {
+                  "enum": [
+                    1.0,
+                    0.5,
+                    0.25
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "not-applicable",
+                    "input-insufficient",
+                    "non-asymptotic"
+                  ]
+                },
+                "event_sequence_sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "terminal_sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          },
+          "convergence": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "status",
+                "reason_code"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "not-applicable",
+                    "input-insufficient",
+                    "non-asymptotic"
+                  ]
+                },
+                "reason_code": {
+                  "type": "string"
+                },
+                "normalized_residual": {
+                  "type": "number"
+                },
+                "observed_order": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "contraction_ratio": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "noise_floor": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "available",
+                        "noise-floor-unavailable"
+                      ]
+                    },
+                    "normalized_value": {
+                      "type": "number"
+                    },
+                    "reason_code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "integrated_gates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "status",
+                "reason_code"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "not-applicable",
+                    "input-insufficient",
+                    "non-asymptotic"
+                  ]
+                },
+                "reason_code": {
+                  "type": "string"
+                },
+                "normalized_residual": {
+                  "type": "number"
+                },
+                "observed_order": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "contraction_ratio": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "noise_floor": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "available",
+                        "noise-floor-unavailable"
+                      ]
+                    },
+                    "normalized_value": {
+                      "type": "number"
+                    },
+                    "reason_code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "diagnostic": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "evidence_scope": {
+                "type": "string"
+              },
+              "logical_id": {
+                "type": "string"
+              },
+              "required_family": {
+                "type": "string"
+              },
+              "required_version": {
+                "type": "string"
+              },
+              "band": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "status_counts",
+        "group_counts",
+        "overall_status"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "group_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "overall_status": {
+          "enum": [
+            "pass",
+            "fail",
+            "input-insufficient"
+          ]
+        }
+      }
+    },
+    "content_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

@@ -61,10 +61,17 @@ class FakeAircraft:
     return repo
 
 
+def _trusted(repo: Path) -> dict[str, str]:
+    commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True,
+                            capture_output=True, text=True).stdout.strip()
+    from Home.Experiments.pybada_reference import _tree_digest
+    return {"expected_commit": commit, "expected_code_tree": _tree_digest(repo / "src")}
+
+
 def _query(repo: Path, aircraft: str = "A320", altitudes: list[float] | None = None):
     return query_pybada_reference(
         repo, family="BADA3", version="bada_316", aircraft=aircraft,
-        altitudes_ft=altitudes or [0, 10000], delta_temp_k=5,
+        altitudes_ft=altitudes or [0, 10000], delta_temp_k=5, **_trusted(repo),
     )
 
 
@@ -134,10 +141,12 @@ def test_dummy_only_families_reject_real_aircraft(tmp_path, family):
     repo = _fake_repo(tmp_path)
     with pytest.raises(PyBADAReferenceError, match="DUMMY only"):
         query_pybada_reference(
-            repo, family=family, version="4.3", aircraft="A320", altitudes_ft=[0]
+            repo, family=family, version="4.3", aircraft="A320", altitudes_ft=[0],
+            **_trusted(repo)
         )
     result = query_pybada_reference(
-        repo, family=family, version="DUMMY", aircraft="DUMMY", altitudes_ft=[0]
+        repo, family=family, version="DUMMY", aircraft="DUMMY", altitudes_ft=[0],
+        **_trusted(repo)
     )
     assert result["ptf"] == {}
 
@@ -148,7 +157,9 @@ def test_cli_uses_environment_default_and_writes_strict_json(tmp_path, monkeypat
     monkeypatch.setenv("PYBADA_REFERENCE_REPO", str(repo))
     assert main([
         "--family", "BADA3", "--version", "bada_316", "--aircraft", "A320",
-        "--altitudes-ft", "0,10000", "--delta-temp-k", "5", "--output", str(output),
+        "--altitudes-ft", "0,10000", "--delta-temp-k", "5",
+        "--expected-commit", _trusted(repo)["expected_commit"],
+        "--expected-code-tree", _trusted(repo)["expected_code_tree"], "--output", str(output),
     ]) == 0
     text = output.read_text(encoding="utf-8")
     assert "NaN" not in text
@@ -186,7 +197,7 @@ def test_optional_local_pybada_integration():
     _require_or_skip_reference(LOCAL_REPO)
     result = query_pybada_reference(
         LOCAL_REPO, family="BADA3", version="bada_316", aircraft="A320",
-        altitudes_ft=[0, 10000], delta_temp_k=0,
+        altitudes_ft=[0, 10000], delta_temp_k=0, **_trusted(LOCAL_REPO),
     )
     assert result["static"]["icao"] == "A320"
     assert result["ptf"]["cruise"]["records"]

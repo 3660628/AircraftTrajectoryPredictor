@@ -1,0 +1,8 @@
+{
+  "domain": "ATP/BADA-381/cross-reference/manifest/v1",
+  "expected_point_count": 0,
+  "manifest_digest": "47627bfc16583009f1bc7b529410fd78e0d43d1573099bad5174853c45b3d272",
+  "ordered_point_hashes": [],
+  "report_salt": "8888888888888888888888888888888888888888888888888888888888888888",
+  "required_field_hashes": {}
+}

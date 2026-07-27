@@ -7,11 +7,9 @@ from dataclasses import dataclass
 from typing import Callable, Protocol
 
 from Home.BadaAircraftPerformance.BadaEnergyFile import (
-    corrected_energy_share_factor,
+    corrected_airborne_energy_rates,
     excess_power_watts,
     isa_properties_at_pressure_altitude,
-    pressure_altitude_rate_mps,
-    tas_acceleration_mps2,
 )
 from Home.BadaAircraftPerformance.BadaForcesFile import (
     FuelFlowMode,
@@ -42,6 +40,7 @@ from Home.Environment.GroundSpeedWind import GroundSpeed, Wind, WindTriangleResu
 from Home.Guidance.SpeedScheduleFile import KNOTS_TO_METERS_PER_SECOND, SpeedSchedule, SpeedTarget
 
 MINIMUM_CORRECTED_CRUISE_ALTITUDE_M = 10_000.0 * 0.3048
+BADA_REFERENCE_GRAVITY_MPS2 = 9.80665
 
 
 class CorrectedDynamicsError(ValueError):
@@ -55,9 +54,18 @@ class CorrectedCapabilityError(CorrectedDynamicsError):
 class CorrectedEnvelopeError(CorrectedDynamicsError):
     """The state violates the OPF flight or mass envelope."""
 
+    def __init__(self, message: str, *, reason_code: str = "ENVELOPE_VIOLATION", diagnostic=None):
+        self.reason_code = reason_code
+        self.diagnostic = dict(diagnostic or {})
+        super().__init__(message)
+
 
 class CorrectedScheduleError(CorrectedDynamicsError):
     """The state and frozen speed-law mode disagree with the active schedule."""
+
+    def __init__(self, message: str, *, reason_code: str = "BADA_SPEED_INITIALIZATION_MISMATCH"):
+        self.reason_code = reason_code
+        super().__init__(message)
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +99,22 @@ class CruiseThrustPolicy(Protocol):
         drag_newtons: float,
         maximum_cruise_thrust_newtons: float,
     ) -> float: ...
+
+
+class AirborneTargetPolicy(Protocol):
+    def __call__(
+        self, state: NumericState, mode: "CorrectedMode",
+        context: "CorrectedDynamicsContext", atmosphere: AtmosphereState,
+        cas_mps: float, mach: float,
+    ) -> SpeedTarget: ...
+
+
+class AirborneThrustPolicy(Protocol):
+    def __call__(
+        self, state: NumericState, mode: "CorrectedMode",
+        context: "CorrectedDynamicsContext", atmosphere: AtmosphereState,
+        drag_newtons: float,
+    ) -> tuple[float, FuelFlowMode]: ...
 
 
 def still_air(_: NumericState) -> Wind:
@@ -127,6 +151,8 @@ class CorrectedDynamicsContext:
     speed_tolerance_mps: float = 0.5
     mach_tolerance: float = 0.002
     cruise_thrust_policy: CruiseThrustPolicy = trim_cruise_thrust
+    airborne_policy_context: object | None = None
+    allow_speed_law_transition_trial: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.parameters, BadaKernelParameters):
@@ -178,7 +204,65 @@ class DerivativeEvaluation:
     rates: EnergyRates
     wind: Wind
     ground_solution: WindTriangleResult
+    energy_residual_watts: float
 
+
+
+def coordinated_load_factor(bank_degrees: float, flight_path_angle_degrees: float = 0.0) -> float:
+    """Return the BADA coordinated-flight normal load factor."""
+    bank = math.radians(bank_degrees)
+    gamma = math.radians(flight_path_angle_degrees)
+    denominator = math.cos(bank)
+    if denominator <= 0.0:
+        raise CorrectedEnvelopeError(
+            "coordinated load factor is undefined", reason_code="LOAD_FACTOR_UNAVAILABLE"
+        )
+    return max(1.0, math.cos(gamma) / denominator)
+
+
+def stall_cas_envelope_mps(
+    parameters: BadaKernelParameters,
+    configuration: AerodynamicConfiguration,
+    mass_kg: float,
+    bank_degrees: float,
+    flight_path_angle_degrees: float = 0.0,
+) -> tuple[float, float]:
+    """Return mass/load-adjusted stall CAS and coordinated load factor."""
+    try:
+        reference = parameters.stall_cas_mps[configuration]
+    except KeyError as exc:
+        raise CorrectedCapabilityError(
+            f"OPF stall speed unavailable for {configuration.value}"
+        ) from exc
+    load_factor = coordinated_load_factor(bank_degrees, flight_path_angle_degrees)
+    adjusted = reference * math.sqrt(
+        mass_kg / parameters.mass.reference_kg * load_factor
+    )
+    return adjusted, load_factor
+
+
+def validate_stall_cas_envelope(
+    cas_mps: float,
+    parameters: BadaKernelParameters,
+    configuration: AerodynamicConfiguration,
+    mass_kg: float,
+    bank_degrees: float,
+    flight_path_angle_degrees: float = 0.0,
+) -> tuple[float, float]:
+    adjusted, load_factor = stall_cas_envelope_mps(
+        parameters, configuration, mass_kg, bank_degrees, flight_path_angle_degrees
+    )
+    if cas_mps <= adjusted:
+        raise CorrectedEnvelopeError(
+            "CAS is at or below mass/load-adjusted stall speed",
+            reason_code="STALL_CAS_ENVELOPE",
+            diagnostic={
+                "configuration": configuration.value,
+                "load_factor": load_factor,
+                "margin_mps": cas_mps - adjusted,
+            },
+        )
+    return adjusted, load_factor
 
 def _local_gravity(latitude_degrees: float, geometric_altitude_m: float) -> float:
     latitude = math.radians(latitude_degrees)
@@ -208,7 +292,9 @@ def _active_target(
     cas_mps: float,
     mach: float,
 ) -> SpeedTarget:
-    target = context.speed_schedule.target_before_step(mode.phase.value, state.altitude)
+    target = context.speed_schedule.target_before_step(
+        mode.phase.value, atmosphere.pressure_altitude_geopotential_m
+    )
     if target is None:
         raise CorrectedScheduleError("cruise speed schedule has no active target")
     expected_law = SpeedLaw.CAS if target.mode == "CAS" else SpeedLaw.MACH
@@ -231,10 +317,40 @@ def _active_target(
     return target
 
 
-def evaluate_corrected_derivative(
-    state: NumericState, mode: CorrectedMode, context: CorrectedDynamicsContext
+def _cruise_airborne_thrust_policy(
+    state: NumericState,
+    mode: CorrectedMode,
+    context: CorrectedDynamicsContext,
+    atmosphere: AtmosphereState,
+    drag_newtons: float,
+) -> tuple[float, FuelFlowMode]:
+    del mode
+    maximum = 0.95 * max_climb_thrust_newtons(
+        context.parameters,
+        atmosphere.pressure_altitude_geopotential_m,
+        context.atmosphere_model.delta_isa_k,
+    )
+    thrust = context.cruise_thrust_policy(state, atmosphere, drag_newtons, maximum)
+    if not math.isfinite(thrust) or thrust < 0.0 or thrust > maximum:
+        raise CorrectedEnvelopeError("cruise thrust policy returned unavailable thrust")
+    return thrust, FuelFlowMode.CRUISE
+
+
+def evaluate_corrected_airborne_point(
+    state: NumericState,
+    mode: CorrectedMode,
+    context: CorrectedDynamicsContext,
+    *,
+    target_policy: AirborneTargetPolicy = _active_target,
+    thrust_policy: AirborneThrustPolicy = _cruise_airborne_thrust_policy,
+    validate_cruise_capability: bool = False,
 ) -> DerivativeEvaluation:
-    """Evaluate one immutable corrected derivative snapshot; altitude is geometric MSL."""
+    """Authoritative corrected BADA airborne point evaluator.
+
+    BADA 3 PTD/total-energy equations use the standard reference gravity g0.
+    The dual geometric/pressure-altitude atmosphere, forces, fuel, ESF, rates,
+    wind projection, and residual are therefore produced once in this function.
+    """
     if not isinstance(state, NumericState):
         raise TypeError("state must be a NumericState")
     if not isinstance(mode, CorrectedMode) or not isinstance(context, CorrectedDynamicsContext):
@@ -243,12 +359,17 @@ def evaluate_corrected_derivative(
         raise CorrectedEnvelopeError("state components must be finite")
     if state.tas <= 0.0:
         raise CorrectedEnvelopeError("TAS must be positive")
-    _validate_capability(state, mode, context)
+    if validate_cruise_capability:
+        _validate_capability(state, mode, context)
 
     parameters = context.parameters
+    if parameters.engine_type.casefold() != "jet":
+        raise CorrectedCapabilityError("corrected airborne evaluator supports jet aircraft only")
     if not parameters.mass.minimum_kg <= state.mass <= parameters.mass.maximum_kg:
         raise CorrectedEnvelopeError("mass is outside OPF bounds")
-    atmosphere = context.atmosphere_model.state_at(state.altitude)
+    atmosphere = context.atmosphere_model.state_for_dynamics(
+        state.geometric_altitude_m, state.pressure_altitude_geopotential_m
+    )
     if atmosphere.pressure_profile_mode is not AtmosphereProfileMode.BADA_ISA_DEVIATION:
         raise CorrectedCapabilityError("corrected BADA dynamics requires BADA_ISA_DEVIATION")
     pressure_altitude = atmosphere.pressure_altitude_geopotential_m
@@ -263,93 +384,75 @@ def evaluate_corrected_derivative(
         raise CorrectedEnvelopeError("CAS exceeds VMO")
     if mach > parameters.envelope.mmo:
         raise CorrectedEnvelopeError("Mach exceeds MMO")
-    try:
-        reference_stall = parameters.stall_cas_mps[mode.configuration]
-    except KeyError as exc:
-        raise CorrectedCapabilityError("OPF clean stall speed is unavailable") from exc
-    adjusted_stall = reference_stall * math.sqrt(state.mass / parameters.mass.reference_kg)
-    if cas_mps <= adjusted_stall:
-        raise CorrectedEnvelopeError("CAS is at or below mass-adjusted clean stall speed")
+    adjusted_stall, _ = validate_stall_cas_envelope(
+        cas_mps, parameters, mode.configuration, state.mass, context.bank
+    )
+    target = target_policy(state, mode, context, atmosphere, cas_mps, mach)
 
-    target = _active_target(state, mode, context, atmosphere, cas_mps, mach)
-    gravity = context.local_gravity_mps2 or _local_gravity(context.latitude, state.altitude)
+    # BADA PTD and total-energy equations are defined with standard g0, not
+    # latitude/altitude-varying geodetic gravity. local_gravity_mps2 remains a
+    # source-compatible context field but does not alter corrected BADA math.
+    gravity = BADA_REFERENCE_GRAVITY_MPS2
     drag = corrected_drag_newtons(
-        parameters,
-        mode.configuration,
-        state.mass,
-        state.tas,
-        atmosphere.density_kg_m3,
-        bank_angle_degrees=context.bank,
+        parameters, mode.configuration, state.mass, state.tas,
+        atmosphere.density_kg_m3, bank_angle_degrees=context.bank,
         gravity_mps2=gravity,
+        gear_down=mode.configuration is AerodynamicConfiguration.LANDING,
     )
-    maximum_cruise_thrust = 0.95 * max_climb_thrust_newtons(
-        parameters, pressure_altitude, context.atmosphere_model.delta_isa_k
-    )
-    thrust = context.cruise_thrust_policy(state, atmosphere, drag, maximum_cruise_thrust)
-    if not math.isfinite(thrust) or thrust < 0.0 or thrust > maximum_cruise_thrust:
-        raise CorrectedEnvelopeError("cruise thrust policy returned unavailable thrust")
+    thrust, fuel_mode = thrust_policy(state, mode, context, atmosphere, drag)
+    if not math.isfinite(thrust) or thrust < 0.0:
+        raise CorrectedEnvelopeError("airborne thrust policy returned invalid thrust")
     power = excess_power_watts(thrust, drag, state.tas)
     fuel = jet_fuel_flow_kgps(
-        parameters,
-        FuelFlowMode.CRUISE,
-        true_airspeed_mps=state.tas,
-        thrust_newtons=thrust,
+        parameters, fuel_mode, true_airspeed_mps=state.tas,
+        thrust_newtons=thrust, pressure_altitude_m=pressure_altitude,
     )
 
     isa = isa_properties_at_pressure_altitude(pressure_altitude)
     layer = AtmosphereLayer.ISOTHERMAL_OR_ABOVE if isa.is_isothermal else AtmosphereLayer.TROPOSPHERE
-    esf = corrected_energy_share_factor(
-        mode.speed_law,
-        mach,
-        atmosphere.temperature_k,
-        isa.temperature_lapse_rate_k_per_m,
-        gravity,
-        R_AIR,
-        GAMMA,
-        layer,
+    energy = corrected_airborne_energy_rates(
+        speed_law=mode.speed_law, mach=mach, temperature_k=atmosphere.temperature_k,
+        isa_temperature_k=atmosphere.isa_temperature_k,
+        temperature_lapse_rate_k_per_m=isa.temperature_lapse_rate_k_per_m,
+        physical_geopotential_altitude_m=atmosphere.geopotential_altitude_m,
+        excess_power_w=power, mass_kg=state.mass, tas_mps=state.tas,
+        gravity_mps2=gravity, gas_constant_j_per_kg_k=R_AIR, gamma=GAMMA,
+        atmosphere_layer=layer, earth_radius_m=EARTH_RADIUS_M,
     )
-    pressure_rate = pressure_altitude_rate_mps(
-        power,
-        esf,
-        state.mass,
-        gravity,
-        atmosphere.temperature_k,
-        atmosphere.temperature_k - isa.temperature_k,
-    )
-    geopotential_rate = pressure_rate * atmosphere.temperature_k / isa.temperature_k
-    geometric_rate = geopotential_rate * (
-        EARTH_RADIUS_M / (EARTH_RADIUS_M - atmosphere.geopotential_altitude_m)
-    ) ** 2
-    acceleration = tas_acceleration_mps2(power, esf, state.mass, state.tas)
-
     wind = context.wind_input(state)
     if not isinstance(wind, Wind):
         raise TypeError("wind_input must return Wind")
     ground = context.ground_speed_solver(state.tas, context.track_degrees, wind)
-    if not isinstance(ground, WindTriangleResult) or not math.isfinite(
-        ground.groundSpeedMetersPerSecond
-    ):
+    if not isinstance(ground, WindTriangleResult) or not math.isfinite(ground.groundSpeedMetersPerSecond):
         raise CorrectedDynamicsError("ground speed solver returned an invalid solution")
-    derivative = StateDerivative(
-        altitude=geometric_rate,
-        tas=acceleration,
-        distance=ground.groundSpeedMetersPerSecond,
-        mass=-fuel,
+    derivative = StateDerivative.from_dynamics(
+        geometric_altitude_rate_mps=energy.geometric_altitude_rate_mps,
+        pressure_altitude_geopotential_rate_mps=energy.pressure_altitude_geopotential_rate_mps,
+        tas_acceleration_mps2=energy.tas_acceleration_mps2,
+        distance_rate_mps=ground.groundSpeedMetersPerSecond,
+        mass_rate_kgps=-fuel,
     )
-    rates = EnergyRates(esf, pressure_rate, geopotential_rate, geometric_rate, acceleration)
+    rates = EnergyRates(
+        energy.energy_share_factor, energy.pressure_altitude_geopotential_rate_mps,
+        energy.physical_geopotential_altitude_rate_mps,
+        energy.geometric_altitude_rate_mps, energy.tas_acceleration_mps2,
+    )
+    residual = power - state.mass * (
+        state.tas * energy.tas_acceleration_mps2
+        + gravity * energy.physical_geopotential_altitude_rate_mps
+    )
     return DerivativeEvaluation(
-        derivative,
-        atmosphere,
-        target,
-        cas_mps,
-        mach,
-        adjusted_stall,
-        gravity,
-        ForceSnapshot(thrust, drag, power),
-        fuel,
-        rates,
-        wind,
-        ground,
+        derivative, atmosphere, target, cas_mps, mach, adjusted_stall, gravity,
+        ForceSnapshot(thrust, drag, power), fuel, rates, wind, ground, residual,
+    )
+
+
+def evaluate_corrected_derivative(
+    state: NumericState, mode: CorrectedMode, context: CorrectedDynamicsContext
+) -> DerivativeEvaluation:
+    """Compatibility cruise/CLEAN adapter to the authoritative airborne evaluator."""
+    return evaluate_corrected_airborne_point(
+        state, mode, context, validate_cruise_capability=True
     )
 
 
@@ -364,6 +467,9 @@ def make_derivative(
 
 
 __all__ = [
+    "AirborneTargetPolicy",
+    "AirborneThrustPolicy",
+    "BADA_REFERENCE_GRAVITY_MPS2",
     "CorrectedCapabilityError",
     "CorrectedDynamicsContext",
     "CorrectedDynamicsError",
@@ -375,9 +481,13 @@ __all__ = [
     "EnergyRates",
     "GroundSpeedSolver",
     "WindInput",
+    "evaluate_corrected_airborne_point",
     "evaluate_corrected_derivative",
     "make_derivative",
     "solve_ground_track",
     "still_air",
     "trim_cruise_thrust",
+    "coordinated_load_factor",
+    "stall_cas_envelope_mps",
+    "validate_stall_cas_envelope",
 ]

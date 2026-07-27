@@ -3,6 +3,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "horizonSeconds": {
+      "items": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
     "models": {
       "items": {
         "additionalProperties": false,
@@ -118,7 +126,8 @@
     "segmentArtifact",
     "windowIdsDigest",
     "models",
-    "prehistorySeconds"
+    "prehistorySeconds",
+    "horizonSeconds"
   ],
   "type": "object"
 }

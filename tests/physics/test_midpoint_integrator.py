@@ -167,3 +167,38 @@ def test_state_validator_exception_is_not_swallowed():
             lambda _: StateDerivative(1.0, 0.0, 1.0, 0.0),
             state_validator=validator,
         )
+
+
+def test_dual_altitude_state_requires_explicit_new_construction_and_advances_both_rates():
+    state = NumericState.from_dynamics(
+        geometric_altitude_m=1000.0,
+        pressure_altitude_geopotential_m=1200.0,
+        tas_mps=100.0,
+        distance_m=10.0,
+        mass_kg=5000.0,
+    )
+
+    def rhs(snapshot):
+        return StateDerivative.from_dynamics(
+            geometric_altitude_rate_mps=1.0 + snapshot.pressure_altitude_geopotential_m / 1200.0,
+            pressure_altitude_geopotential_rate_mps=3.0,
+            tas_acceleration_mps2=2.0,
+            distance_rate_mps=100.0,
+            mass_rate_kgps=-1.0,
+        )
+
+    result = midpoint_step(state, 2.0, rhs)
+    assert result.diagnostics.k1.geometric_altitude_rate_mps == pytest.approx(2.0)
+    assert result.diagnostics.k2.geometric_altitude_rate_mps == pytest.approx(2.0025)
+    assert result.state.geometric_altitude_m == pytest.approx(1004.005)
+    assert result.state.pressure_altitude_geopotential_m == pytest.approx(1206.0)
+    assert result.state.tas_mps == pytest.approx(104.0)
+
+
+def test_legacy_four_component_factory_maps_altitude_to_both_datums():
+    state = NumericState.from_legacy(altitude=123.0, tas=45.0, distance=6.0, mass=7.0)
+    assert state.geometric_altitude_m == 123.0
+    assert state.pressure_altitude_geopotential_m == 123.0
+    assert state.altitude == 123.0
+    with pytest.raises(TypeError):
+        NumericState(123.0, 124.0, 45.0, 6.0, 7.0)

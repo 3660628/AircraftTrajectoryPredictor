@@ -40,7 +40,16 @@ class CoordinatorZeroProgressError(CoordinatorError):
 
 
 class CoordinatorEventApplicationError(CoordinatorError):
-    """An event reducer failed; no coordinated result was produced."""
+    """An event reducer failed; no coordinated result was produced.
+
+    The original exception remains available through ``__cause__`` and its typed
+    reason is mirrored for callers that classify failures without traceback access.
+    """
+
+    def __init__(self, message: str, *, cause: Exception | None = None) -> None:
+        self.reason_code = getattr(cause, "reason_code", None)
+        self.diagnostic = dict(getattr(cause, "diagnostic", {}) or {})
+        super().__init__(message)
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,7 +132,8 @@ def apply_events(
                 candidate = event.apply(candidate)
             except Exception as exc:
                 raise CoordinatorEventApplicationError(
-                    f"event {event.name!r} ({event.event_id!r}) reducer failed"
+                    f"event {event.name!r} ({event.event_id!r}) reducer failed: {exc}",
+                    cause=exc,
                 ) from exc
             if not isinstance(candidate, CoordinatedState):
                 raise CoordinatorEventApplicationError(
@@ -295,7 +305,7 @@ class BadaStepCoordinator(Generic[ModeT]):
                     self._state_validator("event", candidate)
                 except Exception as exc:
                     raise CoordinatorEventApplicationError(
-                        "event batch produced an invalid state"
+                        f"event batch produced an invalid state: {exc}", cause=exc
                     ) from exc
 
             applied_ids = tuple(record.event_id for record in batch_records)

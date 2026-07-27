@@ -201,8 +201,10 @@ def test_corrected_full_mission_tests_declare_local_bada_markers():
 
     assert marker_names == {"local_bada", "licensed_data"}
     assert test_names == {
-        "test_real_opf_apf_corrected_mission_covers_all_standard_phases_without_legacy",
-        "test_corrected_full_mission_has_stable_dt_refinement",
+        "test_ground_to_airborne_nominal_requires_version_matched_gpf_rules",
+        "test_ground_to_airborne_capture_is_explicitly_unsupported_with_fixture_rules",
+        "test_real_apf_airborne_phase_chain_preserves_dual_hp_and_event_order",
+        "test_real_apf_airborne_phase_chain_has_stable_dt_refinement",
     }
 
 

@@ -20,7 +20,11 @@ from Home.Simulation.civil_open_loop import (
     predict_civil_window,
 )
 
-from .civil_windows import LoadedCivilWindow, load_civil_window
+from .civil_windows import (
+    LoadedCivilWindow,
+    build_verified_normalized_snapshot,
+    load_civil_window,
+)
 
 EARTH_RADIUS_M = 6_371_008.8
 
@@ -298,6 +302,7 @@ def evaluate_civil_artifact(
     *,
     limit: int | None = None,
     prehistory_seconds: float = 120.0,
+    horizon_seconds: tuple[int, ...] | None = None,
 ) -> dict[str, Any]:
     import pyarrow.parquet as pq
 
@@ -308,24 +313,45 @@ def evaluate_civil_artifact(
         for category in (p.mass_sensitivity if p.model.value.startswith("bada-") else ("AV",))
     )
     window_rows = pq.read_table(
-        segments / "window-index.parquet", columns=["window_id", "aircraft_group_id"]
+        segments / "window-index.parquet",
+        columns=["window_id", "aircraft_group_id", "horizon_seconds"],
     ).to_pylist()
+    selected_horizons = set(horizon_seconds or ())
+    if selected_horizons:
+        window_rows = [
+            row for row in window_rows if row.get("horizon_seconds") in selected_horizons
+        ]
     window_ids = sorted(row["window_id"] for row in window_rows)
     if limit is not None:
         window_ids = window_ids[:limit]
     selected = set(window_ids)
     groups = {row["aircraft_group_id"] for row in window_rows if row["window_id"] in selected}
-    normalized_rows = []
+    normalized_rows_by_group: dict[str, list[dict[str, Any]]] = defaultdict(list)
     normalized_map = (
         normalized if isinstance(normalized, dict) else {normalized.resolve().name: normalized}
     )
-    for artifact_path in normalized_map.values():
-        normalized_file = pq.ParquetFile(artifact_path / "tracks.parquet")
+    normalized_snapshots_by_key = {
+        key: build_verified_normalized_snapshot(path) for key, path in normalized_map.items()
+    }
+    for artifact_key, artifact_path in normalized_map.items():
+        normalized_file = normalized_snapshots_by_key[artifact_key].parquet
         for batch in normalized_file.iter_batches():
-            normalized_rows.extend(
-                row for row in batch.to_pylist() if row["aircraft_group_id"] in groups
-            )
-    normalized_rows_tuple = tuple(normalized_rows)
+            for row in batch.to_pylist():
+                if row["aircraft_group_id"] in groups:
+                    normalized_rows_by_group[row["aircraft_group_id"]].append(row)
+    normalized_rows_index = {
+        group: tuple(rows) for group, rows in normalized_rows_by_group.items()
+    }
+    derived_verified = __import__(
+        "Home.Validation.civil_windows", fromlist=["_verify_derived"]
+    )._verify_derived(segments)
+    _, _, segment_parquet, window_parquet = derived_verified
+    segment_rows_by_id = {
+        row["segment_id"]: row for row in segment_parquet.read().to_pylist()
+    }
+    window_rows_by_id = {
+        row["window_id"]: row for row in window_parquet.read().to_pylist()
+    }
     eligibility_path = segments / "eligibility.json"
     segment_files = [segments / name for name in ("segments.parquet", "window-index.parquet", "split-manifest.json")]
     normalized_descriptors = {
@@ -350,6 +376,7 @@ def evaluate_civil_artifact(
             for p in policies
         ],
         "prehistorySeconds": prehistory_seconds,
+        "horizonSeconds": sorted(selected_horizons),
     }
     request_key = _request_key(request)
 
@@ -384,7 +411,11 @@ def evaluate_civil_artifact(
                 segments,
                 window_id,
                 prehistory_seconds=prehistory_seconds,
-                _normalized_rows=normalized_rows_tuple,
+                _normalized_rows_by_group=normalized_rows_index,
+                _derived_verified=derived_verified,
+                _segment_rows_by_id=segment_rows_by_id,
+                _window_rows_by_id=window_rows_by_id,
+                _normalized_snapshots_by_key=normalized_snapshots_by_key,
             )
             source_digests = window.provenance
             overshoots.append(window.truth.endpoint_overshoot_seconds)

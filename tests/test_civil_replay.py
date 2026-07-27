@@ -4,7 +4,12 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from Home.Simulation.civil_open_loop import CivilModel, ModelPolicy, predict_civil_window
+from Home.Simulation.civil_open_loop import (
+    CivilModel,
+    ModelPolicy,
+    classify_causal_phase,
+    predict_civil_window,
+)
 from Home.Validation.civil_prediction import _summary_from_detail, evaluate_prediction
 from Home.Validation.civil_windows import (
     CivilObservation,
@@ -131,11 +136,29 @@ def test_default_mass_category_is_average_and_kinematic_reports_average_gs():
     assert prediction.ground_speed_kt == prediction.average_ground_speed_kt
 
 
-def test_negative_airborne_altitude_is_typed_reject():
+def test_negative_airborne_altitude_is_not_rejected_as_ground():
     result = predict_civil_window(
         start(t0=obs(baro_altitude_ft=-1.0)), ModelPolicy(CivilModel.CVVR)
     )
-    assert result.reason.value == "invalid-pressure-altitude"
+    assert result.prediction is not None
+
+
+def test_causal_phase_requires_history_and_is_future_independent():
+    with pytest.raises(Exception) as exc_info:
+        classify_causal_phase(start(pre_t0_history=()))
+    assert exc_info.value.reason.value == "phase-history-insufficient"
+    history = (obs(-20, baro_rate_fpm=700.0), obs(-10, baro_rate_fpm=650.0))
+    causal = start(t0=obs(baro_rate_fpm=620.0), pre_t0_history=history)
+    assert classify_causal_phase(causal) == "climb"
+    future_mutated = replace(causal, phase_label_audit_only="descent")
+    assert classify_causal_phase(future_mutated) == "climb"
+
+
+def test_causal_phase_rejects_hysteresis_band():
+    history = (obs(-20, baro_rate_fpm=510.0), obs(-10, baro_rate_fpm=520.0))
+    with pytest.raises(Exception) as exc_info:
+        classify_causal_phase(start(t0=obs(baro_rate_fpm=530.0), pre_t0_history=history))
+    assert exc_info.value.reason.value == "phase-history-ambiguous"
 
 
 def test_replay_summary_counts_endpoint_overshoot_once_per_window():
@@ -155,3 +178,26 @@ def test_replay_summary_counts_endpoint_overshoot_once_per_window():
             )
     _, _, summary = _summary_from_detail({"evaluations": evaluations})
     assert summary == {"count": 2, "min": 1.0, "max": 3.0, "mean": 2.0}
+
+
+def test_causal_phase_uses_only_nearest_contiguous_dwell_window():
+    history = (
+        obs(-60, baro_rate_fpm=-700.0),
+        obs(-50, baro_rate_fpm=-700.0),
+        obs(-20, baro_rate_fpm=700.0),
+        obs(-10, baro_rate_fpm=700.0),
+    )
+    causal = start(t0=obs(baro_rate_fpm=700.0), pre_t0_history=history)
+
+    assert classify_causal_phase(causal) == "climb"
+
+
+def test_causal_phase_gap_breaks_dwell_and_rejects_insufficient_recent_window():
+    history = (
+        obs(-40, baro_rate_fpm=700.0),
+        obs(-30, baro_rate_fpm=700.0),
+        obs(-5, baro_rate_fpm=700.0),
+    )
+    with pytest.raises(Exception) as exc_info:
+        classify_causal_phase(start(t0=obs(baro_rate_fpm=700.0), pre_t0_history=history))
+    assert exc_info.value.reason.value == "phase-history-insufficient"

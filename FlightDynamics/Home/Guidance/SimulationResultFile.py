@@ -36,6 +36,7 @@ class TrajectorySample:
     terminationReason: str | None = None
     stateSequenceNumber: int | None = None
     kernelImplementation: str | None = None
+    pressureAltitudeGeopotentialMeters: float | None = None
 
     def __post_init__(self) -> None:
         if not self.sampleId:

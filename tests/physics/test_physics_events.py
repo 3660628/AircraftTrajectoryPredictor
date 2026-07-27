@@ -415,3 +415,53 @@ def test_suppressed_event_id_rearms_after_leaving_zero_band():
 
     assert batch is not None
     assert batch.time == pytest.approx(0.5, abs=1.0e-6)
+
+
+def test_directed_crossing_survives_value_tolerance_larger_than_tiny_probe_slope():
+    event = PhysicsEvent("slow-rise", lambda state: state.position - 0.5, direction=1)
+
+    batch = locate_earliest_events(
+        TrialState(0.0), 1.0, [event], linear_trial,
+        time_tolerance=1e-6, value_tolerance=0.1, scan_subintervals=32,
+    )
+
+    assert batch is not None
+    assert batch.time == pytest.approx(0.5, abs=0.1)
+
+
+@pytest.mark.parametrize(("target", "expected"), [(0.0, 0.0), (1.0, 1.0), (0.5, 0.5)])
+def test_directed_exact_zero_accepts_tiny_same_direction_neighbors(target, expected):
+    event = PhysicsEvent(
+        "slow", lambda state: 1.0e-9 * (state.position - target), direction=1
+    )
+
+    batch = locate_earliest_events(
+        TrialState(0.0), 1.0, [event], linear_trial,
+        value_tolerance=1.0e-6, scan_subintervals=2,
+    )
+
+    assert batch is not None
+    assert batch.time == expected
+
+
+def test_suppressed_directed_start_zero_does_not_repeat_before_rearming():
+    event = PhysicsEvent("slow", lambda state: 1.0e-9 * state.position, direction=1)
+
+    assert locate_earliest_events(
+        TrialState(0.0), 1.0, [event], linear_trial, value_tolerance=1.0e-6,
+        suppressed_at_start={"slow"},
+    ) is None
+
+
+def test_directed_event_accepts_exact_sampled_endpoint_contact():
+    event = PhysicsEvent(
+        "endpoint", lambda state: state.position - 1.0, direction=1
+    )
+
+    batch = locate_earliest_events(
+        TrialState(0.0), 1.0, [event], linear_trial, scan_subintervals=4
+    )
+
+    assert batch is not None
+    assert batch.time == pytest.approx(1.0)
+    assert batch.occurrences[0].value == 0.0

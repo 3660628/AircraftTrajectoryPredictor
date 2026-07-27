@@ -13,6 +13,14 @@ from Home.BadaAircraftPerformance.BadaCorrectedDynamicsFile import (
     CorrectedCapabilityError,
     CorrectedDynamicsContext,
     CorrectedMode,
+    evaluate_corrected_derivative,
+    stall_cas_envelope_mps,
+)
+from Home.BadaAircraftPerformance.BadaCorrectedPhaseStepFile import (
+    CorrectedPhaseContext,
+    CorrectedPhaseModel,
+    advance_phase,
+    evaluate_phase_derivative,
 )
 from Home.BadaAircraftPerformance.BadaIntegratorFile import NumericState
 from Home.BadaAircraftPerformance.BadaKernelParametersFile import (
@@ -32,9 +40,9 @@ from Home.BadaAircraftPerformance.CorrectedBadaPhysicsKernelFile import (
     FlightPhase,
     SpeedLaw,
 )
-from Home.Environment.AtmosphereModel import AtmosphereModel, mach_to_tas
+from Home.Environment.AtmosphereModel import AtmosphereModel, cas_to_tas, mach_to_tas
 from Home.Environment.GroundSpeedWind import Wind
-from Home.Guidance.SpeedScheduleFile import SpeedSchedule, SpeedTarget
+from Home.Guidance.SpeedScheduleFile import SpeedConstraint, SpeedSchedule, SpeedTarget
 
 KNOT = 0.514444444
 
@@ -304,3 +312,224 @@ def test_midpoint_runtime_has_second_order_mass_convergence(parameters):
     coarse_error = abs(_integrate_mass(parameters, 1.25) - reference)
     fine_error = abs(_integrate_mass(parameters, 0.625) - reference)
     assert coarse_error / fine_error > 3.5
+
+
+def test_crossover_event_uses_pressure_altitude_not_geometric_altitude(parameters):
+    context, initial = setup(parameters, altitude=9_100.0)
+    shifted = replace(
+        context,
+        atmosphere_model=AtmosphereModel(reference_sea_level_pressure_pa=95_000.0),
+        speed_schedule=SpeedSchedule(
+            {"cruise": SpeedTarget("MACH", 0.75)},
+            crossover_altitudes_feet={"cruise": 30_000.0},
+        ),
+    )
+    snapshot = shifted.atmosphere_model.state_at(initial.numeric.altitude)
+    assert snapshot.pressure_altitude_geopotential_m > 30_000.0 * 0.3048
+    model = CruiseSegmentModel(
+        shifted, step_initial_distance=initial.numeric.distance, maximum_ground_distance=None
+    )
+    cas_mode = replace(initial.mode, speed_law=SpeedLaw.CAS)
+    dual_numeric = NumericState.from_dynamics(
+        geometric_altitude_m=initial.numeric.geometric_altitude_m,
+        pressure_altitude_geopotential_m=snapshot.pressure_altitude_geopotential_m,
+        tas_mps=initial.numeric.tas_mps, distance_m=initial.numeric.distance_m,
+        mass_kg=initial.numeric.mass_kg,
+    )
+    dual = CoordinatedState(dual_numeric, cas_mode)
+    event = model.events(dual.numeric, cas_mode)[0]
+
+    assert event.event_id == "speed-law-crossover"
+    assert event.value(dual) > 0.0
+
+
+def test_production_phase_path_calls_arpm_authoritative_target(parameters):
+    atmosphere_model = AtmosphereModel()
+    altitude = 300.0
+    atmosphere = atmosphere_model.state_at(altitude)
+    schedule = SpeedSchedule(
+        {"climb": SpeedTarget("MACH", 0.75), "climb-CAS": SpeedTarget("CAS", 250.0)},
+        constraints=(
+            SpeedConstraint(
+                SpeedTarget("CAS", 180.0, "ARPM", band="climb-below-1500"),
+                0.0,
+                1500.0,
+                ("climb",),
+                50,
+            ),
+        ),
+    )
+    context = CorrectedPhaseContext(
+        parameters, atmosphere_model, schedule, 45.0, 90.0, Wind(), 0.0,
+        0.0, 0.0, 10_000.0, 900.0, 100_000.0, parameters.mass.minimum_kg,
+    )
+    state = NumericState(altitude, cas_to_tas(180.0 * KNOT, atmosphere), 0.0, 60_000.0)
+    climb_mode = CorrectedMode(FlightPhase.CLIMB, Config.CLEAN, SpeedLaw.CAS)
+
+    result = evaluate_phase_derivative(state, climb_mode, context)
+
+    assert result.target_speed_mps == pytest.approx(state.tas)
+
+
+def _phase_context(parameters, *, minimum_mass=None):
+    atmosphere = AtmosphereModel()
+    schedule = SpeedSchedule(
+        {
+            "climb": SpeedTarget("MACH", 0.75),
+            "climb-CAS": SpeedTarget("CAS", 180.0),
+            "cruise": SpeedTarget("MACH", 0.75),
+            "cruise-CAS": SpeedTarget("CAS", 250.0),
+            "descent": SpeedTarget("MACH", 0.70),
+            "descent-CAS": SpeedTarget("CAS", 180.0),
+        },
+        crossover_altitudes_feet={"climb": 30_000.0, "descent": 28_000.0},
+    )
+    return CorrectedPhaseContext(
+        parameters, atmosphere, schedule, 45.0, 90.0, Wind(), 0.0,
+        0.0, 0.0, 10_000.0, 900.0, 100_000.0,
+        parameters.mass.minimum_kg if minimum_mass is None else minimum_mass,
+    )
+
+
+def test_minimum_mass_coarse_step_locates_terminal_without_trial_exception(parameters):
+    context = _phase_context(parameters, minimum_mass=59_999.99)
+    atmosphere = context.atmosphere.state_at(10_000.0)
+    initial = CoordinatedState(
+        NumericState(10_000.0, mach_to_tas(0.75, atmosphere), 0.0, 60_000.0),
+        CorrectedMode(FlightPhase.CRUISE, Config.CLEAN, SpeedLaw.MACH),
+    )
+
+    result = advance_phase(
+        initial, 100.0, context, time_tolerance=1e-10, value_tolerance=1e-7
+    )
+
+    assert result.termination == "terminal"
+    assert result.event_records[-1].event_id == "fuel-envelope"
+    assert result.final_state.numeric.mass >= context.minimum_mass_kg
+    assert result.final_state.numeric.mass - context.minimum_mass_kg <= 1e-7
+
+
+def test_accelerating_distance_bound_locates_root_and_keeps_phase_events(parameters):
+    context = replace(_phase_context(parameters), cruise_altitude_m=9_999.0)
+    atmosphere = context.atmosphere.state_at(9_999.0)
+    initial = CoordinatedState(
+        NumericState(9_999.0, mach_to_tas(0.75, atmosphere), 0.0, 60_000.0),
+        CorrectedMode(FlightPhase.CLIMB, Config.CLEAN, SpeedLaw.MACH),
+    )
+
+    result = advance_phase(
+        initial, 30.0, context, maximum_ground_distance_m=2_000.0,
+        value_tolerance=1e-4,
+    )
+
+    assert result.termination == "terminal"
+    assert result.final_state.numeric.distance <= 2_000.0
+    assert 2_000.0 - result.final_state.numeric.distance <= 2e-4
+    assert result.event_records[-1].event_id == "maximum-ground-distance"
+    assert [record.event_id for record in result.event_records] == [
+        "top-of-climb", "maximum-ground-distance"
+    ]
+
+
+@pytest.mark.parametrize("reference_pressure", [95_000.0, 104_000.0])
+def test_liftoff_guard_uses_dual_pressure_altitude_and_shared_ground_stall(
+    parameters, reference_pressure
+):
+    base = _phase_context(parameters)
+    atmosphere_model = AtmosphereModel(reference_sea_level_pressure_pa=reference_pressure)
+    context = replace(base, atmosphere=atmosphere_model)
+    geometric_altitude = 600.0
+    pressure_altitude = 1_900.0
+    mass = 60_000.0
+    atmosphere = atmosphere_model.state_for_dynamics(geometric_altitude, pressure_altitude)
+    stall, load = stall_cas_envelope_mps(
+        parameters, Config.TAKEOFF, mass, 0.0, flight_path_angle_degrees=0.0
+    )
+    target_cas = 1.2 * stall
+    initial = CoordinatedState(
+        NumericState.from_dynamics(
+            geometric_altitude_m=geometric_altitude,
+            pressure_altitude_geopotential_m=pressure_altitude,
+            tas_mps=cas_to_tas(target_cas - 1.0, atmosphere),
+            distance_m=0.0,
+            mass_kg=mass,
+        ),
+        CorrectedMode(FlightPhase.DEPARTURE_GROUND_RUN, Config.TAKEOFF, SpeedLaw.CAS),
+    )
+    model = CorrectedPhaseModel(context)
+    liftoff = next(event for event in model.events(initial.numeric, initial.mode)
+                   if event.event_id == "liftoff")
+    at_threshold = replace(
+        initial,
+        numeric=replace(initial.numeric, tas_mps=cas_to_tas(target_cas, atmosphere)),
+    )
+
+    assert load == pytest.approx(1.0)
+    assert liftoff.value(initial) < 0.0
+    assert liftoff.value(at_threshold) == pytest.approx(0.0, abs=1e-10)
+    assert at_threshold.numeric.geometric_altitude_m != pressure_altitude
+
+
+@pytest.mark.parametrize("delta_isa_k", [-20.0, 0.0, 20.0])
+@pytest.mark.parametrize("bank_degrees", [0.0, 25.0])
+def test_full_phase_and_cruise_share_identical_airborne_point_math(
+    parameters, delta_isa_k, bank_degrees
+):
+    atmosphere_model = AtmosphereModel(delta_isa_k=delta_isa_k)
+    geometric_altitude = 10_000.0
+    pressure_altitude = 10_350.0
+    atmosphere = atmosphere_model.state_for_dynamics(
+        geometric_altitude, pressure_altitude
+    )
+    schedule = SpeedSchedule({"cruise": SpeedTarget("MACH", 0.75)})
+    numeric = NumericState.from_dynamics(
+        geometric_altitude_m=geometric_altitude,
+        pressure_altitude_geopotential_m=pressure_altitude,
+        tas_mps=mach_to_tas(0.75, atmosphere),
+        distance_m=1234.0,
+        mass_kg=60_000.0,
+    )
+    mode = CorrectedMode(FlightPhase.CRUISE, Config.CLEAN, SpeedLaw.MACH)
+    cruise_context = CorrectedDynamicsContext(
+        parameters, atmosphere_model, schedule, 45.0, bank=bank_degrees
+    )
+    phase_context = CorrectedPhaseContext(
+        parameters, atmosphere_model, schedule, 45.0, 0.0, Wind(), bank_degrees,
+        0.0, 0.0, geometric_altitude, 900.0, 100_000.0,
+        parameters.mass.minimum_kg,
+    )
+
+    cruise = evaluate_corrected_derivative(numeric, mode, cruise_context)
+    full_phase = evaluate_phase_derivative(numeric, mode, phase_context)
+
+    assert full_phase.atmosphere == cruise.atmosphere
+    assert full_phase.gravity_mps2 == cruise.gravity_mps2
+    assert full_phase.cas_mps == cruise.cas_mps
+    assert full_phase.mach == cruise.mach
+    assert full_phase.forces == cruise.forces
+    assert full_phase.fuel_flow_kgps == cruise.fuel_flow_kgps
+    assert full_phase.rates == cruise.rates
+    assert full_phase.derivative == cruise.derivative
+    assert full_phase.energy_residual_watts == cruise.energy_residual_watts
+
+
+def test_production_callers_do_not_reimplement_airborne_force_or_energy_math():
+    import inspect
+
+    import Home.BadaAircraftPerformance.BadaCorrectedCruiseStepFile as cruise_module
+    import Home.BadaAircraftPerformance.BadaCorrectedPhaseStepFile as phase_module
+
+    forbidden = (
+        "corrected_drag_newtons",
+        "max_climb_thrust_newtons",
+        "descent_thrust_newtons",
+        "jet_fuel_flow_kgps",
+        "corrected_airborne_energy_rates",
+        "excess_power_watts",
+    )
+    cruise_source = inspect.getsource(cruise_module)
+    phase_source = inspect.getsource(phase_module.evaluate_phase_derivative)
+    phase_airborne_source = phase_source[phase_source.index("dynamics_context ="):]
+    for symbol in forbidden:
+        assert symbol not in cruise_source
+        assert symbol not in phase_airborne_source

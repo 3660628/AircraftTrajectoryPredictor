@@ -1,0 +1,431 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bada-cross-reference-v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract",
+    "classification",
+    "identity",
+    "layers",
+    "summary",
+    "content_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "contract": {
+      "const": "bada-cross-reference-v1-trust-2026-07-point-bound"
+    },
+    "classification": {
+      "const": "aggregate-cross-reference-not-ground-truth"
+    },
+    "identity": {
+      "$ref": "#/$defs/treeIdentity"
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "same_version_bada_381",
+        "pybada_316_cross_version",
+        "adsbiq_development_reference"
+      ],
+      "properties": {
+        "same_version_bada_381": {
+          "$ref": "#/$defs/same"
+        },
+        "pybada_316_cross_version": {
+          "$ref": "#/$defs/cross"
+        },
+        "adsbiq_development_reference": {
+          "$ref": "#/$defs/adsbiq"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "points",
+        "field_comparisons",
+        "overall_status"
+      ],
+      "properties": {
+        "points": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total_points",
+            "status_counts"
+          ],
+          "properties": {
+            "total_points": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "status_counts": {
+              "$ref": "#/$defs/counts"
+            }
+          }
+        },
+        "field_comparisons": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total",
+            "status_counts"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "status_counts": {
+              "$ref": "#/$defs/counts"
+            }
+          }
+        },
+        "overall_status": {
+          "enum": [
+            "pass",
+            "fail",
+            "evidence-insufficient"
+          ]
+        }
+      }
+    },
+    "content_digest": {
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "pass",
+        "fail",
+        "evidence-insufficient",
+        "informational"
+      ]
+    },
+    "treeIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code_tree",
+        "data_tree",
+        "point_manifest_digest"
+      ],
+      "properties": {
+        "code_tree": {
+          "$ref": "#/$defs/sha256"
+        },
+        "data_tree": {
+          "$ref": "#/$defs/sha256"
+        },
+        "point_manifest_digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "A321/PTD",
+        "A321/PTF",
+        "A320/PTD",
+        "A320/PTF",
+        "A319/tables"
+      ],
+      "properties": {
+        "A321/PTD": {
+          "$ref": "#/$defs/verdict"
+        },
+        "A321/PTF": {
+          "$ref": "#/$defs/verdict"
+        },
+        "A320/PTD": {
+          "$ref": "#/$defs/verdict"
+        },
+        "A320/PTF": {
+          "$ref": "#/$defs/verdict"
+        },
+        "A319/tables": {
+          "$ref": "#/$defs/verdict"
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coverage_key",
+        "point_hash",
+        "source_digest",
+        "field_hash",
+        "normalized_residual_bucket",
+        "status",
+        "reason",
+        "result_hash"
+      ],
+      "properties": {
+        "coverage_key": {
+          "enum": [
+            "A321/PTD",
+            "A321/PTF",
+            "A320/PTD"
+          ]
+        },
+        "source_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "normalized_residual_bucket": {
+          "enum": [
+            "zero",
+            "within-half",
+            "within-limit",
+            "over-1x",
+            "over-2x",
+            "over-10x",
+            "unavailable"
+          ]
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "evidence-insufficient"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "field_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "point_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "same": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason",
+        "coverage",
+        "results"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "evidence-insufficient"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/result"
+          }
+        }
+      }
+    },
+    "oracleIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "commit",
+        "code_tree",
+        "data_tree",
+        "request_digest",
+        "execution_trust",
+        "isolation"
+      ],
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "code_tree": {
+          "$ref": "#/$defs/sha256"
+        },
+        "data_tree": {
+          "$ref": "#/$defs/sha256"
+        },
+        "request_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "execution_trust": {
+          "const": "trusted-local-code"
+        },
+        "isolation": {
+          "const": "environment-hygiene-only"
+        }
+      }
+    },
+    "aggregate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric_hash",
+        "relation",
+        "relation_counts",
+        "aggregate_hash"
+      ],
+      "properties": {
+        "metric_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "relation": {
+          "enum": [
+            "higher",
+            "lower",
+            "equal"
+          ]
+        },
+        "relation_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "higher": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lower": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "equal": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "minProperties": 1
+        },
+        "aggregate_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "cross": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason",
+        "identity",
+        "aggregates"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "informational",
+            "evidence-insufficient"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "identity": {
+          "$ref": "#/$defs/oracleIdentity"
+        },
+        "aggregates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/aggregate"
+          }
+        }
+      }
+    },
+    "adsbiq": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason",
+        "digest",
+        "counts"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "informational",
+            "evidence-insufficient"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pass": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fail": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evidence-insufficient": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

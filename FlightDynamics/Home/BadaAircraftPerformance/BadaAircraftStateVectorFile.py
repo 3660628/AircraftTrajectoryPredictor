@@ -63,6 +63,9 @@ class AircraftStateSample(dict):
         self.events = tuple(metadata.get("events", ()))
         self.terminationReason = metadata.get("terminationReason")
         self.kernelImplementation = metadata.get("kernelImplementation")
+        self.pressureAltitudeGeopotentialMeters = metadata.get(
+            "pressureAltitudeGeopotentialMeters"
+        )
         super().__init__({self.elapsedTimeSeconds: self._values})
 
     @staticmethod
@@ -184,6 +187,14 @@ class StateVector(object):
             return altitudeMSLmeters
         else:
             return 0.0
+
+
+    def getCurrentPressureAltitudeGeopotentialMeters(self):
+        if not self.aircraftStateHistory:
+            return None
+        return getattr(
+            self.aircraftStateHistory[-1], "pressureAltitudeGeopotentialMeters", None
+        )
 
 
     def getCurrentTrueAirSpeedMetersSecond(self):

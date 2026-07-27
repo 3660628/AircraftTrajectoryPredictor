@@ -102,10 +102,11 @@ def _event_value(event: PhysicsEvent[StateT], state: StateT) -> float:
 
 
 def _directed_crossing(left: float, right: float, direction: int, tolerance: float) -> bool:
+    del tolerance
     if direction == 1:
-        return left < -tolerance and right > tolerance
+        return left <= 0.0 and right >= 0.0 and left < right
     if direction == -1:
-        return left > tolerance and right < -tolerance
+        return left >= 0.0 and right <= 0.0 and left > right
     return True
 
 
@@ -147,7 +148,13 @@ def _bisect_bracket(
         else:
             high_time, high_value = mid_time, mid_value
 
-        if event.direction == 0 and abs(mid_value) <= value_tolerance:
+        value_converged = abs(mid_value) <= value_tolerance
+        feasible_side = (
+            event.direction == 0
+            or (event.direction == 1 and mid_value <= 0.0)
+            or (event.direction == -1 and mid_value >= 0.0)
+        )
+        if value_converged and feasible_side:
             return EventOccurrence(event, mid_time, mid_state, mid_value)
         if high_time - low_time <= time_tolerance:
             return bracket_result()
@@ -174,16 +181,24 @@ def _locate_one(
     index = 0
 
     if suppressed_at_start and abs(values[0]) <= value_tolerance:
-        while index < count and abs(values[index]) <= value_tolerance:
+        while index < count and (
+            abs(values[index]) <= value_tolerance
+            if event.direction == 0 else values[index] == 0.0
+        ):
             index += 1
         if index == count:
             return None
 
     while index < count:
         value = values[index]
-        if abs(value) <= value_tolerance:
+        if (event.direction == 0 and abs(value) <= value_tolerance) or (
+            event.direction != 0 and value == 0.0
+        ):
             zero_start = index
-            while index + 1 < count and abs(values[index + 1]) <= value_tolerance:
+            while index + 1 < count and (
+                (event.direction == 0 and abs(values[index + 1]) <= value_tolerance)
+                or (event.direction != 0 and values[index + 1] == 0.0)
+            ):
                 index += 1
             zero_end = index
             left = values[zero_start - 1] if zero_start > 0 else None
@@ -193,12 +208,12 @@ def _locate_one(
                 if left is not None and right is not None:
                     accepted = _directed_crossing(left, right, event.direction, value_tolerance)
                 elif left is None and right is not None:
-                    accepted = (event.direction == 1 and right > value_tolerance) or (
-                        event.direction == -1 and right < -value_tolerance
+                    accepted = (event.direction == 1 and right > 0.0) or (
+                        event.direction == -1 and right < 0.0
                     )
                 elif left is not None:
-                    accepted = (event.direction == 1 and left < -value_tolerance) or (
-                        event.direction == -1 and left > value_tolerance
+                    accepted = (event.direction == 1 and left < 0.0) or (
+                        event.direction == -1 and left > 0.0
                     )
             if accepted:
                 return EventOccurrence(
@@ -240,23 +255,31 @@ def _direction_valid_at_time(
     if event.direction == 0:
         return True
     probe = min(max(time_tolerance * 2.0, dt * 1.0e-7), dt / 2.0)
-    low_time = max(0.0, event_time - probe)
-    high_time = min(dt, event_time + probe)
-    if low_time == high_time:
-        return False
-    low_state = initial_state if low_time == 0.0 else state_at_time(initial_state, low_time)
-    high_state = state_at_time(initial_state, high_time)
-    low_value = _event_value(event, low_state)
-    high_value = _event_value(event, high_state)
-    if event_time == 0.0:
-        return (event.direction == 1 and high_value > value_tolerance) or (
-            event.direction == -1 and high_value < -value_tolerance
-        )
-    if event_time == dt:
-        return (event.direction == 1 and low_value < -value_tolerance) or (
-            event.direction == -1 and low_value > value_tolerance
-        )
-    return _directed_crossing(low_value, high_value, event.direction, value_tolerance)
+    for _ in range(32):
+        low_time = max(0.0, event_time - probe)
+        high_time = min(dt, event_time + probe)
+        if low_time == high_time:
+            return False
+        low_state = initial_state if low_time == 0.0 else state_at_time(initial_state, low_time)
+        high_state = state_at_time(initial_state, high_time)
+        low_value = _event_value(event, low_state)
+        high_value = _event_value(event, high_state)
+        if event_time == 0.0:
+            if (event.direction == 1 and high_value > 0.0) or (
+                event.direction == -1 and high_value < 0.0
+            ):
+                return True
+        elif event_time == dt:
+            if (event.direction == 1 and low_value < 0.0) or (
+                event.direction == -1 and low_value > 0.0
+            ):
+                return True
+        elif _directed_crossing(low_value, high_value, event.direction, value_tolerance):
+            return True
+        if low_time == 0.0 and high_time == dt:
+            return False
+        probe = min(dt, probe * 2.0)
+    return False
 
 
 def _resolve_name_aliases(

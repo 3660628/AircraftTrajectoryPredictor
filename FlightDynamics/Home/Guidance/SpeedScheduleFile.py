@@ -21,6 +21,10 @@ class SpeedTarget:
     source_logical_id: str | None = None
     source_sha256: str | None = None
     source_generator_version: str | None = None
+    source_role: str | None = None
+    ruleset_id: str | None = None
+    ruleset_family: str | None = None
+    ruleset_version: str | None = None
 
     def __post_init__(self):
         if self.mode not in ("CAS", "MACH", "UNAVAILABLE"):
@@ -42,16 +46,34 @@ class SpeedTarget:
         return self.value if self.mode == "MACH" else None
 
 
+BADA_GPF_RULES_UNAVAILABLE = "BADA_GPF_RULES_UNAVAILABLE"
+
+
 class SpeedScheduleUnavailableError(RuntimeError):
     """Raised when the active schedule band has no executable speed target."""
 
-    def __init__(self, *, band: str | None, provenance: str, reason: str):
+    def __init__(
+        self, *, band: str | None, provenance: str, reason: str,
+        logical_id: str | None = None, required_family: str | None = None,
+        required_version: str | None = None,
+    ):
         self.band = band
         self.provenance = provenance
         self.reason = reason
+        self.logical_id = logical_id
+        self.required_family = required_family
+        self.required_version = required_version
+        requirement = "; ".join(
+            item for item in (
+                f"logical_id={logical_id}" if logical_id else None,
+                f"required_family={required_family}" if required_family else None,
+                f"required_version={required_version}" if required_version else None,
+            ) if item is not None
+        )
         super().__init__(
             f"speed schedule unavailable: band={band or 'phase'}; "
             f"provenance={provenance}; reason={reason}"
+            + (f"; {requirement}" if requirement else "")
         )
 
 
@@ -116,7 +138,10 @@ class SpeedSchedule:
             target = max(applicable, key=lambda item: (item[0], item[1]))[2].target
             if target.mode == "UNAVAILABLE":
                 raise SpeedScheduleUnavailableError(
-                    band=target.band, provenance=target.source, reason=target.reason
+                    band=target.band, provenance=target.source, reason=target.reason,
+                    logical_id=target.source_logical_id,
+                    required_family=target.ruleset_family,
+                    required_version=target.ruleset_version,
                 )
             return target
 
@@ -125,7 +150,10 @@ class SpeedSchedule:
             return None
         if target.mode == "UNAVAILABLE":
             raise SpeedScheduleUnavailableError(
-                band=target.band, provenance=target.source, reason=target.reason
+                band=target.band, provenance=target.source, reason=target.reason,
+                logical_id=target.source_logical_id,
+                required_family=target.ruleset_family,
+                required_version=target.ruleset_version,
             )
         if target.mode == "CAS" and altitude_feet < 10000.0:
             return SpeedTarget(
@@ -137,6 +165,10 @@ class SpeedSchedule:
                 target.source_logical_id,
                 target.source_sha256,
                 target.source_generator_version,
+                target.source_role,
+                target.ruleset_id,
+                target.ruleset_family,
+                target.ruleset_version,
             )
         if (
             target.mode == "MACH"
@@ -161,6 +193,10 @@ class SpeedSchedule:
                     cas.source_logical_id,
                     cas.source_sha256,
                     cas.source_generator_version,
+                    cas.source_role,
+                    cas.ruleset_id,
+                    cas.ruleset_family,
+                    cas.ruleset_version,
                 )
         return target
 

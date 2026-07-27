@@ -17,13 +17,22 @@ from Home.Environment.AtmosphereModel import (
     R_AIR,
     STANDARD_SEA_LEVEL_TEMPERATURE_K,
 )
-from Home.Guidance.SpeedScheduleFile import SpeedConstraint, SpeedSchedule, SpeedTarget
+from Home.Guidance.SpeedScheduleFile import (
+    BADA_GPF_RULES_UNAVAILABLE,
+    SpeedConstraint,
+    SpeedSchedule,
+    SpeedTarget,
+)
 
 KNOTS_TO_METERS_PER_SECOND = 0.514444444
 FEET_TO_METERS = 0.3048
 _TROPOSPHERIC_LAPSE_RATE_K_PER_M = 0.0065
 APF_GENERATOR_VERSION = "bada3-apf-parser-v1"
 FALLBACK_RULESET_ID = "generic-bada3-ruleset-v1"
+REQUIRED_GPF_LOGICAL_ID = "BADA.GPF"
+REQUIRED_GPF_FAMILY = "BADA3"
+REQUIRED_GPF_VERSION = "3.8.1"
+SYNTHETIC_SOURCE_ROLE = "synthetic-fixture"
 _RANGE_NUMBER = re.compile(r"(?<![A-Za-z])([0-9]+(?:[.,][0-9]+)?)")
 
 
@@ -68,11 +77,21 @@ class PhaseSpeedProfile:
     v1_cas_knots: float
     v2_cas_knots: float
     mach: float
+    v1_cas_resolution_knots: float | None = None
+    v2_cas_resolution_knots: float | None = None
+    mach_resolution: float | None = None
 
     def __post_init__(self) -> None:
         for value in (self.v1_cas_knots, self.v2_cas_knots, self.mach):
             if not math.isfinite(value) or value <= 0.0:
                 raise ValueError("APF speeds must be finite and positive")
+        for resolution in (
+            self.v1_cas_resolution_knots,
+            self.v2_cas_resolution_knots,
+            self.mach_resolution,
+        ):
+            if resolution is not None and (not math.isfinite(resolution) or resolution <= 0.0):
+                raise ValueError("APF speed resolutions must be finite and positive")
 
     @property
     def low_cas_knots(self) -> float:
@@ -192,6 +211,13 @@ def _ranges_are_selectable(ranges: Mapping[MassCategory, MassRange]) -> bool:
     return True
 
 
+def _numeric_token_resolution(token: str, *, factor: float = 1.0) -> float:
+    normalized = token.replace(",", ".").lower()
+    mantissa, _, exponent = normalized.partition("e")
+    decimals = len(mantissa.rsplit(".", 1)[1]) if "." in mantissa else 0
+    return 10.0 ** ((int(exponent) if exponent else 0) - decimals) * abs(factor)
+
+
 def _mass_record(fields: list[str], line_number: int):
     category_indexes = [
         index for index, field in enumerate(fields) if field in MassCategory._value2member_map_
@@ -202,13 +228,15 @@ def _mass_record(fields: list[str], line_number: int):
             continue
         tail = fields[index + 1 :]
         try:
-            speeds = tuple(float(value) for value in tail[:9])
+            speed_tokens = tuple(tail[:9])
+            speeds = tuple(float(value) for value in speed_tokens)
+            speed_resolutions = tuple(_numeric_token_resolution(value) for value in speed_tokens)
             tuple(float(value) for value in tail[9:12])
         except ValueError as exc:
             raise ValueError(f"non-numeric APF value at line {line_number}") from exc
         if any(not math.isfinite(value) or value <= 0.0 for value in speeds):
             raise ValueError(f"APF speeds must be finite and positive at line {line_number}")
-        return MassCategory(fields[index]), speeds, tail[12]
+        return MassCategory(fields[index]), speeds, speed_resolutions, tail[12]
     return None
 
 
@@ -240,12 +268,21 @@ def parse_airline_procedure_file(
             if not any(field in MassCategory._value2member_map_ for field in fields):
                 continue
             raise ValueError(f"malformed APF mass record at line {line_number}")
-        category, values, stem = parsed
+        category, values, resolutions, stem = parsed
         if category in records:
             raise ValueError(f"duplicate APF mass category {category.value}")
-        climb = PhaseSpeedProfile(values[0], values[1], values[2] / 100.0)
-        cruise = PhaseSpeedProfile(values[3], values[4], values[5] / 100.0)
-        descent = PhaseSpeedProfile(values[8], values[7], values[6] / 100.0)
+        climb = PhaseSpeedProfile(
+            values[0], values[1], values[2] / 100.0,
+            resolutions[0], resolutions[1], resolutions[2] / 100.0,
+        )
+        cruise = PhaseSpeedProfile(
+            values[3], values[4], values[5] / 100.0,
+            resolutions[3], resolutions[4], resolutions[5] / 100.0,
+        )
+        descent = PhaseSpeedProfile(
+            values[8], values[7], values[6] / 100.0,
+            resolutions[8], resolutions[7], resolutions[6] / 100.0,
+        )
         records[category] = (climb, cruise, descent)
         stems.add(stem)
 
@@ -326,35 +363,38 @@ def _fallback_profile() -> tuple[PhaseSpeedProfile, PhaseSpeedProfile, PhaseSpee
 def _configured_band_target(
     band_id: str,
     provenance: Provenance,
-    band_speeds_knots: Mapping[str, Mapping[str, float]] | None,
+    band_speeds_knots: Mapping[str, Mapping[str, object]] | None,
 ) -> SpeedTarget:
-    source = provenance.source
-    source_fields = (provenance.logical_id, provenance.sha256, provenance.generator_version)
     config = band_speeds_knots.get(band_id) if band_speeds_knots is not None else None
     if config is not None:
-        target = config.get("target_cas_knots")
-        if target is None:
-            stall = config.get("stall_speed_knots")
-            increment = config.get("gpf_increment_knots")
-            if stall is not None and increment is not None:
-                target = stall + increment
-        if target is not None and math.isfinite(target) and target > 0.0:
-            return SpeedTarget(
-                "CAS",
-                target,
-                source,
-                band=band_id,
-                source_logical_id=source_fields[0],
-                source_sha256=source_fields[1],
-                source_generator_version=source_fields[2],
-            )
+        ambiguous = {"stall_speed_knots", "gpf_increment_knots"} & set(config)
+        if ambiguous:
+            reason = f"AMBIGUOUS_LOW_ALTITUDE_RULE_INPUT:{band_id}"
+        else:
+            target = config.get("target_cas_knots")
+            source_role = config.get("source_role")
+            ruleset_id = config.get("ruleset_id")
+            if (
+                target is not None
+                and math.isfinite(target)
+                and target > 0.0
+                and source_role == SYNTHETIC_SOURCE_ROLE
+                and isinstance(ruleset_id, str)
+                and ruleset_id
+            ):
+                return SpeedTarget(
+                    "CAS", target, "synthetic-fixture", band=band_id,
+                    source_logical_id=ruleset_id,
+                    source_role=source_role,
+                    ruleset_id=ruleset_id,
+                )
+            reason = f"INVALID_EXPLICIT_LOW_ALTITUDE_TARGET:{band_id}"
+    else:
+        reason = BADA_GPF_RULES_UNAVAILABLE
     return SpeedTarget(
-        "UNAVAILABLE",
-        None,
-        source,
-        f"missing-arpm-band:{band_id}",
-        band_id,
-        *source_fields,
+        "UNAVAILABLE", None, "bada3-gpf", reason, band_id,
+        REQUIRED_GPF_LOGICAL_ID, None, None, "runtime-authority",
+        REQUIRED_GPF_LOGICAL_ID, REQUIRED_GPF_FAMILY, REQUIRED_GPF_VERSION,
     )
 
 
@@ -362,7 +402,7 @@ def _jet_constraints(
     climb: PhaseSpeedProfile,
     descent: PhaseSpeedProfile,
     provenance: Provenance,
-    band_speeds_knots: Mapping[str, Mapping[str, float]] | None,
+    band_speeds_knots: Mapping[str, Mapping[str, object]] | None,
     climb_crossover_feet: float,
     descent_crossover_feet: float,
 ) -> tuple[SpeedConstraint, ...]:
@@ -405,6 +445,7 @@ def _jet_constraints(
                     source_logical_id=provenance.logical_id,
                     source_sha256=provenance.sha256,
                     source_generator_version=provenance.generator_version,
+                    source_role="apf",
                 ),
                 minimum,
                 maximum,
@@ -426,6 +467,7 @@ def _jet_constraints(
                         source_logical_id=provenance.logical_id,
                         source_sha256=provenance.sha256,
                         source_generator_version=provenance.generator_version,
+                        source_role="apf",
                     ),
                     10000.0,
                     crossover,
@@ -446,7 +488,7 @@ def build_speed_schedule(
     mass_category: MassCategory | str | None = None,
     fallback_reason: str | None = None,
     engine_type: str = "JET",
-    arpm_band_speeds_knots: Mapping[str, Mapping[str, float]] | None = None,
+    arpm_band_speeds_knots: Mapping[str, Mapping[str, object]] | None = None,
 ) -> SpeedScheduleResult:
     """Build an ARPM schedule; legacy OPF mass arguments are intentionally ignored."""
     del reference_mass, minimum_mass, maximum_mass
@@ -498,6 +540,7 @@ def build_speed_schedule(
             source_logical_id=provenance.logical_id,
             source_sha256=provenance.sha256,
             source_generator_version=provenance.generator_version,
+            source_role="apf",
         ),
         "climb-CAS": SpeedTarget(
             "CAS",
@@ -507,6 +550,7 @@ def build_speed_schedule(
             source_logical_id=provenance.logical_id,
             source_sha256=provenance.sha256,
             source_generator_version=provenance.generator_version,
+            source_role="apf",
         ),
         "cruise": SpeedTarget(
             "MACH",
@@ -516,6 +560,7 @@ def build_speed_schedule(
             source_logical_id=provenance.logical_id,
             source_sha256=provenance.sha256,
             source_generator_version=provenance.generator_version,
+            source_role="apf",
         ),
         "cruise-CAS": SpeedTarget(
             "CAS",
@@ -525,6 +570,7 @@ def build_speed_schedule(
             source_logical_id=provenance.logical_id,
             source_sha256=provenance.sha256,
             source_generator_version=provenance.generator_version,
+            source_role="apf",
         ),
         "descent": SpeedTarget(
             "MACH",
@@ -534,6 +580,7 @@ def build_speed_schedule(
             source_logical_id=provenance.logical_id,
             source_sha256=provenance.sha256,
             source_generator_version=provenance.generator_version,
+            source_role="apf",
         ),
         "descent-CAS": SpeedTarget(
             "CAS",
@@ -543,6 +590,7 @@ def build_speed_schedule(
             source_logical_id=provenance.logical_id,
             source_sha256=provenance.sha256,
             source_generator_version=provenance.generator_version,
+            source_role="apf",
         ),
     }
     engine = engine_type.upper()

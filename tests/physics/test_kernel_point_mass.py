@@ -35,8 +35,31 @@ from Home.Environment.AtmosphereModel import AtmosphereModel, AtmosphereProfileM
 )
 def test_four_bada_esf_reference_vectors(law, layer, lapse, expected):
     assert corrected_energy_share_factor(
-        law, 0.6, 250.0, lapse, 9.80665, 287.05287, 1.4, layer
+        law, 0.6, 250.0, lapse, 9.80665, 287.05287, 1.4, layer,
+        isa_temperature_k=250.0,
     ) == pytest.approx(expected, rel=2e-15)
+
+
+def test_esf_requires_explicit_isa_temperature_for_fail_safe_nonstandard_use():
+    with pytest.raises(TypeError, match="isa_temperature_k"):
+        corrected_energy_share_factor(
+            SpeedLaw.MACH, 0.6, 250.0, -0.0065, 9.80665, 287.05287, 1.4,
+            AtmosphereLayer.TROPOSPHERE,
+        )
+
+
+@pytest.mark.parametrize("law", [SpeedLaw.CAS, SpeedLaw.MACH])
+@pytest.mark.parametrize("ambient_temperature_k", [196.65, 216.65, 236.65])
+def test_isothermal_esf_is_independent_of_delta_isa(law, ambient_temperature_k):
+    actual = corrected_energy_share_factor(
+        law, 0.6, ambient_temperature_k, 0.0, 9.80665, 287.05287, 1.4,
+        AtmosphereLayer.ISOTHERMAL_OR_ABOVE, isa_temperature_k=216.65,
+    )
+    standard = corrected_energy_share_factor(
+        law, 0.6, 216.65, 0.0, 9.80665, 287.05287, 1.4,
+        AtmosphereLayer.ISOTHERMAL_OR_ABOVE, isa_temperature_k=216.65,
+    )
+    assert actual == pytest.approx(standard, rel=0.0, abs=0.0)
 
 
 def test_energy_rate_formulas_keep_temperature_correction_out_of_acceleration():
@@ -107,7 +130,7 @@ def test_nonfinite_energy_inputs_are_rejected(bad):
     with pytest.raises(BadaEnergyDomainError):
         corrected_energy_share_factor(
             SpeedLaw.CAS, bad, 250.0, -0.0065, 9.80665, 287.05287, 1.4,
-            AtmosphereLayer.TROPOSPHERE,
+            AtmosphereLayer.TROPOSPHERE, isa_temperature_k=250.0,
         )
 
 

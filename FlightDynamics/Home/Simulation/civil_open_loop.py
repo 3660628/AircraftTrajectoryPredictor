@@ -6,6 +6,7 @@ import hashlib
 import math
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -40,6 +41,15 @@ class RejectReason(str, Enum):
     INVALID_GEOMETRIC_ALTITUDE = "invalid-geometric-altitude"
     PHASE_DIRECTION_REVERSAL = "phase-direction-reversal"
     NONFINITE_PHYSICAL_STATE = "nonfinite-physical-state"
+    MISSING_AIRSPEED_AND_WIND = "missing-airspeed-and-wind"
+    AMBIGUOUS_IAS_SEMANTICS = "ambiguous-ias-semantics"
+    PHASE_HISTORY_INSUFFICIENT = "phase-history-insufficient"
+    PHASE_HISTORY_AMBIGUOUS = "phase-history-ambiguous"
+    BADA_SPEED_INITIALIZATION_MISMATCH = "bada-speed-initialization-mismatch"
+    BADA_SCHEDULE_UNAVAILABLE = "bada-schedule-unavailable"
+    BADA_GPF_RULES_UNAVAILABLE = "bada-gpf-rules-unavailable"
+    BADA_SCHEDULE_TARGET_MISSING = "bada-schedule-target-missing"
+    LOW_ALTITUDE_CONFIGURATION_UNSUPPORTED = "low-altitude-configuration-unsupported"
 
 
 class CivilInitializationError(ValueError):
@@ -136,6 +146,41 @@ def _causal_track_rate(start: CivilWindowStart) -> tuple[float, str]:
     return 0.0, "zero-track-rate-fallback"
 
 
+def classify_causal_phase(start: CivilWindowStart) -> str:
+    """Classify from immutable pre-t0 history with hysteresis and dwell."""
+    history = tuple(start.pre_t0_history)
+    if len(history) < 2:
+        raise CivilInitializationError(
+            RejectReason.PHASE_HISTORY_INSUFFICIENT,
+            "at least two pre-t0 observations are required for phase dwell",
+        )
+    ordered = tuple(sorted(history + (start.t0,), key=lambda sample: sample.timestamp))
+    recent = [ordered[-1]]
+    for sample in reversed(ordered[:-1]):
+        gap = (recent[-1].timestamp - sample.timestamp).total_seconds()
+        if gap > 15.0:
+            break
+        recent.append(sample)
+    samples = tuple(reversed(recent))
+    dwell = (samples[-1].timestamp - samples[0].timestamp).total_seconds()
+    if dwell < 15.0:
+        raise CivilInitializationError(
+            RejectReason.PHASE_HISTORY_INSUFFICIENT,
+            "pre-t0 phase history must span at least 15 seconds",
+        )
+    rates = tuple(sample.baro_rate_fpm for sample in samples)
+    if all(rate >= 600.0 for rate in rates):
+        return "climb"
+    if all(rate <= -600.0 for rate in rates):
+        return "descent"
+    if all(abs(rate) <= 400.0 for rate in rates):
+        return "cruise"
+    raise CivilInitializationError(
+        RejectReason.PHASE_HISTORY_AMBIGUOUS,
+        "pre-t0 vertical rates remain inside the 400/600 fpm hysteresis band or reverse",
+    )
+
+
 def _phase_from_t0(start: CivilWindowStart) -> str:
     rate = start.t0.baro_rate_fpm
     if rate >= 500.0:
@@ -212,6 +257,15 @@ def _hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+@lru_cache(maxsize=4)
+def _bada_database(root: str):
+    from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BadaAircraftDatabase
+
+    database = BadaAircraftDatabase(Path(root))
+    database.read()
+    return database
+
+
 def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
     if policy.model is CivilModel.BADA_LEGACY:
         raise CivilInitializationError(
@@ -222,7 +276,6 @@ def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
         raise CivilInitializationError(
             RejectReason.BADA_DATA_UNAVAILABLE, "licensed BADA directory not configured"
         )
-    from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BadaAircraftDatabase
     from Home.BadaAircraftPerformance.BadaAirlineProcedureFile import (
         load_airline_procedure_schedule,
         parse_airline_procedure_file,
@@ -231,6 +284,7 @@ def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
         CorrectedCapabilityError,
         CorrectedEnvelopeError,
         CorrectedMode,
+        CorrectedScheduleError,
     )
     from Home.BadaAircraftPerformance.BadaCorrectedPhaseStepFile import (
         CorrectedPhaseContext,
@@ -246,14 +300,31 @@ def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
     )
     from Home.Environment.AtmosphereModel import (
         AtmosphereModel,
-        cas_to_tas,
         geopotential_to_geometric,
-        pressure_altitude_from_pressure,
     )
     from Home.Environment.GroundSpeedWind import GroundSpeed, Wind
+    from Home.Guidance.SpeedScheduleFile import SpeedScheduleUnavailableError
 
-    database = BadaAircraftDatabase(policy.bada_dir)
-    database.read()
+    t0 = start.t0
+    if t0.geom_altitude_ft is None:
+        raise CivilInitializationError(
+            RejectReason.MISSING_GEOMETRIC_ALTITUDE,
+            "corrected kernel requires geometric altitude for atmosphere and dynamics",
+        )
+    if t0.true_airspeed_kt is not None:
+        tas = t0.true_airspeed_kt * KT_TO_MPS
+    elif t0.indicated_airspeed_kt is not None:
+        raise CivilInitializationError(
+            RejectReason.AMBIGUOUS_IAS_SEMANTICS,
+            "IAS source semantics are not proven to be calibrated airspeed",
+        )
+    else:
+        raise CivilInitializationError(
+            RejectReason.MISSING_AIRSPEED_AND_WIND,
+            "ground speed cannot initialize TAS without an observed external wind",
+        )
+    phase_name = classify_causal_phase(start)
+    database = _bada_database(str(policy.bada_dir.resolve()))
     opf = Path(database.getAircraftPerformanceFile(start.aircraft_typecode))
     apf = Path(database.getAircraftAirlineProcedureFile(start.aircraft_typecode))
     if not opf.is_file():
@@ -284,48 +355,44 @@ def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
         mass_category=mass_category,
         engine_type=parameters.engine_type,
     )
-    t0 = start.t0
-    if t0.geom_altitude_ft is None:
-        raise CivilInitializationError(
-            RejectReason.MISSING_GEOMETRIC_ALTITUDE,
-            "corrected kernel requires geometric altitude for atmosphere and dynamics",
-        )
-    if t0.baro_altitude_ft < 0.0:
-        raise CivilInitializationError(
-            RejectReason.INVALID_PRESSURE_ALTITUDE, "airborne pressure altitude is negative"
-        )
-    if t0.geom_altitude_ft < 0.0:
-        raise CivilInitializationError(
-            RejectReason.INVALID_GEOMETRIC_ALTITUDE, "airborne geometric altitude is negative"
-        )
     atmosphere = AtmosphereModel()
     initial_geom_altitude_m = t0.geom_altitude_ft * FT_TO_M
-    atmosphere_state = atmosphere.state_at(initial_geom_altitude_m)
+    initial_pressure_altitude_m = t0.baro_altitude_ft * FT_TO_M
+    atmosphere.state_for_dynamics(
+        initial_geom_altitude_m, initial_pressure_altitude_m
+    )
     assumptions = [
         "still-air",
         "constant-initial-track-guidance",
-        "numeric-altitude-is-geometric",
+        "independent-geometric-and-pressure-altitude-state",
         f"opf-mass-{mass_category.lower()}",
     ]
-    if t0.true_airspeed_kt is not None:
-        tas = t0.true_airspeed_kt * KT_TO_MPS
-        assumptions.append("tas-observed")
-    elif t0.indicated_airspeed_kt is not None:
-        tas = cas_to_tas(t0.indicated_airspeed_kt * KT_TO_MPS, atmosphere_state)
-        assumptions.append("ias-treated-as-cas-standard-atmosphere")
-    else:
-        tas = t0.ground_speed_kt * KT_TO_MPS
-        assumptions.append("ground-speed-as-tas-still-air")
-    phase_name = _phase_from_t0(start)
+    assumptions.append("tas-observed")
     phase = {
         "climb": FlightPhase.CLIMB,
         "cruise": FlightPhase.CRUISE,
         "descent": FlightPhase.DESCENT,
     }[phase_name]
+    try:
+        initial_target = schedule_result.schedule.target_before_step(
+            phase_name, initial_pressure_altitude_m
+        )
+    except SpeedScheduleUnavailableError as exc:
+        raise CivilInitializationError(
+            RejectReason.BADA_GPF_RULES_UNAVAILABLE
+            if exc.reason == "BADA_GPF_RULES_UNAVAILABLE"
+            else RejectReason.BADA_SCHEDULE_UNAVAILABLE,
+            str(exc),
+        ) from exc
+    if initial_target is None:
+        raise CivilInitializationError(
+            RejectReason.BADA_SCHEDULE_TARGET_MISSING,
+            f"{phase_name} schedule has no active target",
+        )
     mode = CorrectedMode(
         phase,
         AerodynamicConfiguration.CLEAN,
-        SpeedLaw.MACH if t0.baro_altitude_ft >= 10000 else SpeedLaw.CAS,
+        SpeedLaw.MACH if initial_target.mode == "MACH" else SpeedLaw.CAS,
     )
     context = CorrectedPhaseContext(
         parameters,
@@ -345,7 +412,11 @@ def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
         parameters.mass.minimum_kg,
     )
     state = CoordinatedState(
-        NumericState(initial_geom_altitude_m, tas, 0.0, initial_mass), mode
+        NumericState.from_dynamics(
+            geometric_altitude_m=initial_geom_altitude_m,
+            pressure_altitude_geopotential_m=initial_pressure_altitude_m,
+            tas_mps=tas, distance_m=0.0, mass_kg=initial_mass,
+        ), mode
     )
     elapsed = 0.0
     event_audit: list[dict[str, object]] = []
@@ -370,6 +441,20 @@ def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
                 raise CorrectedCapabilityError("corrected step terminated before nominal horizon")
     except CorrectedEnvelopeError as exc:
         raise CivilInitializationError(RejectReason.BADA_ENVELOPE, str(exc)) from exc
+    except CorrectedScheduleError as exc:
+        reason = (
+            RejectReason.BADA_SCHEDULE_TARGET_MISSING
+            if exc.reason_code == "BADA_SCHEDULE_TARGET_MISSING"
+            else RejectReason.BADA_SPEED_INITIALIZATION_MISMATCH
+        )
+        raise CivilInitializationError(reason, str(exc)) from exc
+    except SpeedScheduleUnavailableError as exc:
+        raise CivilInitializationError(
+            RejectReason.BADA_GPF_RULES_UNAVAILABLE
+            if exc.reason == "BADA_GPF_RULES_UNAVAILABLE"
+            else RejectReason.BADA_SCHEDULE_UNAVAILABLE,
+            str(exc),
+        ) from exc
     except CorrectedCapabilityError as exc:
         raise CivilInitializationError(RejectReason.BADA_UNSUPPORTED_PHASE, str(exc)) from exc
     altitude_delta = state.numeric.altitude - initial_geom_altitude_m
@@ -381,9 +466,8 @@ def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
     average_gs = state.numeric.distance / elapsed / KT_TO_MPS if elapsed else t0.ground_speed_kt
     final_wind = GroundSpeed(Wind(0.0, 0.0)).solveForTrack(state.numeric.tas, t0.track_deg)
     endpoint_gs = final_wind.groundSpeedMetersPerSecond / KT_TO_MPS
-    final_atmosphere = atmosphere.state_at(state.numeric.altitude)
     predicted_pressure_altitude_ft = (
-        pressure_altitude_from_pressure(final_atmosphere.pressure_pa, extrapolate=True) / FT_TO_M
+        state.numeric.pressure_altitude_geopotential_m / FT_TO_M
     )
     return CivilPrediction(
         start.window_id,
@@ -416,18 +500,6 @@ def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
 def predict_civil_window(start: CivilWindowStart, policy: ModelPolicy) -> CivilModelResult:
     """Predict exactly the nominal horizon; future truth is structurally unavailable."""
     try:
-        if start.phase_label_audit_only != "ground" and start.t0.baro_altitude_ft < 0.0:
-            raise CivilInitializationError(
-                RejectReason.INVALID_PRESSURE_ALTITUDE, "airborne pressure altitude is negative"
-            )
-        if (
-            start.phase_label_audit_only != "ground"
-            and start.t0.geom_altitude_ft is not None
-            and start.t0.geom_altitude_ft < 0.0
-        ):
-            raise CivilInitializationError(
-                RejectReason.INVALID_GEOMETRIC_ALTITUDE, "airborne geometric altitude is negative"
-            )
         prediction = (
             _bada(start, policy)
             if policy.model in {CivilModel.BADA_CORRECTED, CivilModel.BADA_LEGACY}
@@ -446,10 +518,6 @@ def predict_civil_window(start: CivilWindowStart, policy: ModelPolicy) -> CivilM
             return CivilModelResult(None, RejectReason.NONFINITE_PHYSICAL_STATE, "non-finite prediction")
         if prediction.geom_altitude_ft is not None and not math.isfinite(prediction.geom_altitude_ft):
             return CivilModelResult(None, RejectReason.NONFINITE_PHYSICAL_STATE, "non-finite geometric altitude")
-        if prediction.baro_altitude_ft < 0.0:
-            return CivilModelResult(None, RejectReason.INVALID_PRESSURE_ALTITUDE, "negative airborne pressure altitude")
-        if prediction.geom_altitude_ft is not None and prediction.geom_altitude_ft < 0.0:
-            return CivilModelResult(None, RejectReason.INVALID_GEOMETRIC_ALTITUDE, "negative airborne geometric altitude")
         return CivilModelResult(prediction, None)
     except CivilInitializationError as exc:
         return CivilModelResult(None, exc.reason, str(exc))
@@ -464,5 +532,6 @@ __all__ = [
     "CivilPrediction",
     "ModelPolicy",
     "RejectReason",
+    "classify_causal_phase",
     "predict_civil_window",
 ]

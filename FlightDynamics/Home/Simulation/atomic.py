@@ -41,6 +41,7 @@ class StepInput:
     target_true_air_speed_mps: float | None = None
     target_altitude_meters: float | None = None
     target_track_degrees: float | None = None
+    pressure_altitude_geopotential_meters: float | None = None
 
     def __post_init__(self) -> None:
         values = (self.elapsed_time_seconds, self.requested_dt, self.latitude_degrees,
@@ -48,6 +49,9 @@ class StepInput:
                   self.true_air_speed_mps, self.mass_kg)
         if not all(math.isfinite(value) for value in values):
             raise ValueError("step input values must be finite")
+        if (self.pressure_altitude_geopotential_meters is not None
+                and not math.isfinite(self.pressure_altitude_geopotential_meters)):
+            raise ValueError("pressure altitude must be finite")
         if self.requested_dt <= 0.0:
             raise ValueError("requested_dt must be positive")
 
@@ -58,6 +62,7 @@ class StepDiagnostics:
     requested_dt: float
     forces_newtons: Mapping[str, float] = field(default_factory=dict)
     events: tuple[Event, ...] = ()
+    pressure_altitude_geopotential_meters: float | None = None
 
 
 @dataclass(frozen=True)
@@ -72,6 +77,7 @@ class StepProposal:
     terminal: bool = False
     termination: Termination | None = None
     diagnostics: StepDiagnostics | None = None
+    pressure_altitude_geopotential_meters: float | None = None
 
     def validate(self) -> None:
         values = (self.effective_dt, self.delta_ground_distance_m, self.altitude_meters,
@@ -82,5 +88,8 @@ class StepProposal:
             raise ValueError("effective_dt must be positive and bounded by requested_dt")
         if self.delta_ground_distance_m < -1.0e-9:
             raise ValueError("step distance must be non-negative")
+        if (self.pressure_altitude_geopotential_meters is not None
+                and not math.isfinite(self.pressure_altitude_geopotential_meters)):
+            raise ValueError("proposal pressure altitude must be finite")
         if self.mass_kg <= 0.0:
             raise ValueError("step mass must be positive")

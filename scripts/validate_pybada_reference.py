@@ -36,6 +36,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--altitudes-ft", required=True, type=_altitudes)
     parser.add_argument("--delta-temp-k", type=float, default=0.0)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--expected-commit")
+    parser.add_argument("--expected-code-tree")
     return parser
 
 
@@ -45,7 +47,9 @@ def main(argv: list[str] | None = None) -> int:
         report = query_pybada_reference(args.reference_repo, family=args.family,
                                         version=args.version, aircraft=args.aircraft,
                                         altitudes_ft=args.altitudes_ft,
-                                        delta_temp_k=args.delta_temp_k)
+                                        delta_temp_k=args.delta_temp_k,
+                                        expected_commit=args.expected_commit,
+                                        expected_code_tree=args.expected_code_tree)
         payload = json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n"
         args.output.parent.mkdir(parents=True, exist_ok=True)
         fd, temporary = tempfile.mkstemp(prefix=f".{args.output.name}.", dir=args.output.parent)

@@ -50,6 +50,8 @@ def test_parses_real_17_and_18_token_layout_and_maps_fields(tmp_path):
     assert (cruise.v1_cas_knots, cruise.v2_cas_knots, cruise.mach) == (232, 302, 0.76)
     assert (descent.mach, descent.v2_cas_knots, descent.v1_cas_knots) == (0.77, 282, 252)
     assert data.provenance.path == "TEST__.APF"
+    assert climb.v2_cas_resolution_knots == 1.0
+    assert climb.mach_resolution == 0.01
 
 
 @pytest.mark.parametrize(
@@ -119,7 +121,7 @@ def _all_band_configuration():
         "descent-2000-3000",
     )
     return {
-        band: {"stall_speed_knots": 100.0 + index, "gpf_increment_knots": 10.0}
+        band: {"target_cas_knots": 110.0 + index, "source_role": "synthetic-fixture", "ruleset_id": "test-low-alt-v1"}
         for index, band in enumerate(bands)
     }
 
@@ -133,7 +135,10 @@ def test_explicit_category_and_complete_arpm_jet_altitude_bands(tmp_path):
     schedule = result.schedule
     climb_cross = result.climb_crossover_altitude_feet
     descent_cross = result.descent_crossover_altitude_feet
-    assert schedule.target_before_step("climb", 500 * 0.3048).value == 110
+    low_target = schedule.target_before_step("climb", 500 * 0.3048)
+    assert low_target.value == 110
+    assert low_target.source_role == "synthetic-fixture"
+    assert low_target.ruleset_id == "test-low-alt-v1"
     assert schedule.target_before_step("climb", 2000 * 0.3048).value == 111
     assert schedule.target_before_step("climb", 3500 * 0.3048).value == 112
     assert schedule.target_before_step("climb", 4500 * 0.3048).value == 113
@@ -221,8 +226,11 @@ def test_each_missing_low_band_fails_closed(tmp_path, band, phase, altitude_feet
     with pytest.raises(SpeedScheduleUnavailableError) as caught:
         result.schedule.target_before_step(phase, altitude_feet * 0.3048)
     assert caught.value.band == band
-    assert caught.value.provenance == "bada3-apf"
-    assert caught.value.reason == f"missing-arpm-band:{band}"
+    assert caught.value.provenance == "bada3-gpf"
+    assert caught.value.reason == "BADA_GPF_RULES_UNAVAILABLE"
+    assert caught.value.logical_id == "BADA.GPF"
+    assert caught.value.required_family == "BADA3"
+    assert caught.value.required_version == "3.8.1"
 
 
 @pytest.mark.parametrize(
@@ -242,8 +250,14 @@ def test_incomplete_or_invalid_band_target_fails_closed(tmp_path, config):
         arpm_band_speeds_knots=bands,
     )
     assert result.missing_bands == ("climb-below-1500",)
-    with pytest.raises(SpeedScheduleUnavailableError, match="missing-arpm-band"):
+    with pytest.raises(SpeedScheduleUnavailableError) as caught:
         result.schedule.target_before_step("climb", 500 * 0.3048)
+    expected = (
+        "AMBIGUOUS_LOW_ALTITUDE_RULE_INPUT:climb-below-1500"
+        if {"stall_speed_knots", "gpf_increment_knots"} & set(config)
+        else "INVALID_EXPLICIT_LOW_ALTITUDE_TARGET:climb-below-1500"
+    )
+    assert caught.value.reason == expected
 
 
 def test_missing_band_does_not_disable_independent_high_altitude_targets(tmp_path):
@@ -262,8 +276,8 @@ def test_generic_apf_fallback_is_explicit_and_low_altitude_fails_closed():
     assert result.provenance.reason == "apf-missing"
     with pytest.raises(SpeedScheduleUnavailableError) as caught:
         result.schedule.target_before_step("climb", 500 * 0.3048)
-    assert caught.value.provenance == "generic-bada3-fallback"
-    assert caught.value.reason == "missing-arpm-band:climb-below-1500"
+    assert caught.value.provenance == "bada3-gpf"
+    assert caught.value.reason == "BADA_GPF_RULES_UNAVAILABLE"
     assert result.schedule.target_before_step("climb", 7000 * 0.3048).value == 250
     assert result.schedule.target_before_step("climb", 12000 * 0.3048).value == 300
 
@@ -432,3 +446,34 @@ def test_database_apf_lookup_is_exact_sibling_without_cross_directory_fallback(t
     database.OPFfileExtension = ".OPF"
     assert Path(database.getAircraftAirlineProcedureFile("TEST")) == authority / "TEST__.APF"
     assert not Path(database.getAircraftAirlineProcedureFile("TEST")).exists()
+
+
+def test_gpf_family_or_version_metadata_cannot_enable_production_target(tmp_path):
+    procedure = parse_airline_procedure_file(_apf(tmp_path))
+    for metadata in (
+        {"source_role": "runtime-authority", "ruleset_id": "BADA.GPF",
+         "ruleset_family": "BADA4", "ruleset_version": "4.2", "target_cas_knots": 150.0},
+        {"source_role": "runtime-authority", "ruleset_id": "BADA.GPF",
+         "ruleset_family": "BADA3", "ruleset_version": "3.16", "target_cas_knots": 150.0},
+    ):
+        bands = _all_band_configuration()
+        bands["climb-below-1500"] = metadata
+        result = build_speed_schedule(procedure, mass_category="AV", arpm_band_speeds_knots=bands)
+        with pytest.raises(SpeedScheduleUnavailableError) as caught:
+            result.schedule.target_before_step("climb", 500 * 0.3048)
+        assert caught.value.reason == "INVALID_EXPLICIT_LOW_ALTITUDE_TARGET:climb-below-1500"
+        assert caught.value.required_version == "3.8.1"
+
+
+def test_stall_plus_increment_is_rejected_even_when_both_are_present(tmp_path):
+    bands = _all_band_configuration()
+    bands["climb-below-1500"] = {
+        "stall_speed_knots": 100.0, "gpf_increment_knots": 10.0
+    }
+    result = build_speed_schedule(
+        parse_airline_procedure_file(_apf(tmp_path)),
+        mass_category="AV", arpm_band_speeds_knots=bands,
+    )
+    with pytest.raises(SpeedScheduleUnavailableError) as caught:
+        result.schedule.target_before_step("climb", 500 * 0.3048)
+    assert caught.value.reason.startswith("AMBIGUOUS_LOW_ALTITUDE_RULE_INPUT")

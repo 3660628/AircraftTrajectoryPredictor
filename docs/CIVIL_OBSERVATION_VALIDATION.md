@@ -65,7 +65,7 @@ The always-available baselines are `cv-gs`, `cvvr`, and `ctrv-vr`. CTRV turn rat
 comes only from t0 or prehistory. All models propagate exactly the nominal horizon,
 including a clipped final step. Corrected BADA uses exact SYNONYM to paired OPF/APF,
 default AV OPF mass plus separately executed LO/HI sensitivity scenarios (fixed midpoint mapping; no scenario is selected by error),
-still air, causal phase from t0 barometric rate, and constant initial-track guidance.
+still air, causal phase from immutable pre-t0 history, and constant initial-track guidance. Low-altitude corrected execution that requires CVmin/increments/Hmax rejects with `bada-gpf-rules-unavailable` unless version-matched BADA3 3.8.1 GPF rules are available; APF/OPF do not satisfy that dependency.
 The corrected full-phase implementation is **experimental-supported** for climb,
 cruise, and descent when its actual OPF/APF/envelope capabilities permit; it is not
 limited to cruise. Legacy BADA is explicitly marked legacy with known physical
@@ -127,3 +127,13 @@ windows, and 3 dates, and coverage/hard-anomaly gates must pass. Thresholds are 
 repository research-provisional policy and are not fit to the current day. Numerical
 step convergence is explicitly a development diagnostic and unidentifiable error is not
 allocated to numerical components.
+
+## Local strict corrected replay report (2026-07-27)
+
+The current dual-altitude/ESF/strict-TAS/prehistory implementation was replayed over all 31,546 nominal 60 s windows from the verified three-date artifact, paired with CVVR on exactly the same windows. The strict split remains `insufficient` (no release membership), geometric datum remains unknown, and performance acceptance thresholds remain `not-established`; this is development replay evidence only. No raw rows, identifiers, locations, or private paths are published.
+
+CVVR executed and produced finite metrics for 31,546/31,546 windows. Corrected BADA treats AV as the primary scenario and LO/HI only as fixed sensitivity scenarios: AV executed 28, LO 16, and HI 29 windows. The per-scenario reject funnel was dominated by 16,394 causal-history-insufficient, 12,644 GS-only, 1,335 IAS-only/ambiguous semantics, 925/937/924 APF target-hold mismatches for AV/LO/HI, 132 missing geometric altitude, 42 unavailable version-matched low-altitude GPF rules, 30 ambiguous causal phase histories, 13 OPF envelope rejects, and 3 unresolved BADA type mappings. A schedule mismatch is never captured into corrected propagation.
+
+The AV strict common cohort contains 28 paired windows. Development-only cluster block bootstrap differences (absolute corrected error minus absolute CVVR error) were: horizontal endpoint mean +111.5 m (95% interval -467.6 to +292.2 m), along-track +127.0 m (-467.3 to +312.4 m), cross-track -0.06 m (-0.35 to +1.39 m), barometric pressure-altitude change -49.7 ft (-680.5 to +148.1 ft), and ground speed +4.25 kt (-1.49 to +23.84 kt). Geometric altitude is not compared because the source datum is unknown. These intervals are diagnostics, not acceptance claims.
+
+Across all corrected sensitivity executions there were 20 climb and 53 descent metric rows, covering A319/A320/A321; no cruise row passed the strict target-hold gate. Five Mach-to-CAS crossover events were recorded. There were no non-finite states, invalid pressure/geometric altitude states, unexplained phase reversals, or negative predicted ground speeds; 39 mass-scenario envelope rejects remained typed. The earlier `f245e2f` local result was a 30-window kinematic smoke on a different request and therefore is not directly differenced. The only strict common statement is that both requests use the same verified normalized/segment lineage; corrected paired metrics did not exist in that old smoke.

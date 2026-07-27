@@ -191,12 +191,12 @@ def evaluate_point_mass_step(
         if isa.is_isothermal
         else AtmosphereLayer.TROPOSPHERE
     )
-    delta_temperature = atmosphere.temperature_k - isa.temperature_k
+    delta_temperature = atmosphere.temperature_k - atmosphere.isa_temperature_k
     power = excess_power_watts(command.thrust_newtons, command.drag_newtons, state.tas_mps)
     esf = corrected_energy_share_factor(
         command.speed_law, mach, atmosphere.temperature_k,
         isa.temperature_lapse_rate_k_per_m, environment.gravity_mps2,
-        R_AIR, GAMMA, layer,
+        R_AIR, GAMMA, layer, isa_temperature_k=atmosphere.isa_temperature_k,
     )
     pressure_rate = pressure_altitude_rate_mps(
         power, esf, state.mass_kg, environment.gravity_mps2,
@@ -205,7 +205,7 @@ def evaluate_point_mass_step(
     geopotential_rate = (
         pressure_rate
         * atmosphere.temperature_k
-        / isa.temperature_k
+        / atmosphere.isa_temperature_k
     )
     geometric_rate = geopotential_rate * (
         EARTH_RADIUS_M / (EARTH_RADIUS_M - state.geopotential_altitude_m)

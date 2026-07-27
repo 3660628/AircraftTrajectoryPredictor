@@ -122,6 +122,7 @@ def parser():
     p.add_argument("--model", action="append", choices=[model.value for model in CivilModel])
     p.add_argument("--limit", type=int)
     p.add_argument("--prehistory-seconds", type=float, default=120.0)
+    p.add_argument("--horizon-seconds", type=int, action="append")
     p.add_argument("--step-seconds", type=float, default=5.0)
     p.add_argument("--bada-dir", type=Path)
     p.add_argument("--mass-category", action="append", choices=("LO", "AV", "HI"))
@@ -323,6 +324,7 @@ def main(argv=None):
                 policies,
                 limit=args.limit,
                 prehistory_seconds=args.prehistory_seconds,
+                horizon_seconds=tuple(args.horizon_seconds or ()),
             )
             enforce_lake_cap(root, lake_cap)
         elif args.command == "civil-statistics":
