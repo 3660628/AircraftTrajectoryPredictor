@@ -12,7 +12,7 @@
 
 ## 民航科学
 
-- [BADA 模型假设](MODEL_ASSUMPTIONS.zh-CN.md)：legacy 与 corrected 的模型和数据边界。
+- [BADA 模型假设](MODEL_ASSUMPTIONS.zh-CN.md)：legacy 与 corrected 模型边界、固定 ISA/能量份额/失速 fail-closed 规则，以及状态诊断。
 - [验证与回归](VALIDATION.zh-CN.md)：证据等级、pytest marker、基线、阈值和科学声明门禁。
 - [民航观测验证](CIVIL_OBSERVATION_VALIDATION.zh-CN.md)：重放、统计和观测证据限制。
 
