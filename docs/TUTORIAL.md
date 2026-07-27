@@ -60,6 +60,8 @@ aircraft-trajectory \
 
 The default `legacy` mode is the established full-segment path. `--physics-mode corrected` selects the independent corrected path. Corrected clean Mach cruise has synthetic golden, formula, event, closure, and convergence evidence; corrected full-phase execution remains experimental and must not be assigned the same evidence status.
 
+Legacy and hybrid atmospheres must remain fixed standard ISA (`ΔISA = 0`, sea-level pressure `101325 Pa`, profile `standard_isa` or `bada_isa_deviation`). Descent, stall-envelope, and pressure-datum failures are fail-closed; see [BADA model assumptions](MODEL_ASSUMPTIONS.md) for energy-share selection, coordinated-turn stall load factors, ground-distance atomic retries, diagnostic fields, and common error messages.
+
 ## 5. Run the local Web workflow
 
 The backend accepts only `127.0.0.1` or `localhost`. At startup it generates a session token and passes it to the current tab in the URL fragment.

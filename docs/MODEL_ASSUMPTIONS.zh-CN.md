@@ -44,6 +44,76 @@ Legacy 进近/着陆速度目标只把质量/载荷修正后的失速 CAS 作为
 
 带 `source_role=synthetic-fixture` 与显式 `ruleset_id` 的合成 `target_cas_knots` 可测试算法，但只建立项目回归，不能支持 nominal low-altitude BADA 准确性。
 
+## Legacy 运行时边界
+
+以下契约适用于默认民航 `legacy` 路径，以及 `hybrid` 配置校验。领域 `PhysicsConfig`、API `PhysicsConfig` 与 Scenario v1/v2 的 `physics.atmosphere` schema 都会强制执行。Corrected 模式继续使用各自的可配置大气契约。
+
+### 固定 ISA 大气
+
+Legacy 与 hybrid 仅接受固定标准 ISA：
+
+| 字段 | 要求值 |
+| --- | --- |
+| `delta_isa_kelvin` | `0` |
+| `reference_sea_level_pressure_pascal` / `sea_level_pressure_pascal` | `101325` |
+| `pressure_profile_mode` | `standard_isa` 或 `bada_isa_deviation` |
+
+非零 ΔISA、非标准海平面气压或 `hydrostatic_delta_isa` 会在每个输入边界明确失败。不会静默钳制，也不会回退到 corrected 大气语义。
+
+### 能量份额选择
+
+Legacy ROCD 通过 `EnergyShareFactor.configurationIndexFor(pressureAltitudeGeopotentialMeters, speedLaw)` 选择公式，对流层顶取位势高度 `11000` m：
+
+| 索引 | 速度律 | 大气层 |
+| --- | --- | --- |
+| 0 | CAS | 对流层顶以下 |
+| 1 | CAS | 对流层顶及以上 |
+| 2 | Mach | 对流层顶以下 |
+| 3 | Mach | 对流层顶及以上 |
+
+`BadaPhysicsFile.compute_energy_share_factor` 按索引用 lapse 与/或可压缩性项构造 BADA 分母。非法 Mach、未知索引或非正分母会抛出 `ValueError`。选择索引前，几何 MSL 会先转换为位势高度。
+
+### 失速包线与协调转弯载荷
+
+质量修正失速 CAS 为：
+
+`Vstall × √(m / m_ref × n)`
+
+其中协调转弯载荷因子 `n = max(1, cos(γ) / cos(φ))`。银行角余弦小于等于零会被拒绝。进近、着陆与空中失速检查会把当前银行角与航迹角传入该公式。将使 CAS 低于失速边界的速度约束或候选步进会在改写状态历史前 fail closed（`ConstraintUnreachableError` 或 `ValueError`）。
+
+### 下降与导引 fail-closed 规则
+
+- 到进近点或接地剩余地面距离小于等于 `LEGACY_DISTANCE_TOLERANCE_METERS`（`1e-6` m）时，减速与下滑道步进被拒绝。
+- 下滑道距离预算耗尽会抛出 `SimulationIncompleteError`；成功触界会发出 `guidance.glide-slope-distance-boundary`。
+- 推进下降几何的是风作用下的地速，而不是单独的 TAS。当过大的 `dt` 将超过 `maximumGroundDistanceMeters` 时，步进会原子重试：不提交先前历史，并把 `lastFlyDeltaTimeSeconds` 收缩到边界。
+- 飞行高度层与气压约束要求样本带有 `pressureAltitudeGeopotentialMeters`。缺少气压基准会 fail closed。飞行高度层准备不得回落到通用几何 MSL 高度 setter。
+
+### 状态诊断与导出溯源
+
+Legacy 每样本数值元组仍保持十个浮点数以兼容旧格式。可审计字段位于该元组旁，并出现在 `TrajectorySample`：
+
+| 字段 | 作用 |
+| --- | --- |
+| `pressureAltitudeGeopotentialMeters` | 约束与能量份额选择使用的气压/位势高度 |
+| `gravityMetersPerSquareSecond` | 与升力一起用于载荷因子溯源的重力 |
+| `loadFactor` | `lift / (m × g)`；legacy 诊断用步起点质量与升力一致求值 |
+| `flightPathAngleEvaluationDegrees` | 诊断求值点的航迹角 |
+| `diagnosticEvaluationPoint` | Legacy 空中步进使用 `"step-start"` |
+
+若未记录重力，XLSX 历史导出回退到标准重力。这些字段支持审计与回归，不会提升证据级别。
+
+### 开发常见问题
+
+| 现象 | 可能原因 |
+| --- | --- |
+| `legacy physics uses the fixed standard ISA…` | 在 `legacy`/`hybrid` 下场景/API/领域大气设置了非零 ΔISA、非 101325 Pa 或 `hydrostatic_delta_isa` |
+| `speed constraint is below the … stall boundary` | 目标 CAS 低于质量/载荷修正失速；约束在改写前被拒绝 |
+| `legacy … requires positive remaining distance` | 进近/着陆几何剩余地面距离为零或负 |
+| `missing pressure` / `generic geometric-MSL` | FL/气压约束在缺少气压高度样本时求值，或误走 MSL setter |
+| 出现距离边界事件且 `dt` 缩短 | 在 `maximumGroundDistanceMeters` 下的预期原子重试，含有风情形 |
+
+相关边界回归见 `tests/test_legacy_compatibility_boundaries.py` 以及物理/API 配置测试。详见[验证与回归](VALIDATION.zh-CN.md)。
+
 ## 交叉参考边界
 
 PTD/PTF 比较只在 phase、actual mass、pressure altitude、ΔISA、configuration 与 speed-law identity 完全同义时成立。邻近高度、插值、占位 configuration 或不匹配 speed target 均不能产生 pass。容差必须包含显示分辨率、输入量化传播与浮点项；缺项时证据不足。

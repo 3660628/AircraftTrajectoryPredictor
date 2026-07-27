@@ -18,7 +18,7 @@ This document defines the project's evidence levels, scientific test gates, and 
 
 ## Current claim boundary
 
-- Legacy civil BADA is runnable only with local BADA data; reality evidence is insufficient.
+- Legacy civil BADA is runnable only with local BADA data; reality evidence is insufficient. Project regression for fixed-ISA input rejection, energy-share selection, stall-envelope fail-closed steps, pressure-datum constraints, wind ground-distance bounds, and diagnostic provenance is covered by `tests/test_legacy_compatibility_boundaries.py` and related physics/API configuration tests.
 - Corrected clean Mach cruise has synthetic golden, formula, event, closure, and convergence evidence. Full corrected phases are experimental-supported and do not inherit that evidence.
 - The three-date ADSBiq derivation is development evidence. Its connected date-aircraft component leaves the identification and release splits empty, so the split status is `insufficient`.
 - Civil replay artifacts state `replay evaluation; not observational validation`. Trusted replay verifies identity and derivation; it does not establish model accuracy.

@@ -12,7 +12,7 @@ This index is the entry point for project-maintained Markdown documentation.
 
 ## Civil-flight science
 
-- [BADA model assumptions](MODEL_ASSUMPTIONS.md): legacy and corrected model and data boundaries.
+- [BADA model assumptions](MODEL_ASSUMPTIONS.md): legacy and corrected model boundaries, fixed-ISA/energy-share/stall fail-closed rules, and state diagnostics.
 - [Validation and regression](VALIDATION.md): evidence levels, pytest markers, baselines, thresholds, and scientific claim gates.
 - [Civil observational validation](CIVIL_OBSERVATION_VALIDATION.md): replay, statistics, and observational-evidence limits.
 

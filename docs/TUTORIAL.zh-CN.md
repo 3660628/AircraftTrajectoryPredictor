@@ -60,6 +60,8 @@ aircraft-trajectory \
 
 默认 `legacy` 模式是既有完整航段路径。`--physics-mode corrected` 选择独立 corrected 路径。corrected clean Mach cruise 已有合成 golden、公式、事件、闭合与收敛证据；corrected 完整阶段仍属实验能力，不得赋予相同证据状态。
 
+Legacy 与 hybrid 大气必须保持固定标准 ISA（`ΔISA = 0`、海平面气压 `101325 Pa`、剖面 `standard_isa` 或 `bada_isa_deviation`）。下降、失速包线与气压基准失败均为 fail closed；能量份额选择、协调转弯失速载荷、地面距离原子重试、诊断字段与常见错误信息见 [BADA 模型假设](MODEL_ASSUMPTIONS.zh-CN.md)。
+
 ## 5. 运行本地 Web 流程
 
 后端仅接受 `127.0.0.1` 或 `localhost`。启动时生成 session token，并通过 URL fragment 传递给当前标签页。

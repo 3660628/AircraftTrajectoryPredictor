@@ -18,7 +18,7 @@
 
 ## 当前声明边界
 
-- 民航 legacy BADA 仅在提供本地 BADA 数据时可运行；现实证据不足。
+- 民航 legacy BADA 仅在提供本地 BADA 数据时可运行；现实证据不足。固定 ISA 输入拒绝、能量份额选择、失速包线 fail-closed 步进、气压基准约束、有风地面距离边界与诊断溯源等项目回归由 `tests/test_legacy_compatibility_boundaries.py` 及相关物理/API 配置测试覆盖。
 - Corrected clean Mach cruise 具有合成 golden、公式、事件、闭合与收敛证据。完整 corrected 阶段仅为 experimental-supported，不继承上述证据。
 - 三日期 ADSBiq 派生结果属于开发证据。日期—飞机连通分量使 identification 与 release split 为空，因此状态为 `insufficient`。
 - 民航 replay artifact 明确声明 `replay evaluation; not observational validation`。trusted replay 验证身份与派生链，不证明模型准确性。
