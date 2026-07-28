@@ -4,29 +4,21 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from enum import Enum
+
+from Home.Simulation.cancellation import CancellationToken
 
 from .contracts import Energy, Environment, Guidance, Mission, VehicleModel
 from .core import VehicleState
 from .safety import BoxGeofence, Corridor, CylinderObstacle
-
-
-class TerminationReason(str, Enum):
-    MISSION_COMPLETE = "mission_complete"
-    MAX_DURATION = "max_duration"
-    ENERGY_DEPLETED = "energy_depleted"
-    BATTERY_LIMIT = "battery_limit"
-    TERRAIN_COLLISION = "terrain_collision"
-    OBSTACLE_COLLISION = "obstacle_collision"
-    GEOFENCE_VIOLATION = "geofence_violation"
-    CORRIDOR_VIOLATION = "corridor_violation"
-    MODEL_ERROR = "model_error"
+from .SixDOF.types import TerminationReason
 
 
 @dataclass(frozen=True, slots=True)
 class RunnerConfig:
     dt_s: float
     max_duration_s: float
+    low_battery_soc: float | None = 0.1
+    low_battery_charge_c: float | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -36,6 +28,14 @@ class RunnerConfig:
             or self.max_duration_s < 0
         ):
             raise ValueError("invalid runner timing")
+        if self.low_battery_soc is not None and not 0 <= self.low_battery_soc <= 1:
+            raise ValueError("low_battery_soc must be in [0, 1]")
+        if self.low_battery_charge_c is not None and (
+            not math.isfinite(self.low_battery_charge_c) or self.low_battery_charge_c < 0
+        ):
+            raise ValueError("low_battery_charge_c must be non-negative")
+        if self.low_battery_soc is not None and self.low_battery_charge_c is not None:
+            raise ValueError("low battery SOC and charge thresholds are mutually exclusive")
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,15 +60,29 @@ class UASRunner:
     corridor: Corridor | None = None
     obstacles: tuple[CylinderObstacle, ...] = ()
 
-    def run(self, initial: VehicleState, config: RunnerConfig) -> UASResult:
+    def run(
+        self,
+        initial: VehicleState,
+        config: RunnerConfig,
+        cancellation_token: CancellationToken | None = None,
+    ) -> UASResult:
         states = [initial]
         state = initial
         deadline = initial.time_s + config.max_duration_s
+        threshold = (
+            config.low_battery_charge_c
+            if config.low_battery_charge_c is not None
+            else (config.low_battery_soc or 0.0) * self.energy.capacity_c
+        )
         while True:
-            if self.mission.complete(state):
-                return UASResult(tuple(states), TerminationReason.MISSION_COMPLETE)
+            if cancellation_token is not None:
+                cancellation_token.raise_if_cancelled()
             if state.battery.charge_c <= 0:
                 return UASResult(tuple(states), TerminationReason.ENERGY_DEPLETED)
+            if state.battery.charge_c <= threshold:
+                return UASResult(tuple(states), TerminationReason.LOW_BATTERY)
+            if self.mission.complete(state):
+                return UASResult(tuple(states), TerminationReason.MISSION_COMPLETE)
             remaining = deadline - state.time_s
             if remaining <= 1e-12:
                 return UASResult(tuple(states), TerminationReason.MAX_DURATION)
@@ -76,7 +90,13 @@ class UASRunner:
             try:
                 env = self.environment.sample(state.position_enu_m, state.time_s)
                 step = self.vehicle.step(state, self.guidance.command(state, env), env, dt)
-                candidate = self.energy.draw(step.state, step.power_w, dt)
+                current = self.energy.current_a(step.state.battery, step.power_w)
+                crossing_dt = (state.battery.charge_c - threshold) / current if current > 0 else math.inf
+                accepted_dt = min(dt, max(0.0, crossing_dt))
+                advanced = self.vehicle.step(
+                    state, self.guidance.command(state, env), env, accepted_dt
+                ) if accepted_dt < dt else step
+                candidate = self.energy.draw(advanced.state, advanced.power_w, accepted_dt)
             except ValueError as exc:
                 reason = (
                     TerminationReason.BATTERY_LIMIT
@@ -84,6 +104,14 @@ class UASRunner:
                     else TerminationReason.MODEL_ERROR
                 )
                 return UASResult(tuple(states), reason, str(exc))
+            if candidate.battery.charge_c <= threshold:
+                states.append(candidate)
+                reason = (
+                    TerminationReason.ENERGY_DEPLETED
+                    if threshold == 0
+                    else TerminationReason.LOW_BATTERY
+                )
+                return UASResult(tuple(states), reason)
             if candidate.position_enu_m.up <= env.terrain_elevation_m:
                 return UASResult(tuple(states), TerminationReason.TERRAIN_COLLISION)
             if any(

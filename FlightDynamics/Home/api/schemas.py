@@ -23,9 +23,11 @@ class ApiModel(BaseModel):
 class JobState(StrEnum):
     queued = "queued"
     running = "running"
+    cancelling = "cancelling"
     succeeded = "succeeded"
     failed = "failed"
     cancelled = "cancelled"
+    interrupted = "interrupted"
 
 
 class ErrorBody(ApiModel):
@@ -105,14 +107,27 @@ class UASObstacle(ApiModel):
         return self
 
 
+class ScenarioAnchorModel(ApiModel):
+    latitude_degrees: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude_degrees: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    orthometric_height_m: float = Field(allow_inf_nan=False)
+    geoid_offset_m: float = Field(allow_inf_nan=False)
+    horizontal_datum: Literal["WGS84"] = "WGS84"
+    vertical_datum: str = Field(min_length=1)
+
+
 class UASMissionConfig(ApiModel):
     vehicle_type: Literal["fixed-wing", "multirotor"]
+    frame_mode: Literal["wgs84", "local-only"] = "local-only"
+    anchor: ScenarioAnchorModel | None = None
     waypoints: list[Point3D] = Field(min_length=1, max_length=1000)
     initial_position: Point3D = Point3D(east_m=0, north_m=0, up_m=20)
     speed_mps: float = Field(default=12, gt=0, le=100)
     mass_kg: float = Field(default=2, gt=0, le=10000)
     battery_capacity_c: float = Field(default=10000, gt=0)
     initial_charge_c: float | None = Field(default=None, ge=0)
+    low_battery_soc: float | None = Field(default=0.1, ge=0, le=1)
+    low_battery_charge_c: float | None = Field(default=None, ge=0)
     max_duration_s: float = Field(default=300, gt=0, le=86400)
     acceptance_radius_m: float = Field(default=2, gt=0)
     wind_east_mps: float = Field(default=0, ge=-100, le=100)
@@ -125,15 +140,31 @@ class UASMissionConfig(ApiModel):
     model_id: str | None = None
     platform_id: str | None = None
     truth_in_loop: bool = False
+    integration_step_seconds: float | None = Field(default=None, gt=0.0, le=1.0)
+    output_hz: int = Field(default=10, gt=0)
+    state_retention_policy: Literal["output", "full"] = "output"
 
     @model_validator(mode="after")
     def validate_configuration(self):
+        if self.frame_mode == "wgs84" and self.anchor is None:
+            raise ValueError("wgs84 frame_mode requires anchor")
+        if self.frame_mode == "local-only" and self.anchor is not None:
+            raise ValueError("local-only frame_mode must not include anchor")
         if self.dynamics == "point_mass_v1" and (
             self.model_id is not None or self.platform_id is not None or self.truth_in_loop
         ):
             raise ValueError("model_id, platform_id and truth_in_loop require six_dof_v1")
+        if self.dynamics != "six_dof_v1" and self.integration_step_seconds is not None:
+            raise ValueError("integration_step_seconds requires six_dof_v1")
         if self.initial_charge_c is not None and self.initial_charge_c > self.battery_capacity_c:
             raise ValueError("initial_charge_c exceeds capacity")
+        if (
+            self.low_battery_charge_c is not None
+            and self.low_battery_charge_c > self.battery_capacity_c
+        ):
+            raise ValueError("low_battery_charge_c exceeds capacity")
+        if self.low_battery_soc is not None and self.low_battery_charge_c is not None:
+            raise ValueError("low battery SOC and charge thresholds are mutually exclusive")
         if (self.geofence_min is None) != (self.geofence_max is None):
             raise ValueError("both geofence bounds are required")
         return self
@@ -183,6 +214,7 @@ class AtmosphereConfig(ApiModel):
 
 class PhysicsConfig(ApiModel):
     mode: Literal["corrected", "legacy", "hybrid"] = "legacy"
+    experimental_hybrid_enabled: bool = False
     integrator: Literal["midpoint"] = "midpoint"
     event_tolerance_seconds: float = Field(default=1e-6, ge=1e-12, le=1.0)
     event_tolerance_meters: float = Field(default=1e-3, ge=1e-9, le=1000.0)
@@ -191,6 +223,8 @@ class PhysicsConfig(ApiModel):
 
     @model_validator(mode="after")
     def validate_fixed_isa_mode(self):
+        if self.experimental_hybrid_enabled and self.mode != "hybrid":
+            raise ValueError("experimental_hybrid_enabled requires mode hybrid")
         if self.mode in {"legacy", "hybrid"} and (
             self.atmosphere.delta_isa_kelvin != 0.0
             or abs(
@@ -266,6 +300,14 @@ class SimulationRequest(ApiModel):
                 raise ValueError("UAS simulation does not accept route")
             if self.physics is not None:
                 raise ValueError("UAS simulations do not accept physics")
+            if self.uas.dynamics == "six_dof_v1":
+                from Home.UAS.SixDOF.scheduler import MAX_SIX_DOF_TICKS, RateConfig
+
+                step = self.uas.integration_step_seconds
+                effective_step = min(self.time_step_seconds, 0.01) if step is None else step
+                rates = RateConfig.from_time_contract(effective_step, output_hz=self.uas.output_hz)
+                if self.uas.max_duration_s * rates.base_hz > MAX_SIX_DOF_TICKS:
+                    raise ValueError(f"six-DOF maximum tick count exceeds {MAX_SIX_DOF_TICKS}")
         return self
 
 
@@ -320,6 +362,7 @@ class JobResponse(ApiModel):
 
 class JobListResponse(ApiModel):
     jobs: list[JobResponse]
+    next_cursor: str | None = None
 
 
 class BatchRequest(ApiModel):

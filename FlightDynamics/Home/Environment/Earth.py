@@ -32,8 +32,9 @@ import math
 import time
 import csv
 import unittest
-import os
 from six.moves import range
+
+from Home.OutputFiles import resolve_output_path
 
 class Earth():
 
@@ -89,11 +90,7 @@ class Test_Main(unittest.TestCase):
     def test_main_one(self):
 
         print("=========== gravity =========== " + time.strftime("%c"))
-        fileName = "gravity.csv"
-        if ('Environment' in os.getcwd()):
-            fileName = os.getcwd() + os.path.sep + fileName
-        else:
-            fileName = os.getcwd() + os.path.sep + 'Home' + os.path.sep + 'ResultsFiles' + os.path.sep + fileName
+        fileName = resolve_output_path("gravity.csv")
 
         CsvFile = open(fileName, "wb")
         dtr = math.pi/180.

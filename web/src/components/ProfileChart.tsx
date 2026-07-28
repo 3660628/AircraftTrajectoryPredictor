@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { Job } from '../api/types'
+import type { JobViewModel } from '../api/types'
 import { axisValue, toProfile, type AxisMode, type ProfileMetric } from '../lib/trajectory'
 
 const palette = ['#45e0d7', '#f5a623', '#9b8cff', '#ef6f6c']
@@ -12,7 +12,7 @@ const metricConfig = {
 } as const
 
 type ProfileChartProps = {
-  jobs: Job[]
+  jobs: JobViewModel[]
   axis: AxisMode
   metric: ProfileMetric
   activeSampleId?: string | null

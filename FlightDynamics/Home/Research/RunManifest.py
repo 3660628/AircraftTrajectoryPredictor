@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from Home.Research.SimulationContext import SimulationContext
-from Home.security import ensure_private_directory, make_private_file
+from Home.security import ensure_private_directory, make_private_file, reject_symlink_components
 
 
 def _plain(value: Any) -> Any:
@@ -79,11 +79,13 @@ class RunManifest:
     dataFingerprints: tuple[DataFingerprint, ...] = field(default_factory=tuple)
     artifacts: tuple[Artifact, ...] = field(default_factory=tuple)
     metadata: Mapping[str, Any] = field(default_factory=dict)
-    schemaVersion: str = "2.0.0"
+    schemaVersion: str = "3.0.0"
     runId: str | None = None
     status: str | None = None
     termination: str | None = None
-    dependencies: Mapping[str, str] = field(default_factory=dict)
+    code: Mapping[str, Any] = field(default_factory=dict)
+    dependencies: Mapping[str, Any] = field(default_factory=dict)
+    environment: Mapping[str, Any] = field(default_factory=dict)
     dataSelection: Mapping[str, Any] | None = None
     dataDescriptors: tuple[Mapping[str, Any], ...] = field(default_factory=tuple)
     dataBundleDigest: str | None = None
@@ -97,7 +99,9 @@ class RunManifest:
             "status": self.status,
             "termination": self.termination,
             "context": self.context.toDict(),
+            "code": _plain(self.code),
             "dependencies": _plain(self.dependencies),
+            "environment": _plain(self.environment),
             "dataSelection": _plain(self.dataSelection),
             "dataDescriptors": [_plain(item) for item in self.dataDescriptors],
             "dataBundleDigest": self.dataBundleDigest,
@@ -116,7 +120,7 @@ class RunManifest:
         return sha256(self.canonicalJson().encode("utf-8")).hexdigest()
 
     def writeAtomic(self, path: str | Path) -> Path:
-        destination = Path(path)
+        destination = reject_symlink_components(path, allow_missing_leaf=True)
         ensure_private_directory(destination.parent)
         payload = self.canonicalJson() + "\n"
         descriptor, temporary = tempfile.mkstemp(
@@ -127,7 +131,9 @@ class RunManifest:
                 stream.write(payload)
                 stream.flush()
                 os.fsync(stream.fileno())
+            reject_symlink_components(destination, allow_missing_leaf=True)
             os.replace(temporary, destination)
+            reject_symlink_components(destination)
             make_private_file(destination)
         except BaseException:
             try:
@@ -141,6 +147,6 @@ class RunManifest:
 def readRunManifest(path: str | Path) -> dict[str, Any]:
     """Read v1 or v2 manifests without rewriting historical documents."""
     value = json.loads(Path(path).read_text(encoding="utf-8"))
-    if value.get("schemaVersion") not in {"1.0.0", "2.0.0"}:
+    if value.get("schemaVersion") not in {"1.0.0", "2.0.0", "3.0.0"}:
         raise ValueError("unsupported run manifest schema version")
     return value

@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-import hashlib
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
 
-from Home.BadaAircraftPerformance.BadaAircraftPerformanceFile import AircraftPerformance
+from Home.BadaAircraftPerformance.BadaAircraftPerformanceFile import (
+    AircraftPerformance,
+    OpfSnapshot,
+)
 from Home.BadaAircraftPerformance.CorrectedBadaPhysicsKernelFile import AerodynamicConfiguration
 
 KNOT_TO_MPS = 0.514444444
@@ -102,11 +104,11 @@ class BadaKernelParameters:
     ) -> BadaKernelParameters:
         path = Path(opf_path)
         source_bytes = path.read_bytes()
-        source_text = source_bytes.decode("ascii", errors="strict")
-        performance = AircraftPerformance.from_source_text(source_text, path.name)
+        snapshot = OpfSnapshot.from_bytes(source_bytes, path.name)
+        performance = AircraftPerformance.from_snapshot(snapshot)
         return cls._from_aircraft_performance_snapshot(
             performance,
-            source_bytes=source_bytes,
+            snapshot=snapshot,
             source_logical_id=path.name,
             aircraft_id=aircraft_id,
         )
@@ -116,20 +118,21 @@ class BadaKernelParameters:
         cls,
         performance: AircraftPerformance,
         *,
-        source_bytes: bytes,
+        source_bytes: bytes | None = None,
         aircraft_id: str | None = None,
     ) -> BadaKernelParameters:
         if not isinstance(performance, AircraftPerformance):
             raise TypeError("performance must be an AircraftPerformance")
-        if not isinstance(source_bytes, bytes):
-            raise TypeError("source_bytes must be bytes")
         source_logical_id = Path(performance.filePath).name
-        snapshot_performance = AircraftPerformance.from_source_text(
-            source_bytes.decode("ascii", errors="strict"), source_logical_id
-        )
+        if source_bytes is None:
+            snapshot = performance.snapshot
+            snapshot_performance = performance
+        else:
+            snapshot = OpfSnapshot.from_bytes(source_bytes, source_logical_id)
+            snapshot_performance = AircraftPerformance.from_snapshot(snapshot)
         return cls._from_aircraft_performance_snapshot(
             snapshot_performance,
-            source_bytes=source_bytes,
+            snapshot=snapshot,
             source_logical_id=source_logical_id,
             aircraft_id=aircraft_id,
         )
@@ -139,7 +142,7 @@ class BadaKernelParameters:
         cls,
         performance: AircraftPerformance,
         *,
-        source_bytes: bytes,
+        snapshot: OpfSnapshot,
         source_logical_id: str,
         aircraft_id: str | None,
     ) -> BadaKernelParameters:
@@ -225,7 +228,7 @@ class BadaKernelParameters:
                 _finite("landing_length_m", performance.getLandingLengthMeters(), minimum=0.0),
             ),
             source_logical_id=source_logical_id,
-            file_sha256=hashlib.sha256(source_bytes).hexdigest(),
+            file_sha256=snapshot.sha256,
             stall_cas_mps={
                 configuration_keys[phase]: _finite(
                     f"{phase}.stall_cas",

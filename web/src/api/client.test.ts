@@ -12,8 +12,8 @@ it('uses the real v1 config and wrapped history contracts', async () => {
     .mockResolvedValueOnce(json({ jobs: [{ id: 'j1', state: 'queued' }] }))
   const { api } = await import('./client')
   expect((await api.getConfig()).bada_configured).toBe(true)
-  expect((await api.listJobs())[0].state).toBe('queued')
-  expect(fetchMock.mock.calls.map(call => call[0])).toEqual(['/api/v1/config', '/api/v1/history'])
+  expect((await api.listJobs()).jobs[0].state).toBe('queued')
+  expect(fetchMock.mock.calls.map(call => call[0])).toEqual(['/api/v1/config', '/api/v1/history?limit=50'])
 })
 
 it('tracks state then fetches result separately and sends token', async () => {
@@ -45,4 +45,11 @@ it('uses artifact id URL and token for downloads', async () => {
     headers: { 'X-ATP-Session-Token': 'token' },
   })
   expect(click).toHaveBeenCalled()
+})
+
+
+it('shows FastAPI 422 validation details', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ detail: [{ loc: ['body', 'route'], msg: 'Field required', type: 'missing' }] }), { status: 422, headers: { 'Content-Type': 'application/json' } }))
+  const { api } = await import('./client')
+  await expect(api.createJob({ vehicle_family: 'commercial', route: 'ABC' })).rejects.toThrow('route: Field required')
 })

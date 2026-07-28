@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import warnings
 from dataclasses import asdict, dataclass, field
+from enum import StrEnum
 from typing import Any, Literal, Mapping
 
 
@@ -50,6 +51,21 @@ class AtmosphereConfig:
                 )
 
 
+class HybridRejectionReason(StrEnum):
+    EXPERIMENTAL_DISABLED = "experimental_hybrid_disabled"
+    CORRECTED_CAPABILITY = "corrected_capability_unavailable"
+    UNSUPPORTED_AIRCRAFT = "corrected_aircraft_unsupported"
+    SPEED_SCHEDULE_UNAVAILABLE = "corrected_speed_schedule_unavailable"
+
+
+class HybridPhysicsError(RuntimeError):
+    """Auditable fail-closed rejection of hybrid physics execution."""
+
+    def __init__(self, reason: HybridRejectionReason, detail: str):
+        self.reason = reason
+        super().__init__(f"hybrid physics rejected [{reason.value}]: {detail}")
+
+
 @dataclass(frozen=True)
 class PhysicsConfig:
     mode: Literal["corrected", "legacy", "hybrid"] = "legacy"
@@ -58,10 +74,15 @@ class PhysicsConfig:
     event_tolerance_meters: float = 1e-3
     event_max_iterations: int = 40
     atmosphere: AtmosphereConfig = field(default_factory=AtmosphereConfig)
+    experimental_hybrid_enabled: bool = False
 
     def __post_init__(self) -> None:
         if self.mode not in {"corrected", "legacy", "hybrid"}:
             raise ValueError("mode must be corrected, legacy, or hybrid")
+        if not isinstance(self.experimental_hybrid_enabled, bool):
+            raise TypeError("experimental_hybrid_enabled must be a boolean")
+        if self.experimental_hybrid_enabled and self.mode != "hybrid":
+            raise ValueError("experimental_hybrid_enabled requires mode hybrid")
         if self.integrator != "midpoint":
             raise ValueError("integrator must be midpoint")
         _finite("event_tolerance_seconds", self.event_tolerance_seconds, 1e-12, 1.0)
@@ -117,7 +138,7 @@ class PhysicsConfig:
         if not isinstance(value, Mapping):
             raise TypeError("physics must be an object")
         allowed = {
-            "mode", "integrator", "event_tolerance_seconds",
+            "mode", "experimental_hybrid_enabled", "integrator", "event_tolerance_seconds",
             "event_tolerance_meters", "event_max_iterations", "atmosphere",
         }
         unknown = set(value) - allowed

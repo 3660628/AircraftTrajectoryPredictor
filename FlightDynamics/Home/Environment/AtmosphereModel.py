@@ -18,6 +18,8 @@ GAMMA = 1.4
 EARTH_RADIUS_M = 6_356_766.0
 STANDARD_SEA_LEVEL_PRESSURE_PA = 101_325.0
 STANDARD_SEA_LEVEL_TEMPERATURE_K = 288.15
+FEET_TO_METERS = 0.3048
+FIFTY_FEET_METERS = 50 * FEET_TO_METERS
 MIN_GEOPOTENTIAL_ALTITUDE_M = (
     -2_000.0 * EARTH_RADIUS_M / (EARTH_RADIUS_M - 2_000.0)
 )
@@ -88,6 +90,26 @@ def _finite(name: str, value: float) -> float:
     if not math.isfinite(result):
         raise AtmosphereDomainError(f"{name} must be finite")
     return result
+
+
+def geometric_agl_m(
+    geometric_altitude_m: float, surface_geometric_altitude_m: float
+) -> float:
+    """Return geometric height above a geometric-MSL surface elevation."""
+    altitude = _finite("geometric_altitude_m", geometric_altitude_m)
+    surface = _finite("surface_geometric_altitude_m", surface_geometric_altitude_m)
+    return altitude - surface
+
+
+def geometric_agl_at_or_above(
+    geometric_altitude_m: float,
+    surface_geometric_altitude_m: float,
+    threshold_m: float,
+) -> bool:
+    """Compare geometric AGL with an inclusive, roundoff-safe threshold."""
+    agl = geometric_agl_m(geometric_altitude_m, surface_geometric_altitude_m)
+    threshold = _finite("threshold_m", threshold_m)
+    return agl > threshold or math.isclose(agl, threshold, rel_tol=0.0, abs_tol=1e-12)
 
 
 def geometric_to_geopotential(geometric_altitude_m: float) -> float:
@@ -493,9 +515,13 @@ __all__ = [
     "AtmosphereState",
     "cas_to_mach",
     "cas_to_tas",
+    "FEET_TO_METERS",
+    "FIFTY_FEET_METERS",
     "MAX_GEOMETRIC_ALTITUDE_M",
     "MAX_GEOPOTENTIAL_ALTITUDE_M",
     "MIN_GEOPOTENTIAL_ALTITUDE_M",
+    "geometric_agl_at_or_above",
+    "geometric_agl_m",
     "geometric_to_geopotential",
     "geopotential_to_geometric",
     "mach_to_cas",

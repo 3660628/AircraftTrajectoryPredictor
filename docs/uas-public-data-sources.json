@@ -61,6 +61,16 @@
         "automaticPass": false,
         "sparseDiffSemantics": false,
         "attribution": "Bitcraze AB and Crazyflie firmware contributors; preserve license and notices"
+      },
+      "allowedHosts": [
+        "api.github.com",
+        "github.com",
+        "raw.githubusercontent.com"
+      ],
+      "provenance": {
+        "publisher": "bitcraze",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "581bc735360b172b967ff37b75569088c95f53af"
       }
     },
     {
@@ -110,6 +120,16 @@
         "automaticPass": false,
         "sparseDiffSemantics": false,
         "attribution": "Bitcraze AB; attribution required; non-commercial and ShareAlike terms apply"
+      },
+      "allowedHosts": [
+        "api.github.com",
+        "github.com",
+        "raw.githubusercontent.com"
+      ],
+      "provenance": {
+        "publisher": "bitcraze",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "5e8d0fcf343c9e1517c617a8fbd9576d63f45370"
       }
     },
     {
@@ -3365,6 +3385,16 @@
         "automaticPass": false,
         "sparseDiffSemantics": false,
         "attribution": "Masalimov, Muslimov, Kozlov, and Munasypov; Data 2024, 9, 79"
+      },
+      "allowedHosts": [
+        "api.github.com",
+        "github.com",
+        "raw.githubusercontent.com"
+      ],
+      "provenance": {
+        "publisher": "AerialRoboticsUUST",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "5448265fa1bbb3ce983a73a9336cc6e887886360"
       }
     },
     {
@@ -3399,6 +3429,16 @@
         "automaticPass": false,
         "sparseDiffSemantics": false,
         "attribution": "Busetto et al., Nonlinear system identification for a nano-drone benchmark"
+      },
+      "allowedHosts": [
+        "api.github.com",
+        "github.com",
+        "raw.githubusercontent.com"
+      ],
+      "provenance": {
+        "publisher": "idsia-robotics",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "2d921b57d166fe2debe08a5d39bd07297c5abc39"
       }
     },
     {
@@ -3433,6 +3473,14 @@
         "automaticPass": false,
         "sparseDiffSemantics": false,
         "attribution": "UIUC Applied Aerodynamics Group; cite the applicable volume and publication"
+      },
+      "allowedHosts": [
+        "m-selig.ae.illinois.edu"
+      ],
+      "provenance": {
+        "publisher": "props",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "0000000000000000000000000000000000000000"
       }
     },
     {
@@ -3467,6 +3515,14 @@
         "automaticPass": false,
         "sparseDiffSemantics": false,
         "attribution": "University of Maryland CALCE; cite the experiment-specific CALCE articles"
+      },
+      "allowedHosts": [
+        "calce.umd.edu"
+      ],
+      "provenance": {
+        "publisher": "data",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "0000000000000000000000000000000000000000"
       }
     },
     {
@@ -3501,6 +3557,14 @@
         "automaticPass": false,
         "sparseDiffSemantics": false,
         "attribution": "Czech Technical University source-specific attribution required"
+      },
+      "allowedHosts": [
+        "robotics.fel.cvut.cz"
+      ],
+      "provenance": {
+        "publisher": "robotics.fel.cvut.cz",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "0000000000000000000000000000000000000000"
       }
     },
     {
@@ -3535,6 +3599,14 @@
         "automaticPass": false,
         "sparseDiffSemantics": false,
         "attribution": "Source-specific attribution required after an immutable dataset is identified"
+      },
+      "allowedHosts": [
+        "github.com"
+      ],
+      "provenance": {
+        "publisher": "github.com",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "0000000000000000000000000000000000000000"
       }
     }
   ]

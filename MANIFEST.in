@@ -5,6 +5,7 @@ recursive-include FlightDynamics/Home/Environment/terrain/data *.json
 include docs/external-data-sources.json
 recursive-include examples/scenarios *.json
 recursive-include FlightDynamics/Home/Scenarios/schema *.json
+recursive-include FlightDynamics/Home/Research/schema *.json
 recursive-include FlightDynamics/Home/UAS/SixDOF/schema *.json
 recursive-include FlightDynamics/Home/UAS/SixDOF/data *.json *.csv
 recursive-include FlightDynamics/Home/UAS/Platforms/schema *.json
@@ -20,6 +21,10 @@ exclude FlightDynamics/Home/BadaAircraftPerformance/SYNONYM.NEW
 recursive-exclude BADADATAbase *
 recursive-exclude web/node_modules *
 recursive-exclude web/dist *
+global-exclude *.OPF *.opf *.APF *.apf *.PTD *.ptd *.PTF *.ptf *.GPF *.gpf
+global-exclude SYNONYM.NEW synonym.new BADA.GPF bada.gpf ReleaseSummary releasesummary SYNONYM*.LST synonym*.lst
+global-exclude *.bu *.bak *.backup *.old *.orig *.tmp
+recursive-exclude FlightDynamics/Home/ResultsFiles *
 global-exclude *.grib *.grib2 *.grb *.nc *.nc4 *.netcdf *.zarr
 global-exclude *.sqlite *.sqlite3 *.db *.db-wal *.db-shm
 recursive-exclude scenarios *

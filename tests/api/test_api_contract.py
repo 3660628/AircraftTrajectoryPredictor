@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
 
@@ -67,7 +68,7 @@ def client(tmp_path):
 def wait_for_job(api, job_id):
     for _ in range(100):
         response = api.get(f"/api/v1/simulations/{job_id}")
-        if response.json()["state"] not in {"queued", "running"}:
+        if response.json()["state"] not in {"queued", "running", "cancelling"}:
             return response.json()
         time.sleep(0.01)
     raise AssertionError("job did not finish")
@@ -96,6 +97,50 @@ def test_openapi_contract_has_phase_three_operations(tmp_path):
     schemas = document["components"]["schemas"]
     simulation_schema = schemas.get("SimulationRequest") or schemas["SimulationRequest-Input"]
     assert simulation_schema["additionalProperties"] is False
+
+
+def test_openapi_snapshot_preserves_paths_status_models_and_tags(tmp_path):
+    document = client(tmp_path).get("/api/v1/openapi.json").json()
+    snapshot = {
+        path: {
+            method: {
+                "operationId": operation["operationId"],
+                "tags": operation.get("tags", []),
+                "statuses": sorted(operation["responses"]),
+                "request": operation.get("requestBody", {})
+                .get("content", {})
+                .get("application/json", {})
+                .get("schema"),
+                "response": operation["responses"]
+                .get("200", operation["responses"].get("202", {}))
+                .get("content", {})
+                .get("application/json", {})
+                .get("schema"),
+            }
+            for method, operation in path_item.items()
+            if method in {"get", "post", "delete"}
+        }
+        for path, path_item in document["paths"].items()
+    }
+    expected = json.loads(
+        (Path(__file__).with_name("snapshots") / "openapi-operations-v1.json").read_text()
+    )
+    assert snapshot == expected
+
+
+def test_lifespan_closes_manager_and_service(tmp_path):
+    class CloseableService(FakeSimulationService):
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    service = CloseableService()
+    app = create_app(service=service, artifact_root=tmp_path)
+    with TestClient(app):
+        pass
+    assert service.closed
+    assert app.state.job_manager._closed
 
 
 def test_health_config_catalog_and_routes(tmp_path):

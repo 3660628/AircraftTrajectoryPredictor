@@ -1,20 +1,39 @@
-export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+export type JobStatus = 'queued' | 'running' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted'
 
 export interface Point3D { east_m: number; north_m: number; up_m: number }
+export interface ScenarioAnchor { latitude_degrees: number; longitude_degrees: number; orthometric_height_m: number; geoid_offset_m: number; horizontal_datum: 'WGS84'; vertical_datum: string }
+export interface UASObstacle { center: Point3D; radius_m: number; min_up_m: number; max_up_m: number }
 export interface UASConfig {
-  vehicle_type: 'fixed-wing' | 'multirotor'; waypoints: Point3D[]; initial_position?: Point3D
+  vehicle_type: 'fixed-wing' | 'multirotor'; frame_mode?: 'wgs84' | 'local-only'; anchor?: ScenarioAnchor; waypoints: Point3D[]; initial_position?: Point3D
   speed_mps?: number; mass_kg?: number; battery_capacity_c?: number; initial_charge_c?: number
+  low_battery_soc?: number | null; low_battery_charge_c?: number | null
   max_duration_s?: number; acceptance_radius_m?: number; terrain_elevation_m?: number
-  dynamics?: 'point_mass_v1' | 'six_dof_v1'; model_id?: string; platform_id?: string; truth_in_loop?: boolean; numerics?: { integrator?: string; step_seconds?: number; tolerances?: Record<string, number> }; sensors?: string[]
+  geofence_min?: Point3D; geofence_max?: Point3D; obstacles?: UASObstacle[]
+  dynamics?: 'point_mass_v1' | 'six_dof_v1'; model_id?: string; platform_id?: string; truth_in_loop?: boolean; integration_step_seconds?: number; output_hz?: number; state_retention_policy?: 'output' | 'full'
   wind_east_mps?: number; wind_north_mps?: number
 }
-export interface SimulationRequest {
-  vehicle_family: 'commercial' | 'uas'; route?: string; aircraft?: string; flight_level?: number
-  cruise_mach?: number; mass_kg?: number; time_step_seconds?: number
-  initial_altitude_m?: number; initial_speed_mps?: number; seed?: number; uas?: UASConfig
-  physics?: { mode: 'corrected' | 'legacy' | 'hybrid'; integrator?: 'midpoint'; event_tolerance_seconds?: number; event_tolerance_meters?: number; event_max_iterations?: number }
-  data?: DataSelection; sensors?: string[]
+export interface AtmosphereConfig {
+  delta_isa_kelvin?: number; reference_sea_level_pressure_pascal?: number
+  pressure_profile_mode?: 'standard_isa' | 'bada_isa_deviation' | 'hydrostatic_delta_isa'
 }
+export interface PhysicsConfig {
+  mode: 'corrected' | 'legacy' | 'hybrid'; experimental_hybrid_enabled?: boolean; integrator?: 'midpoint'
+  event_tolerance_seconds?: number; event_tolerance_meters?: number; event_max_iterations?: number; atmosphere?: AtmosphereConfig
+}
+interface SimulationRequestBase {
+  aircraft?: string; flight_level?: number; cruise_mach?: number; mass_kg?: number; time_step_seconds?: number
+  initial_altitude_m?: number; initial_speed_mps?: number; seed?: number
+  weather_path?: string; weather_format?: 'netcdf' | 'nc' | 'grib' | 'grib2' | 'grb' | 'grb2'
+  weather_boundary_policy?: 'error' | 'clamp'; weather_missing_data_policy?: 'error' | 'nearest'; data?: DataSelection
+}
+export interface CommercialSimulationRequest extends SimulationRequestBase {
+  vehicle_family: 'commercial'; route: string; physics?: PhysicsConfig; uas?: never
+}
+export interface UASSimulationRequest extends SimulationRequestBase {
+  vehicle_family: 'uas'; route?: never; physics?: never; uas: UASConfig
+}
+export type SimulationRequest = CommercialSimulationRequest | UASSimulationRequest
+
 export interface TrajectorySample {
   name: string; sampleId?: string; id?: string; elapsedTimeSeconds: number
   latitudeDegrees: number; longitudeDegrees: number; altitudeMeters: number
@@ -31,10 +50,14 @@ export interface SimulationSummary {
 }
 export interface SimulationOutput { summary: SimulationSummary; samples: TrajectorySample[]; artifacts: Artifact[] }
 export interface ErrorBody { code: string; message: string }
-export interface Job {
+export interface JobResponse {
   id: string; state: JobStatus; created_at: string; updated_at: string
-  request: SimulationRequest; error?: ErrorBody | null; result?: SimulationOutput; implementation_status?: ImplementationStatus
+  request: SimulationRequest; error?: ErrorBody | null; implementation_status?: ImplementationStatus
 }
+export interface JobResponsePage { jobs: JobResponse[]; next_cursor?: string | null }
+export interface JobViewModel extends JobResponse { result?: SimulationOutput }
+export interface JobPage { jobs: JobViewModel[]; next_cursor?: string | null }
+
 export interface Config {
   host: string; execution_mode: string; bada_configured: boolean; output_root_configured: boolean
 }
@@ -73,7 +96,11 @@ export interface ValidationReport {
   claims?: { bada_model_consistency?: boolean; numerical_convergence?: boolean; reality_accuracy?: boolean }
   default_policy?: Record<string, unknown>
 }
-export interface RunManifest { run_id?: string; code?: Record<string, unknown>; data?: unknown[]; model?: Record<string, unknown>; seed?: number; [key: string]: unknown }
+export interface RunManifestCode { projectVersion: string; versionSource: 'importlib.metadata' | 'source-fallback'; commit: string; dirty: boolean | 'unknown'; sourceIdentity: string }
+export interface RunManifestDataset { key: DatasetKey; role: DatasetRole; claimed_version: string; reported_version: string; verified_version: string; source_revision: string; evidence_completeness: 'complete' | 'partial' | 'unknown'; authority: string; file_digests: Record<string, string>; parser_version: string; [key: string]: unknown }
+export interface RunManifestEnvironment { anchor: Record<string, number> | null; crs: string; verticalDatum: string; units: Record<string, string>; [key: string]: unknown }
+export interface RunManifest { schemaVersion: '3.0.0'; runId: string | null; code: RunManifestCode; dependencies: { build: Record<string, string>; runtime: Record<string, string> }; environment: RunManifestEnvironment; dataDescriptors: RunManifestDataset[]; context: { seed?: number | null; numericalSettings?: Record<string, unknown>; [key: string]: unknown }; [key: string]: unknown }
+export const isRunManifestPinned = (manifest?: RunManifest): boolean => Boolean(manifest && manifest.code.commit !== 'unknown' && manifest.code.dirty === false && manifest.dataDescriptors.length > 0 && manifest.dataDescriptors.every(item => item.evidence_completeness === 'complete' && Object.keys(item.file_digests).length > 0 && item.parser_version) && manifest.context.seed != null && manifest.context.numericalSettings && Object.keys(manifest.context.numericalSettings).length > 0)
 export interface ImplementationStatus {
   implementation: string; experimental: boolean; ground_truth: boolean
   runnable?: EvidenceVerdict; bada_consistency?: EvidenceVerdict; external_consistency?: EvidenceVerdict; reality_accuracy?: EvidenceVerdict

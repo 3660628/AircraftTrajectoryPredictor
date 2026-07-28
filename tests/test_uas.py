@@ -150,3 +150,21 @@ def test_runner_visits_all_waypoints_in_order():
     positions = [state.position_enu_m for state in result.states]
     assert any((position - Vector3(10, 0, 20)).norm <= 1 for position in positions)
     assert any((position - Vector3(10, 10, 20)).norm <= 1 for position in positions)
+
+
+def test_runner_locates_low_battery_crossing_continuously():
+    result = system().run(
+        initial(charge=1001),
+        RunnerConfig(1, 2, low_battery_charge_c=1000, low_battery_soc=None),
+    )
+    assert result.termination_reason is TerminationReason.LOW_BATTERY
+    assert result.final_state.battery.charge_c == pytest.approx(1000)
+    assert 0 < result.final_state.time_s < 1
+
+
+def test_runner_initial_threshold_is_zero_step_and_soc_boundary_is_inclusive():
+    result = system().run(initial(charge=1000), RunnerConfig(1, 2))
+    assert result.termination_reason is TerminationReason.LOW_BATTERY
+    assert result.final_state.time_s == 0
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        RunnerConfig(1, 2, low_battery_soc=0.1, low_battery_charge_c=100)

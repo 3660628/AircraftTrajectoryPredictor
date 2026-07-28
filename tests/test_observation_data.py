@@ -47,6 +47,8 @@ def release_source(content=b"parquet"):
         "download": True,
         "limits": {"maxFiles": 2, "maxFileBytes": 1024, "maxTotalBytes": 2048},
         "notes": "test",
+        "allowedHosts": ["api.github.com", "github.com"],
+        "provenance": {"publisher": "acme", "retrievedAt": "2026-07-26T00:00:00Z", "immutableReference": "a" * 40},
         "descriptor": {
             "dataType": "ADS-B sparse state diffs in Parquet",
             "evidenceGrade": "direct-observational",

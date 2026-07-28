@@ -66,6 +66,7 @@ class AircraftStateSample(dict):
         self.pressureAltitudeGeopotentialMeters = metadata.get(
             "pressureAltitudeGeopotentialMeters"
         )
+        self.geometricAglMeters = metadata.get("geometricAglMeters")
         self.gravityMetersPerSquareSecond = metadata.get("gravityMetersPerSquareSecond")
         self.loadFactor = metadata.get("loadFactor")
         self.flightPathAngleEvaluationDegrees = metadata.get(
@@ -80,7 +81,16 @@ class AircraftStateSample(dict):
         return "state-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:20]
 
     @property
-    def altitudeMeanSeaLevelMeters(self): return self._values[0]
+    def geometricAltitudeMeters(self): return self._values[0]
+    @property
+    def altitudeMeanSeaLevelMeters(self):
+        """Compatibility alias for geometricAltitudeMeters."""
+        return self.geometricAltitudeMeters
+    @property
+    def pressureAltitudeGeopotentialMetersRequired(self):
+        if self.pressureAltitudeGeopotentialMeters is None:
+            raise ValueError("pressure altitude is unavailable for this state sample")
+        return self.pressureAltitudeGeopotentialMeters
     @property
     def trueAirSpeedMetersPerSecond(self): return self._values[1]
     @property
@@ -184,15 +194,15 @@ class StateVector(object):
             elapsedTimeSeconds, values, len(self.aircraftStateHistory), **metadata))
 
 
+    def getCurrentGeometricAltitudeMeters(self):
+        if self.aircraftStateHistory:
+            return self.aircraftStateHistory[-1].geometricAltitudeMeters
+        return 0.0
+
+
     def getCurrentAltitudeSeaLevelMeters(self):
-        if len(self.aircraftStateHistory) > 0:
-            ''' values returns a list who first element is the expected value '''
-            lastDict = self.aircraftStateHistory[-1]
-            values = list(lastDict.values())[0]
-            altitudeMSLmeters = values[0]
-            return altitudeMSLmeters
-        else:
-            return 0.0
+        """Compatibility alias for getCurrentGeometricAltitudeMeters."""
+        return self.getCurrentGeometricAltitudeMeters()
 
 
     def getCurrentPressureAltitudeGeopotentialMeters(self):

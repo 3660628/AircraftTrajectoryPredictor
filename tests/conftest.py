@@ -4,6 +4,8 @@ import pytest
 from Home.Guidance.GraphFile import Graph
 from Home.Guidance.WayPointFile import WayPoint
 
+pytest_plugins = ["pytester"]
+
 SCIENTIFIC_PATH_MARKERS = {
     "tests/physics/": ("formula", "invariant"),
     "tests/acceptance/": ("golden",),
@@ -39,20 +41,36 @@ def pytest_collection_modifyitems(items):
             item.add_marker(pytest.mark.licensed_data)
 
 
+def _record_scientific_skip(config, nodeid):
+    skipped = getattr(config, "_scientific_skips", [])
+    config._scientific_skips = [*skipped, nodeid]
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_make_collect_report(collector):
+    outcome = yield
+    report = outcome.get_result()
+    if report.skipped:
+        _record_scientific_skip(collector.config, report.nodeid)
+
+
 def pytest_runtest_makereport(item, call):
     if call.excinfo is not None and call.excinfo.errisinstance(pytest.skip.Exception):
-        skipped = getattr(item.config, "_scientific_skips", [])
-        item.config._scientific_skips = [*skipped, item.nodeid]
+        _record_scientific_skip(item.config, item.nodeid)
 
 
 def pytest_sessionfinish(session, exitstatus):
     skipped = getattr(session.config, "_scientific_skips", [])
-    if session.config.getoption("--scientific-no-skip") and skipped:
+    no_skip = session.config.getoption("--scientific-no-skip")
+    zero_collected = session.testscollected == 0
+    if no_skip and (skipped or zero_collected):
         reporter = session.config.pluginmanager.get_plugin("terminalreporter")
         if reporter is not None:
             reporter.write_sep("=", "unexpected scientific skips")
             for nodeid in skipped:
                 reporter.write_line(nodeid)
+            if zero_collected:
+                reporter.write_line("no tests were collected")
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 

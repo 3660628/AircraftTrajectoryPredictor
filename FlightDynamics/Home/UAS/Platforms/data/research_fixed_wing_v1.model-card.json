@@ -13,7 +13,9 @@
   },
   "limitations": [
     "Research use only; no certification claim.",
-    "Runnable or model consistency does not establish reality accuracy."
+    "Runnable or model consistency does not establish reality accuracy.",
+    "Geometry, aerodynamic derivatives, propulsion, and trim are project-synthetic research parameters, not observations or flight-test validation.",
+    "No battery or continuous energy model is provided; energy capability is unavailable."
   ],
   "intended_use": [
     "simulation",

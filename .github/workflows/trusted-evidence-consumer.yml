@@ -1,0 +1,72 @@
+name: Trusted evidence consumer
+
+on:
+  workflow_dispatch:
+    inputs:
+      producer_repository:
+        description: "Producer owner/repository"
+        required: true
+        type: string
+      producer_run_id:
+        description: "Producer workflow run ID"
+        required: true
+        type: string
+      producer_head_sha:
+        description: "Expected producer head SHA"
+        required: true
+        type: string
+      bundle_sha256:
+        description: "Expected top-level bundle SHA-256"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  consume-trusted-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e ".[dev]"
+      - name: Verify protected producer run identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_REPOSITORY: ${{ inputs.producer_repository }}
+          PRODUCER_RUN_ID: ${{ inputs.producer_run_id }}
+          PRODUCER_HEAD_SHA: ${{ inputs.producer_head_sha }}
+        run: |
+          gh api "repos/$PRODUCER_REPOSITORY/actions/runs/$PRODUCER_RUN_ID" > "$RUNNER_TEMP/producer-run.json"
+          python -c 'import json, os; run=json.load(open(os.environ["RUNNER_TEMP"]+"/producer-run.json")); assert run["path"] == ".github/workflows/nightly-public-evidence.yml" and run["head_sha"] == os.environ["PRODUCER_HEAD_SHA"] and run["event"] in {"schedule", "workflow_dispatch"} and run["conclusion"] == "success", "producer run identity mismatch"'
+      - name: Download exact producer run artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_REPOSITORY: ${{ inputs.producer_repository }}
+          PRODUCER_RUN_ID: ${{ inputs.producer_run_id }}
+        run: gh run download "$PRODUCER_RUN_ID" --repo "$PRODUCER_REPOSITORY" --name "trusted-public-evidence-$PRODUCER_RUN_ID" --dir "$RUNNER_TEMP/trusted-evidence"
+      - name: Verify GitHub artifact attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER_REPOSITORY: ${{ inputs.producer_repository }}
+        run: gh attestation verify "$RUNNER_TEMP/trusted-evidence/bundle-manifest.json" --repo "$PRODUCER_REPOSITORY" --signer-workflow "$PRODUCER_REPOSITORY/.github/workflows/nightly-public-evidence.yml"
+      - name: Recompute evidence and check trusted identity
+        run: >-
+          python scripts/check_trusted_artifact_bundle.py
+          --bundle "$RUNNER_TEMP/trusted-evidence"
+          --expected-repository "${{ inputs.producer_repository }}"
+          --expected-run-id "${{ inputs.producer_run_id }}"
+          --expected-head-sha "${{ inputs.producer_head_sha }}"
+          --expected-bundle-sha256 "${{ inputs.bundle_sha256 }}"
+          --output scientific-limitations.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scientific-limitations-${{ github.run_id }}
+          path: scientific-limitations.json
+          retention-days: 14

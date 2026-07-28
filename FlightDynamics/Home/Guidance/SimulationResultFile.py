@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 
@@ -83,6 +84,10 @@ class SimulationResult:
     energyUsedJoules: float | None = None
     finalBatteryStateOfCharge: float | None = None
     fullStateSamples: tuple[Any, ...] = field(default_factory=tuple)
+    fullStateArtifact: Path | None = None
+    stateRetentionPolicy: str | None = None
+    integrationTickCount: int | None = None
+    outputSampleCount: int | None = None
 
     @property
     def trackSamples(self) -> tuple[TrajectorySample, ...]:

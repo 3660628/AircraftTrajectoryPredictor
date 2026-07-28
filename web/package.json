@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:package": "ATP_WEB_PACKAGE_BUILD=1 npm run build",
+    "check:static": "node ../scripts/check_web_static_reproducibility.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",

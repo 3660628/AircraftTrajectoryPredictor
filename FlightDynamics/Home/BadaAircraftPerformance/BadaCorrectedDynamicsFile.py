@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from enum import Enum
 from typing import Callable, Protocol
 
 from Home.BadaAircraftPerformance.BadaEnergyFile import (
@@ -68,11 +69,20 @@ class CorrectedScheduleError(CorrectedDynamicsError):
         super().__init__(message)
 
 
+class SpeedControlMode(Enum):
+    CAPTURE = "capture"
+    HOLD = "hold"
+
+
 @dataclass(frozen=True, slots=True)
 class CorrectedMode:
     phase: FlightPhase
     configuration: AerodynamicConfiguration
     speed_law: SpeedLaw
+    speed_control: SpeedControlMode = SpeedControlMode.HOLD
+    speed_capture_direction: int = 0
+    speed_target_mode: str | None = None
+    speed_target_value: float | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.phase, FlightPhase):
@@ -81,6 +91,21 @@ class CorrectedMode:
             raise TypeError("configuration must be an AerodynamicConfiguration")
         if not isinstance(self.speed_law, SpeedLaw):
             raise TypeError("speed_law must be a SpeedLaw")
+        if not isinstance(self.speed_control, SpeedControlMode):
+            raise TypeError("speed_control must be a SpeedControlMode")
+        if self.speed_capture_direction not in {-1, 0, 1}:
+            raise ValueError("speed_capture_direction must be -1, 0, or 1")
+        if (self.speed_control is SpeedControlMode.CAPTURE
+                and self.speed_capture_direction == 0):
+            raise ValueError("CAPTURE requires a non-zero speed_capture_direction")
+        if self.speed_target_mode not in {None, "CAS", "MACH"}:
+            raise ValueError("speed_target_mode must be CAS, MACH, or None")
+        if (self.speed_target_mode is None) != (self.speed_target_value is None):
+            raise ValueError("speed target mode and value must be provided together")
+        if (self.speed_target_value is not None
+                and (not math.isfinite(self.speed_target_value)
+                     or self.speed_target_value <= 0.0)):
+            raise ValueError("speed_target_value must be finite and positive")
 
 
 class WindInput(Protocol):
@@ -480,6 +505,7 @@ __all__ = [
     "DerivativeEvaluation",
     "EnergyRates",
     "GroundSpeedSolver",
+    "SpeedControlMode",
     "WindInput",
     "evaluate_corrected_airborne_point",
     "evaluate_corrected_derivative",

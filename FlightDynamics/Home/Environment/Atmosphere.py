@@ -33,8 +33,9 @@ from __future__ import print_function
 import unittest
 import numpy
 import xlsxwriter
-import os
 import math
+
+from Home.OutputFiles import resolve_output_path
 from six.moves import range
 
 MeterPerSecond2Knots = 1.94384449
@@ -353,10 +354,8 @@ class Test_Main(unittest.TestCase):
     def test_mains(self):
 
 
-        fileName = "Tabular Atmosphere.xlsx"
+        fileName = resolve_output_path("Tabular Atmosphere.xlsx")
         print("===================Tabular Atmosphere start======================")
-        if 'FlightDynamics' in os.getcwd():
-            fileName = os.getcwd() + os.path.sep + 'Home' +  os.path.sep + 'ResultsFiles' + os.path.sep + fileName
 
         workbook = xlsxwriter.Workbook(fileName)
         worksheet = workbook.add_worksheet('Temperature Degrees')

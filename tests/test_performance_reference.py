@@ -11,6 +11,7 @@ from Home.Experiments.performance_reference import (
 )
 
 from scripts.validate_performance_references import main
+from tests.support.synthetic_opf import write_synthetic_opf
 
 
 def _fixtures(tmp_path: Path) -> tuple[Path, Path]:
@@ -60,14 +61,7 @@ def _fixtures(tmp_path: Path) -> tuple[Path, Path]:
     </speeds></procedure_file>""", encoding="utf-8")
     bada = tmp_path / "bada"
     bada.mkdir()
-    lines = [
-        "CD TEST 2 engines Jet M /", "CD 64.0 39.0 77.0 20.0 /",
-        "CD 350.0 0.82 39000.0 /", "CD 1 122.6 /",
-        "CD 1 CR Clean 139.0 0.0259 0.0258 /", "CD 2 IC 1 113.0 0.0284 0.0376 /",
-        "CD 3 TO 1+F 104.0 0.0445 0.0328 /", "CD 4 AP 2 107.0 0.0456 0.0358 /",
-        "CD 5 LD FULL 101.0 0.0838 0.0367 /",
-    ]
-    (bada / "A320.OPF").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_synthetic_opf(bada / "A320.OPF")
     return resources, bada
 
 

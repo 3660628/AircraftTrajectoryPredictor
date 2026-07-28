@@ -15,6 +15,7 @@ from Home.Research import SimulationContext
 from Home.security import user_state_directory
 from Home.UAS.Platforms.model import RunProvenance
 
+from .cancellation import CancellationToken
 from .physics import PhysicsConfig
 
 
@@ -63,6 +64,8 @@ class UASConfig:
     mass_kg: float = 2.0
     battery_capacity_c: float = 10_000.0
     initial_charge_c: float | None = None
+    low_battery_soc: float | None = 0.1
+    low_battery_charge_c: float | None = None
     max_duration_s: float = 300.0
     acceptance_radius_m: float = 2.0
     wind_east_mps: float = 0.0
@@ -75,6 +78,9 @@ class UASConfig:
     model_id: str | None = None
     platform_id: str | None = None
     truth_in_loop: bool = False
+    integration_step_seconds: float | None = None
+    output_hz: int = 10
+    state_retention_policy: Literal["output", "full"] = "output"
     anchor: ScenarioAnchor = ScenarioAnchor(0.0, 0.0)
 
     def __post_init__(self) -> None:
@@ -90,6 +96,19 @@ class UASConfig:
         object.__setattr__(self, "model_id", resolved.definition.model_id)
         if self.truth_in_loop and self.dynamics != "six_dof_v1":
             raise ValueError("truth_in_loop requires six_dof_v1")
+        if self.dynamics != "six_dof_v1" and self.integration_step_seconds is not None:
+            raise ValueError("integration_step_seconds requires six_dof_v1")
+        if not isinstance(self.output_hz, int) or isinstance(self.output_hz, bool):
+            raise ValueError("output_hz must be an integer")
+        if self.dynamics == "six_dof_v1" and self.integration_step_seconds is not None:
+            from Home.UAS.SixDOF.scheduler import RateConfig
+
+            _finite_positive("integration_step_seconds", self.integration_step_seconds)
+            rates = RateConfig.from_time_contract(
+                self.integration_step_seconds, output_hz=self.output_hz
+            )
+            if self.max_duration_s * rates.base_hz > 10_000_000:
+                raise ValueError("six-DOF maximum tick count exceeds 10000000")
         if not self.waypoints:
             raise ValueError("UAS mission requires at least one waypoint")
         for name in (
@@ -104,6 +123,14 @@ class UASConfig:
         _finite_positive("initial_charge_c", charge, allow_zero=True)
         if charge > self.battery_capacity_c:
             raise ValueError("initial_charge_c cannot exceed battery_capacity_c")
+        if self.low_battery_soc is not None and not 0 <= self.low_battery_soc <= 1:
+            raise ValueError("low_battery_soc must be in [0, 1]")
+        if self.low_battery_charge_c is not None:
+            _finite_positive("low_battery_charge_c", self.low_battery_charge_c, allow_zero=True)
+            if self.low_battery_charge_c > self.battery_capacity_c:
+                raise ValueError("low_battery_charge_c cannot exceed battery_capacity_c")
+        if self.low_battery_soc is not None and self.low_battery_charge_c is not None:
+            raise ValueError("low battery SOC and charge thresholds are mutually exclusive")
         if not all(
             math.isfinite(v)
             for v in (self.wind_east_mps, self.wind_north_mps, self.terrain_elevation_m)
@@ -139,6 +166,20 @@ class SimulationRequest:
     physics: PhysicsConfig | None = None
     data_bundle: RuntimeDataBundle | None = None
 
+    @property
+    def uas_integration_step_seconds(self) -> float | None:
+        if self.uas is None or self.uas.dynamics != "six_dof_v1":
+            return None
+        if self.uas.integration_step_seconds is not None:
+            return self.uas.integration_step_seconds
+        # Legacy UAS requests used the shared field. Cap its coarse default so
+        # six-DOF control loops remain schedulable while preserving finer values.
+        return min(self.time_step_seconds, 0.01)
+
+    @property
+    def uas_output_hz(self) -> int | None:
+        return self.uas.output_hz if self.uas and self.uas.dynamics == "six_dof_v1" else None
+
     def __post_init__(self) -> None:
         if self.vehicle_family == "commercial":
             if not self.route.strip():
@@ -156,6 +197,14 @@ class SimulationRequest:
         if self.data_bundle is not None and not isinstance(self.data_bundle, RuntimeDataBundle):
             raise TypeError("data_bundle must be a RuntimeDataBundle")
         _finite_positive("time_step_seconds", self.time_step_seconds)
+        if self.uas is not None and self.uas.dynamics == "six_dof_v1":
+            from Home.UAS.SixDOF.scheduler import MAX_SIX_DOF_TICKS, RateConfig
+
+            rates = RateConfig.from_time_contract(
+                self.uas_integration_step_seconds, output_hz=self.uas.output_hz
+            )
+            if self.uas.max_duration_s * rates.base_hz > MAX_SIX_DOF_TICKS:
+                raise ValueError(f"six-DOF maximum tick count exceeds {MAX_SIX_DOF_TICKS}")
 
 
 @dataclass(frozen=True)
@@ -165,6 +214,7 @@ class ExportContext:
     request: SimulationRequest
     result: SimulationResult
     provenance: RunProvenance | None = None
+    cancellation_token: CancellationToken | None = None
 
 
 @dataclass(frozen=True)

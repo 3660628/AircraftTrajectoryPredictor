@@ -58,7 +58,11 @@ class RuntimeDataBundle:
                 "resolved bundle descriptors and bindings do not match selection"
             )
         for domain in self.resolved.selection.domains:
+            if set(domain.keys) & set(domain.overlays):
+                raise DataSelectionError("overlay datasets must not also be selected as base datasets")
             domain_descriptors = [descriptors[key] for key in (*domain.keys, *domain.overlays)]
+            if any(descriptors[key].role is not DatasetRole.SUPPLEMENT for key in domain.overlays):
+                raise DataSelectionError("explicit overlays must have the supplement role")
             runtime_authorities = [
                 item for item in domain_descriptors if item.role is DatasetRole.RUNTIME_AUTHORITY
             ]
@@ -132,6 +136,7 @@ def unregistered_local_bundle(
     bada_dir: Path | None = None,
     weather_path: Path | None = None,
     weather_format: str | None = None,
+    provenance: LicenseGrant | None = None,
 ) -> RuntimeDataBundle | None:
     specs = []
     if bada_dir is not None:
@@ -142,16 +147,14 @@ def unregistered_local_bundle(
         specs.append(("weather", Path(weather_path), weather_format or "auto", "weather-source-v1"))
     if not specs:
         return None
+    if provenance is None:
+        raise DataSelectionError(
+            "unregistered local data requires explicit license provenance"
+        )
     descriptors = []
     bindings = {}
     selections = []
-    grant = LicenseGrant(
-        "unregistered-local",
-        Permission.ALLOWED,
-        Permission.ALLOWED,
-        Permission.PROHIBITED,
-        Permission.UNKNOWN,
-    )
+    grant = provenance
     for domain, path, fmt, schema in specs:
         digest, _, _ = tree_digest(path)
         key = DatasetKey(domain, "unregistered-local", path.name, digest[:12])

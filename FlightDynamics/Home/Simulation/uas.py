@@ -24,15 +24,18 @@ from Home.UAS import (
     WaypointMission,
 )
 
+from .cancellation import CancellationToken
 from .models import SimulationRequest
 
 
-def compute_uas(request: SimulationRequest) -> SimulationResult:
+def compute_uas(
+    request: SimulationRequest, cancellation_token: CancellationToken | None = None
+) -> SimulationResult:
     config = request.uas
     if config is None:
         raise ValueError("UAS configuration is required")
     if config.dynamics == "six_dof_v1":
-        return _compute_six_dof(request, config)
+        return _compute_six_dof(request, config, cancellation_token)
     points = tuple(_vector(item) for item in config.waypoints)
     initial_charge = (
         config.battery_capacity_c if config.initial_charge_c is None else config.initial_charge_c
@@ -66,7 +69,16 @@ def compute_uas(request: SimulationRequest) -> SimulationResult:
         config.mass_kg,
         BatteryState(initial_charge),
     )
-    outcome = runner.run(initial, RunnerConfig(request.time_step_seconds, config.max_duration_s))
+    outcome = runner.run(
+        initial,
+        RunnerConfig(
+            request.time_step_seconds,
+            config.max_duration_s,
+            config.low_battery_soc,
+            config.low_battery_charge_c,
+        ),
+        cancellation_token=cancellation_token,
+    )
     samples = tuple(
         _sample(index, state, config.anchor) for index, state in enumerate(outcome.states)
     )
@@ -119,7 +131,7 @@ def _sample(index: int, state: VehicleState, anchor) -> TrajectorySample:
     )
 
 
-def _compute_six_dof(request, config):
+def _compute_six_dof(request, config, cancellation_token=None):
     from Home.UAS.SixDOF.collision import Cylinder, Terrain, VehicleBounds
     from Home.UAS.SixDOF.controllers import CascadedController
     from Home.UAS.SixDOF.environment import ConstantWind, Environment, FlatTerrain
@@ -127,6 +139,7 @@ def _compute_six_dof(request, config):
     from Home.UAS.SixDOF.events import EventDetector
     from Home.UAS.SixDOF.frames import euler_to_quaternion
     from Home.UAS.SixDOF.mission import MissionManager
+    from Home.UAS.SixDOF.retention import AtomicJsonlSink, CompositeFullStateSink, RetentionPolicy
     from Home.UAS.SixDOF.scheduler import MultiRateScheduler, RateConfig
     from Home.UAS.SixDOF.sensors import (
         AirspeedSensor,
@@ -138,7 +151,11 @@ def _compute_six_dof(request, config):
         SensorSuite,
     )
     from Home.UAS.SixDOF.simulation import SixDOFSimulation
-    from Home.UAS.SixDOF.system import BaselineControlledSystem, build_electric_quadrotor
+    from Home.UAS.SixDOF.system import (
+        BaselineControlledSystem,
+        build_electric_quadrotor,
+        build_fixed_wing,
+    )
     from Home.UAS.SixDOF.types import SixDOFState, StateLayout
     from Home.UAS.SixDOF.wind import FrozenGaussMarkovWind
 
@@ -154,18 +171,31 @@ def _compute_six_dof(request, config):
     )
     # Environment owns mean wind; the frozen stochastic process contributes gust only.
     wind = FrozenGaussMarkovWind(seed=request.seed)
-    rates = RateConfig()
-    sensor_config = SensorConfig(rates.sensors_hz)
+    rates = RateConfig.from_time_contract(
+        request.uas_integration_step_seconds, output_hz=request.uas_output_hz
+    )
+    imu_rate_hz = rates.sensors_hz
+    if resolved.parameters is not None and "sensors.imu.rate_hz" in resolved.parameters.records:
+        record = resolved.parameters.records["sensors.imu.rate_hz"]
+        if record["effective"]["enabled"]:
+            imu_rate_hz = int(record["value"])
     sensors = SensorSuite(
         (
-            IMUSensor("imu", sensor_config, request.seed),
+            IMUSensor("imu", SensorConfig(imu_rate_hz), request.seed),
             MagnetometerSensor("mag", SensorConfig(20), request.seed),
             BarometerSensor("baro", SensorConfig(20), request.seed),
             GNSSSensor("gnss", SensorConfig(10), request.seed),
             AirspeedSensor("airspeed", SensorConfig(20), request.seed),
         )
     )
-    q = tuple(euler_to_quaternion(0, 0, 0))
+    trim_parameters = None
+    if vehicle_type == "fixed_wing":
+        from Home.UAS.SixDOF.parameters import load_builtin
+
+        trim_parameters = load_builtin(parameters.model_id).parameters["validated_trim"]
+    q = tuple(
+        euler_to_quaternion(0, trim_parameters["pitch_rad"] if trim_parameters else 0, 0)
+    )
     motors = (0.0,) * 4 if vehicle_type == "quadrotor" else ()
     initial_charge = (
         config.battery_capacity_c if config.initial_charge_c is None else config.initial_charge_c
@@ -212,6 +242,11 @@ def _compute_six_dof(request, config):
         )
         for o in config.obstacles
     )
+    energy_threshold = (
+        config.low_battery_charge_c
+        if config.low_battery_charge_c is not None
+        else (config.low_battery_soc or 0.0) * config.battery_capacity_c
+    )
     detector = EventDetector(
         obstacles,
         bounds,
@@ -222,12 +257,53 @@ def _compute_six_dof(request, config):
         if config.geofence_max
         else None,
         config.max_duration_s,
+        energy_threshold if vehicle_type == "quadrotor" else None,
     )
     system = (
         build_electric_quadrotor(resolved, environment)
         if resolved.definition.platform_id == "crazyflie_2_1_public_v1"
+        else build_fixed_wing(parameters, environment)
+        if vehicle_type == "fixed_wing"
         else BaselineControlledSystem(rigid, environment, vehicle_type)
     )
+    sink = None
+    sink_path = None
+    streaming_exporters = {"uas-state-jsonl", "uas-platform-artifact"}.intersection(request.exporters)
+    if streaming_exporters:
+        from .exporters import _full_state_row, _platform_state_row, _strict_json_dumps
+
+        capacity = config.battery_capacity_c
+        sinks = []
+        if "uas-state-jsonl" in streaming_exporters:
+            sink_path = request.output_root / request.run_id / "trajectory.uas-state.jsonl"
+            state_sink = AtomicJsonlSink(
+                sink_path,
+                lambda item: _strict_json_dumps(
+                    item if isinstance(item, dict) else _full_state_row(item, capacity), sort_keys=True
+                ),
+            )
+            state_sink.write({
+                "record_type": "metadata", "schema_version": "six_dof_state_v1",
+                "units": {"time": "s", "position": "m", "velocity": "m/s", "attitude": "rad"},
+                "frames": {"position": "local-ENU", "velocity": "local-ENU", "body": "FRD", "quaternion": "body-to-ENU/wxyz"},
+            })
+            sinks.append(state_sink)
+        if "uas-platform-artifact" in streaming_exporters:
+            platform_path = request.output_root / request.run_id / "trajectory.uas-platform.jsonl"
+            sink_path = sink_path or platform_path
+            platform_sink = AtomicJsonlSink(
+                platform_path,
+                lambda item: _strict_json_dumps(
+                    item if isinstance(item, dict) else _platform_state_row(item, capacity), sort_keys=True
+                ),
+            )
+            platform_sink.write({
+                "record_type": "metadata", "schema_version": "uas_platform_artifact_v1",
+                "platform_id": resolved.definition.platform_id,
+                "frames": {"position": "local-ENU", "body": "FRD", "quaternion": "body-to-ENU/wxyz"},
+            })
+            sinks.append(platform_sink)
+        sink = sinks[0] if len(sinks) == 1 else CompositeFullStateSink(tuple(sinks))
     simulation = SixDOFSimulation(
         system,
         StateLayout(0, len(motors)),
@@ -240,33 +316,40 @@ def _compute_six_dof(request, config):
         detector,
         MultiRateScheduler(rates),
         config.truth_in_loop,
+        RetentionPolicy(config.state_retention_policy),
+        sink,
     )
-    outcome = simulation.run(initial)
+    max_ticks = round(config.max_duration_s * rates.base_hz)
+    outcome = simulation.run(
+        initial, max_ticks=max_ticks, cancellation_token=cancellation_token
+    )
     samples = tuple(
         _six_sample(
-            index,
-            state,
-            outcome.termination_reason if index == len(outcome.states) - 1 else None,
-            config.anchor,
+            index, item.state, outcome.termination_reason if item.event else None, config.anchor
         )
-        for index, state in enumerate(outcome.states)
-    )
-    distance = sum(
-        float(np.linalg.norm(np.asarray(b.position_enu_m) - a.position_enu_m))
-        for a, b in zip(outcome.states, outcome.states[1:])
+        for index, item in enumerate(outcome.output_samples)
     )
     final = outcome.states[-1]
     return SimulationResult(
         outcome.completed,
         f"uas-{config.vehicle_type}-six-dof",
         final.time_s,
-        distance,
+        outcome.distance_m,
         rigid.mass_kg,
         rigid.mass_kg,
         samples=samples,
         terminationReason=outcome.termination_reason,
         finalBatteryStateOfCharge=final.battery_charge_c / config.battery_capacity_c,
-        fullStateSamples=outcome.full_state_samples,
+        energyUsedJoules=outcome.energy_used_j,
+        fullStateSamples=(
+            outcome.full_state_samples
+            if config.state_retention_policy == "full" and not streaming_exporters
+            else ()
+        ),
+        fullStateArtifact=sink_path,
+        stateRetentionPolicy=config.state_retention_policy,
+        integrationTickCount=outcome.tick_count,
+        outputSampleCount=outcome.output_count,
     )
 
 

@@ -140,6 +140,7 @@
           "additionalProperties": false,
           "required": [
             "vehicle_type",
+            "frame_mode",
             "waypoints"
           ],
           "properties": {
@@ -254,7 +255,11 @@
               "additionalProperties": false,
               "required": [
                 "latitude_degrees",
-                "longitude_degrees"
+                "longitude_degrees",
+                "orthometric_height_m",
+                "geoid_offset_m",
+                "horizontal_datum",
+                "vertical_datum"
               ],
               "properties": {
                 "latitude_degrees": {
@@ -267,12 +272,75 @@
                   "minimum": -180,
                   "maximum": 180
                 },
-                "altitude_msl_m": {
+                "orthometric_height_m": {
                   "type": "number"
+                },
+                "geoid_offset_m": {
+                  "type": "number"
+                },
+                "horizontal_datum": {
+                  "const": "WGS84"
+                },
+                "vertical_datum": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "frame_mode": {
+              "enum": [
+                "wgs84",
+                "local-only"
+              ]
+            },
+            "integration_step_seconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "output_hz": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "frame_mode": {
+                    "const": "wgs84"
+                  }
+                },
+                "required": [
+                  "frame_mode"
+                ]
+              },
+              "then": {
+                "required": [
+                  "anchor"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "frame_mode": {
+                    "const": "local-only"
+                  }
+                },
+                "required": [
+                  "frame_mode"
+                ]
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "anchor"
+                  ]
                 }
               }
             }
-          }
+          ]
         }
       }
     },
@@ -286,6 +354,10 @@
             "legacy",
             "hybrid"
           ]
+        },
+        "experimental_hybrid_enabled": {
+          "type": "boolean",
+          "default": false
         },
         "integrator": {
           "const": "midpoint"
@@ -406,6 +478,28 @@
                 }
               }
             }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "experimental_hybrid_enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "experimental_hybrid_enabled"
+            ]
+          },
+          "then": {
+            "properties": {
+              "mode": {
+                "const": "hybrid"
+              }
+            },
+            "required": [
+              "mode"
+            ]
           }
         }
       ]

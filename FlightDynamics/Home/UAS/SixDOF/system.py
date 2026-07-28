@@ -6,6 +6,12 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .aerodynamics import MultirotorBodyDrag
+from .electric_evaluation import (
+    account_battery,
+    compute_energy_diagnostics,
+    evaluate_rotor_electrical,
+    requested_battery_delivery,
+)
 from .energy import ContinuousEnergyLimitError
 from .frames import air_relative_body_velocity
 from .rigid_body import BodyLoads, rigid_body_derivative
@@ -52,6 +58,60 @@ class OpenLoopSystem:
 
 
 @dataclass(frozen=True, slots=True)
+class FixedWingPropulsion:
+    """Synthetic research propulsion model with axial thrust only."""
+
+    maximum_thrust_n: float
+
+    def loads(self, throttle):
+        command = max(0.0, min(1.0, float(throttle)))
+        return BodyLoads((command * self.maximum_thrust_n, 0, 0), (0, 0, 0))
+
+
+@dataclass(frozen=True, slots=True)
+class FixedWingSystem:
+    """Fixed-wing aerodynamic, propulsion, and rigid-body research plant."""
+
+    rigid_body: object
+    environment: object
+    aerodynamics: object
+    propulsion: FixedWingPropulsion
+
+    def loads(self, state, trim=TrimInput()):
+        snapshot = self.environment.snapshot(
+            state.position_enu_m, state.time_s, trim.gust_enu_mps
+        )
+        air = air_relative_body_velocity(
+            state.quaternion_body_to_enu_wxyz,
+            state.velocity_ground_enu_mps,
+            snapshot.wind_enu_mps,
+        )
+        commands = tuple(trim.actuator_commands) + (0, 0, 0, 0)
+        elevator, aileron, rudder, throttle = commands[:4]
+        return self.aerodynamics.loads(
+            air,
+            state.body_rates_frd_radps,
+            (elevator, aileron, rudder),
+            snapshot.density_kg_m3,
+        ) + self.propulsion.loads(throttle)
+
+    def derivative(self, state, trim=TrimInput()):
+        pos, vel, qdot, omega = rigid_body_derivative(
+            state, self.loads(state, trim), self.rigid_body
+        )
+        return StateDerivative(
+            pos,
+            vel,
+            qdot,
+            omega,
+            tuple(state.actuator_rates),
+            tuple(0 for _ in state.actuator_rates),
+            tuple(0 for _ in state.motor_speeds_radps),
+            tuple(0 for _ in state.motor_currents_a),
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class BaselineControlledSystem:
     """Research baseline plant that maps actual commands into body loads."""
 
@@ -70,13 +130,7 @@ class BaselineControlledSystem:
             loads = BodyLoads((0, 0, -thrust), (roll, pitch, yaw))
             power = 40.0 * total
         else:
-            controls = tuple(trim.actuator_commands) + (0, 0, 0, 0)
-            elevator, aileron, rudder, throttle = controls[:4]
-            thrust = max(0.0, min(1.0, throttle)) * self.rigid_body.mass_kg * 9.80665
-            loads = BodyLoads(
-                (thrust, 0, -self.rigid_body.mass_kg * 9.80665), (aileron, -elevator, rudder)
-            )
-            power = 60.0 * max(0.0, min(1.0, throttle))
+            raise ValueError("fixed-wing six-DOF requires FixedWingSystem")
         pos, vel, qdot, omega = rigid_body_derivative(state, loads, self.rigid_body)
         return StateDerivative(
             pos,
@@ -207,14 +261,19 @@ class ElectricQuadrotorSystem:
             raise ValueError("motor/ESC/rotor counts must match")
 
     def evaluate(self, state, trim=TrimInput(), *, desired_wrench=None, allocation=None):
-        if len(state.motor_speeds_radps) != len(self.rotors) or len(state.motor_currents_a) != len(
-            self.rotors
+        rotor_count = len(self.rotors)
+        if (
+            len(state.motor_speeds_radps) != rotor_count
+            or len(state.motor_currents_a) != rotor_count
         ):
             raise ValueError("state motor count does not match electric plant")
         commands = tuple(trim.motor_commands)
-        if len(commands) != len(self.rotors):
+        if len(commands) != rotor_count:
             raise ValueError("electric quadrotor requires one command per rotor")
-        snapshot = self.environment.snapshot(state.position_enu_m, state.time_s, trim.gust_enu_mps)
+
+        snapshot = self.environment.snapshot(
+            state.position_enu_m, state.time_s, trim.gust_enu_mps
+        )
         cg_air = np.asarray(
             air_relative_body_velocity(
                 state.quaternion_body_to_enu_wxyz,
@@ -222,168 +281,84 @@ class ElectricQuadrotorSystem:
                 snapshot.wind_enu_mps,
             )
         )
-        omega = np.asarray(state.body_rates_frd_radps, float)
-        requested_bus_current = sum(max(0.0, i) for i in state.motor_currents_a)
-        requested_delivery = self.battery.delivery_for_current(
-            requested_bus_current, state.battery_charge_c, state.battery_rc_voltage_v
+        requested_bus_current, requested_delivery = requested_battery_delivery(
+            self.battery, state
         )
-        bus_voltage = requested_delivery.terminal_voltage_v
-        loads = self.body_drag.loads(cg_air, snapshot.density_kg_m3)
-        speed_dots = []
-        current_dots = []
-        rotor_diagnostics = []
-        actual_bus_current = 0.0
-        motor_input_power = 0.0
-        motor_copper = 0.0
-        motor_magnetic = 0.0
-        motor_mechanical = 0.0
-        motor_rotor_storage = 0.0
-        propeller_work = 0.0
-        motor_viscous = 0.0
-        rotor_loads = BodyLoads()
         height_agl = state.position_enu_m[2] - snapshot.terrain_elevation_m
-        ge = self.ground_effect.multiplier(height_agl)
-        for command, speed, current, motor, esc, rotor in zip(
-            commands,
-            state.motor_speeds_radps,
-            state.motor_currents_a,
-            self.motors,
-            self.escs,
-            self.rotors,
-            strict=True,
-        ):
-            local_air = cg_air + np.cross(omega, np.asarray(rotor.position_frd_m, float))
-            axis = np.asarray(rotor.axis_frd, float)
-            axis /= np.linalg.norm(axis)
-            axial = -float(np.dot(local_air, axis))
-            rotor_load, query, thrust, torque = rotor.loads(
-                speed, axial, snapshot.density_kg_m3, ge
-            )
-            esc_output = esc.output(command, bus_voltage, current)
-            di, dw = motor.derivatives(esc_output.motor_voltage_v, current, speed, torque)
-            current_dots.append(di)
-            speed_dots.append(dw)
-            loads += rotor_load
-            rotor_loads += rotor_load
-            actual_bus_current += esc_output.actual_current_a
-            motor_input_power += esc_output.motor_voltage_v * current
-            motor_copper += motor.resistance_ohm * current**2
-            motor_magnetic += motor.inductance_h * current * di
-            motor_mechanical += motor.torque_constant_nm_a * current * speed
-            motor_rotor_storage += motor.inertia_kg_m2 * speed * dw
-            propeller_work += torque * speed
-            motor_viscous += motor.viscous_nm_per_radps * speed**2
-            rotor_diagnostics.append(
-                RotorDiagnostic(speed * 60 / (2 * np.pi), current, thrust, torque, axial, query)
-            )
-        delivery = self.battery.delivery_for_current(
-            actual_bus_current, state.battery_charge_c, state.battery_rc_voltage_v
+        rotor_result = evaluate_rotor_electrical(
+            commands=commands,
+            state=state,
+            motors=self.motors,
+            escs=self.escs,
+            rotors=self.rotors,
+            bus_voltage_v=requested_delivery.terminal_voltage_v,
+            cg_air=cg_air,
+            density_kg_m3=snapshot.density_kg_m3,
+            ground_effect_multiplier=self.ground_effect.multiplier(height_agl),
+            body_drag=self.body_drag,
         )
-        voltage, dq, drc, dtemp = self.battery.derivatives(
-            state.battery_charge_c,
-            state.battery_rc_voltage_v,
-            state.battery_temperature_k,
-            delivery.actual_current_a,
-            snapshot.temperature_k,
+        battery = account_battery(
+            self.battery,
+            state,
+            snapshot,
+            requested_delivery,
+            rotor_result.actual_bus_current_a,
         )
-        pos, vel, qdot, body_rates = rigid_body_derivative(state, loads, self.rigid_body)
-        limited = requested_delivery.limited or delivery.limited
-        current = delivery.actual_current_a
-        resistance = self.battery.resistance(state.battery_charge_c)
-        chemical = self.battery.ocv(state.battery_charge_c) * current
-        ohmic = current**2 * resistance
-        rc_storage = self.battery.rc_capacitance_f * state.battery_rc_voltage_v * drc
-        rc_dissipation = state.battery_rc_voltage_v**2 / self.battery.rc_resistance_ohm
-        thermal_storage = self.battery.thermal_capacity_j_k * dtemp
-        thermal_rejection = (
-            state.battery_temperature_k - snapshot.temperature_k
-        ) / self.battery.thermal_resistance_k_w
-        electrical_residual = (
-            chemical - delivery.actual_power_w - ohmic - rc_storage - rc_dissipation
+        pos, vel, qdot, body_rates = rigid_body_derivative(
+            state, rotor_result.loads, self.rigid_body
         )
-        velocity_enu = np.asarray(state.velocity_ground_enu_mps, float)
-        body_velocity = np.asarray(
-            air_relative_body_velocity(
-                state.quaternion_body_to_enu_wxyz, state.velocity_ground_enu_mps, (0, 0, 0)
-            ),
-            float,
+        energy = compute_energy_diagnostics(
+            rigid_body=self.rigid_body,
+            body_drag=self.body_drag,
+            state=state,
+            cg_air=cg_air,
+            density_kg_m3=snapshot.density_kg_m3,
+            velocity_dot_enu=vel,
+            body_rates_dot_frd=body_rates,
+            rotor_result=rotor_result,
         )
-        angular = np.asarray(state.body_rates_frd_radps, float)
-        translational_rate = self.rigid_body.mass_kg * float(np.dot(velocity_enu, vel))
-        rotational_rate = float(
-            angular @ np.asarray(self.rigid_body.inertia_body_kg_m2) @ np.asarray(body_rates)
-        )
-        potential_rate = (
-            self.rigid_body.mass_kg
-            * self.rigid_body.gravity_mps2
-            * state.velocity_ground_enu_mps[2]
-        )
-        gravity_kinetic_power = -potential_rate
-        rigid_rate = translational_rate + rotational_rate + potential_rate
-        propulsive_body_power = float(
-            np.dot(rotor_loads.force_frd_n, body_velocity)
-            + np.dot(rotor_loads.moment_frd_nm, angular)
-        )
-        drag_loads = self.body_drag.loads(cg_air, snapshot.density_kg_m3)
-        body_dissipation = max(
-            0.0,
-            -float(
-                np.dot(drag_loads.force_frd_n, body_velocity)
-                + np.dot(drag_loads.moment_frd_nm, angular)
-            ),
-        )
-        # Gravity already converts kinetic and potential energy internally:
-        # gravity_kinetic_power + potential_rate == 0. It is therefore not
-        # counted again as an external input to the total rigid-body balance.
-        rigid_residual = propulsive_body_power - rigid_rate - body_dissipation
-        motor_residual = (
-            motor_mechanical - motor_rotor_storage - propeller_work - motor_viscous
-        )
-        airflow_power = propeller_work - propulsive_body_power
-        full_residual = (
-            motor_mechanical
-            - motor_rotor_storage
-            - motor_viscous
-            - airflow_power
-            - rigid_rate
-            - body_dissipation
+        rotor_diagnostics = tuple(
+            RotorDiagnostic(*values) for values in rotor_result.rotor_diagnostics
         )
         diagnostics = ElectricPlantDiagnostics(
-            voltage,
-            current,
+            battery.voltage_v,
+            battery.delivery.actual_current_a,
             requested_bus_current,
             requested_delivery.requested_power_w,
-            delivery.actual_power_w,
-            limited,
-            tuple(rotor_diagnostics),
+            battery.delivery.actual_power_w,
+            battery.limited,
+            rotor_diagnostics,
             desired_wrench,
             getattr(allocation, "achieved_wrench", None),
             getattr(allocation, "residual", None),
-            electrical_residual,
-            chemical,
-            delivery.actual_power_w,
-            ohmic,
-            rc_storage,
-            rc_dissipation,
-            thermal_storage,
-            thermal_rejection,
-            motor_input_power,
-            motor_copper,
-            motor_magnetic,
-            motor_mechanical,
-            motor_rotor_storage,
-            propeller_work,
-            motor_viscous,
-            motor_input_power - motor_copper - motor_magnetic - motor_mechanical,
-            motor_residual,
-            rigid_rate,
-            propulsive_body_power,
-            body_dissipation,
-            gravity_kinetic_power,
-            potential_rate,
-            rigid_residual,
-            airflow_power,
-            full_residual,
+            battery.electrical_balance_residual_w,
+            battery.chemical_power_w,
+            battery.delivery.actual_power_w,
+            battery.ohmic_dissipation_w,
+            battery.rc_storage_power_w,
+            battery.rc_dissipation_w,
+            battery.thermal_storage_power_w,
+            battery.thermal_rejection_w,
+            rotor_result.motor_input_power_w,
+            rotor_result.motor_copper_dissipation_w,
+            rotor_result.motor_magnetic_storage_power_w,
+            rotor_result.motor_mechanical_power_w,
+            rotor_result.motor_rotor_storage_power_w,
+            rotor_result.propeller_work_w,
+            rotor_result.motor_viscous_dissipation_w,
+            rotor_result.motor_input_power_w
+            - rotor_result.motor_copper_dissipation_w
+            - rotor_result.motor_magnetic_storage_power_w
+            - rotor_result.motor_mechanical_power_w,
+            energy.motor_mechanical_balance_residual_w,
+            energy.rigid_body_energy_rate_w,
+            energy.propulsive_body_power_w,
+            energy.body_drag_dissipation_w,
+            energy.gravity_kinetic_power_w,
+            energy.potential_energy_rate_w,
+            energy.rigid_body_balance_residual_w,
+            energy.propeller_airflow_power_w,
+            energy.full_electromechanical_balance_residual_w,
         )
         derivative = StateDerivative(
             pos,
@@ -392,19 +367,45 @@ class ElectricQuadrotorSystem:
             body_rates,
             tuple(state.actuator_rates),
             tuple(0 for _ in state.actuator_rates),
-            tuple(speed_dots),
-            tuple(current_dots),
-            dq,
-            drc,
-            dtemp,
+            rotor_result.speed_dots,
+            rotor_result.current_dots,
+            battery.charge_dot_cps,
+            battery.rc_voltage_dot_vps,
+            battery.temperature_dot_kps,
         )
         object.__setattr__(self, "last_diagnostics", diagnostics)
-        if limited and self.raise_on_energy_limit:
+        if battery.limited and self.raise_on_energy_limit:
             raise ContinuousEnergyLimitError(requested_delivery)
         return derivative, diagnostics
 
     def derivative(self, state, trim=TrimInput()):
         return self.evaluate(state, trim)[0]
+
+
+def build_fixed_wing(model, environment):
+    """Build the registered synthetic fixed-wing plant without inferred values."""
+    from .aerodynamics import FixedWingAerodynamics
+    from .parameters import load_builtin
+
+    parameters = load_builtin(model.model_id).parameters
+    required = (
+        "area_m2",
+        "span_m",
+        "chord_m",
+        "aerodynamic_coefficients",
+        "maximum_thrust_n",
+    )
+    missing = tuple(name for name in required if name not in parameters)
+    if missing:
+        raise ValueError(f"fixed-wing parameter document is incomplete: {missing}")
+    aerodynamics = FixedWingAerodynamics(
+        parameters["area_m2"],
+        parameters["span_m"],
+        parameters["chord_m"],
+        dict(parameters["aerodynamic_coefficients"]),
+    )
+    propulsion = FixedWingPropulsion(parameters["maximum_thrust_n"])
+    return FixedWingSystem(model.rigid_body, environment, aerodynamics, propulsion)
 
 
 _ELECTRIC_REQUIRED = (

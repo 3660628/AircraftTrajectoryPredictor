@@ -101,9 +101,11 @@ def _pytest_marker_names(node):
 
 def _contains_restricted_bada_path(node, tainted_names):
     return any(
-        (isinstance(child, ast.Constant)
-         and isinstance(child.value, str)
-         and "Bada381DataFiles" in child.value)
+        (
+            isinstance(child, ast.Constant)
+            and isinstance(child.value, str)
+            and "Bada381DataFiles" in child.value
+        )
         or (isinstance(child, ast.Name) and child.id in tainted_names)
         for child in ast.walk(node)
     )
@@ -118,7 +120,9 @@ def test_core_tests_do_not_access_project_bada_directory():
         restricted_globals = set()
         for statement in module.body:
             if isinstance(statement, ast.Assign):
-                assigned = {target.id for target in statement.targets if isinstance(target, ast.Name)}
+                assigned = {
+                    target.id for target in statement.targets if isinstance(target, ast.Name)
+                }
                 if "pytestmark" in assigned:
                     module_markers.update(_pytest_marker_names(statement.value))
                 if _contains_restricted_bada_path(statement.value, set()) and not any(
@@ -184,7 +188,10 @@ def test_corrected_full_mission_tests_declare_local_bada_markers():
         node.attr
         for statement in module.body
         if isinstance(statement, ast.Assign)
-        and any(isinstance(target, ast.Name) and target.id == "pytestmark" for target in statement.targets)
+        and any(
+            isinstance(target, ast.Name) and target.id == "pytestmark"
+            for target in statement.targets
+        )
         for node in ast.walk(statement.value)
         if isinstance(node, ast.Attribute)
         and isinstance(node.value, ast.Attribute)
@@ -202,11 +209,10 @@ def test_corrected_full_mission_tests_declare_local_bada_markers():
     assert marker_names == {"local_bada", "licensed_data"}
     assert test_names == {
         "test_ground_to_airborne_nominal_requires_version_matched_gpf_rules",
-        "test_ground_to_airborne_capture_is_explicitly_unsupported_with_fixture_rules",
+        "test_ground_to_airborne_capture_completes_with_fixture_rules",
         "test_real_apf_airborne_phase_chain_preserves_dual_hp_and_event_order",
         "test_real_apf_airborne_phase_chain_has_stable_dt_refinement",
     }
-
 
 
 def test_core_source_has_no_top_level_optional_or_api_imports():
@@ -225,7 +231,11 @@ def test_core_source_has_no_top_level_optional_or_api_imports():
                 names = [node.module or ""]
             else:
                 continue
-            if any(name == prefix or name.startswith(prefix + ".") for name in names for prefix in forbidden):
+            if any(
+                name == prefix or name.startswith(prefix + ".")
+                for name in names
+                for prefix in forbidden
+            ):
                 violations.append(f"{relative}:{node.lineno}")
     assert violations == []
 
@@ -258,19 +268,35 @@ def test_crazypad_parquet_tests_are_marked_and_run_with_the_extra():
 
     workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
     parquet = workflow.split("\n  parquet:", 1)[1].split("\n  distribution:", 1)[0]
-    assert 'python -m pip install -e ".[dev,parquet]"' in parquet
+    assert (
+        'python -m pip install -e ".[dev,parquet]"' in parquet
+        or "uv sync --frozen --extra dev --extra parquet" in parquet
+    )
     assert (
         "python -m pytest tests/test_optional_formats.py tests/test_stage2_orchestration.py"
         in parquet
+        or "uv run --no-sync pytest tests/test_optional_formats.py tests/test_stage2_orchestration.py"
+        in parquet
     )
-    assert "python -m pytest tests/uas/test_crazypad.py -m parquet" in parquet
+    assert (
+        "python -m pytest tests/uas/test_crazypad.py -m parquet" in parquet
+        or "uv run --no-sync pytest tests/uas/test_crazypad.py -m parquet" in parquet
+    )
 
 
 def test_observational_claim_workflow_uses_strict_complete_bundle_helper():
-    workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
-    claim_gate = workflow.split("scientific-claim-gate:", 1)[1].split("\n  api:", 1)[0]
-    assert "scripts/check_trusted_artifact_bundle.py" in claim_gate
-    assert '--bundle "$RUNNER_TEMP/trusted-evidence"' in claim_gate
+    producer = Path(".github/workflows/nightly-public-evidence.yml").read_text(encoding="utf-8")
+    consumer = Path(".github/workflows/trusted-evidence-consumer.yml").read_text(encoding="utf-8")
+    assert "source_id:" in producer and "_url:" not in producer
+    assert "gh api" in consumer and "--signer-workflow" in consumer
+    assert "scripts/check_trusted_artifact_bundle.py" in consumer
+    for required in (
+        "--expected-repository",
+        "--expected-run-id",
+        "--expected-head-sha",
+        "--expected-bundle-sha256",
+    ):
+        assert required in consumer
     helper = Path("scripts/check_trusted_artifact_bundle.py").read_text(encoding="utf-8")
     for required in ("--statistics", "--civil-replay", "--normalized-map", "--segment-artifact"):
         assert required in helper

@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "trusted-observational-bundle-v2.schema.json",
+  "title": "Trusted observational bundle v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "producer",
+    "bundleSha256",
+    "files",
+    "validationStatus",
+    "statistics",
+    "civilReplay",
+    "segmentArtifact",
+    "normalizedArtifacts"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "trusted-observational-bundle-v2"
+    },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "workflow",
+        "runId",
+        "headSha",
+        "event",
+        "protectedIdentity"
+      ],
+      "properties": {
+        "repository": {
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "workflow": {
+          "const": ".github/workflows/nightly-public-evidence.yml"
+        },
+        "runId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "headSha": {
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        "event": {
+          "enum": [
+            "schedule",
+            "workflow_dispatch"
+          ]
+        },
+        "protectedIdentity": {
+          "const": true
+        }
+      }
+    },
+    "bundleSha256": {
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "files": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sha256",
+          "size",
+          "mediaType"
+        ],
+        "properties": {
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mediaType": {
+            "type": "string",
+            "pattern": "^[^/]+/[^/]+$"
+          }
+        }
+      }
+    },
+    "validationStatus": {
+      "const": "validated"
+    },
+    "statistics": {
+      "type": "string"
+    },
+    "civilReplay": {
+      "type": "string"
+    },
+    "segmentArtifact": {
+      "type": "string"
+    },
+    "normalizedArtifacts": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  }
+}

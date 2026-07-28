@@ -111,8 +111,14 @@ venv/
 .mypy_cache/
 *.egg-info/
 
-# Generated trajectory outputs
-FlightDynamics/Home/ResultsFiles/*.xlsx
+# Generated trajectory outputs and editor backups
+FlightDynamics/Home/ResultsFiles/
+*.bu
+*.bak
+*.backup
+*.old
+*.orig
+*.tmp
 
 # Licensed EUROCONTROL BADA data must remain external
 FlightDynamics/Home/Bada381DataFiles/

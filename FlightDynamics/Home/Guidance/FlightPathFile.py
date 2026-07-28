@@ -40,6 +40,7 @@ import math
 
 from Home.BadaAircraftPerformance.BadaAircraftDatabaseFile import BadaAircraftDatabase
 from Home.BadaAircraftPerformance.BadaAircraftFile import BadaAircraft
+from Home.BadaAircraftPerformance.phase_facade import plan_flight_phases
 from Home.Environment.Atmosphere import Atmosphere
 from Home.Environment.Earth import Earth
 from Home.Environment.GroundSpeedWind import StillAirWindField
@@ -78,7 +79,8 @@ class FlightPath(FlightPlan):
                  initialTrueAirSpeedMetersSecond = None,
                  simulationContext = None,
                  physics_config = None,
-                 provider_bundle = None):
+                 provider_bundle = None,
+                 cancellation_token = None):
 
         self.className = self.__class__.__name__
         self.windField = windField or StillAirWindField()
@@ -88,6 +90,7 @@ class FlightPath(FlightPlan):
         from Home.Simulation.physics import PhysicsConfig
         self.simulationContext = simulationContext
         self.physics_config = physics_config or PhysicsConfig()
+        self.cancellation_token = cancellation_token
         if not isinstance(self.physics_config, PhysicsConfig):
             raise TypeError("physics_config must be a PhysicsConfig")
         FlightPlan.__init__(self, route, provider_bundle=provider_bundle)
@@ -205,7 +208,7 @@ class FlightPath(FlightPlan):
             if (self.flightListIndex + 2) < len(self.fixList):
                 ''' still another fix in the list '''
                 firstAngleDegrees = endOfTurnLegWayPoint.getBearingDegreesTo(headWayPoint)
-                secondAngleDegrees = headWayPoint.getBearingDegreesTo(self.wayPointsDict[self.fixList[self.flightListIndex+2]])
+                secondAngleDegrees = headWayPoint.getBearingDegreesTo(self.getWayPointAtIndex(self.flightListIndex+2))
                 firstAngleRadians = math.radians(firstAngleDegrees)
                 secondAngleRadians = math.radians(secondAngleDegrees)
 
@@ -266,6 +269,12 @@ class FlightPath(FlightPlan):
         return endOfSimulation, finalHeadingDegrees, finalWayPoint.getElapsedTimeSeconds(), anticipatedTurnWayPoint
 
 
+    def _check_cancelled(self):
+        token = getattr(self, 'cancellation_token', None)
+        if token is not None:
+            token.raise_if_cancelled()
+
+
     def loopThroughFixList(self,
                            initialHeadingDegrees,
                            elapsedTimeSeconds):
@@ -277,13 +286,13 @@ class FlightPath(FlightPlan):
         ''' loop over the fix list '''
         endOfSimulation = False
         while (not endOfSimulation) and (self.flightListIndex < len(self.fixList)):
+            self._check_cancelled()
             #print  self.className + ': initial heading degrees= ' + str(initialHeadingDegrees) + ' degrees'
 
             ''' get the next fix '''
             if (anticipatedTurnWayPoint is None):
-                fix = self.fixList[self.flightListIndex]
                 ''' tail way point to reach '''
-                tailWayPoint = self.wayPointsDict[fix]
+                tailWayPoint = self.getWayPointAtIndex(self.flightListIndex)
             else:
                 ''' we do not use the next fix but the anticipated turn way point '''
                 tailWayPoint = anticipatedTurnWayPoint
@@ -292,7 +301,7 @@ class FlightPath(FlightPlan):
 
             if (self.flightListIndex + 1) < len(self.fixList):
                 ''' next way point is still in the fix list => not yet the arrival airport '''
-                headWayPoint = self.wayPointsDict[self.fixList[self.flightListIndex+1]]
+                headWayPoint = self.getWayPointAtIndex(self.flightListIndex+1)
                 constraint = next((item for item in self.constraintsList
                                    if item["fixName"] == headWayPoint.getName()), None)
                 if constraint is not None:
@@ -399,7 +408,7 @@ class FlightPath(FlightPlan):
         '''
         initial heading is the orientation of the run-way
         '''
-        lastFixListWayPoint = self.wayPointsDict[self.fixList[-1]]
+        lastFixListWayPoint = self.getWayPointAtIndex(-1)
         initialHeadingDegrees = self.arrivalRunway.getTrueHeadingDegrees()
 
         lastTurnLeg = TurnLeg( initialWayPoint = self.firstGlideSlopeWayPoint,
@@ -525,10 +534,17 @@ class FlightPath(FlightPlan):
         '''
         self.deltaTimeSeconds = deltaTimeSeconds
 
+        self._check_cancelled()
         if self.aircraft is None:
             raise ValueError("aircraft is required")
 
-        if self.isDomestic() or self.isOutBound():
+        phasePlan = plan_flight_phases(
+            domestic=self.isDomestic(),
+            outbound=self.isOutBound(),
+            inbound=self.isInBound(),
+        )
+
+        if phasePlan.departure:
             if self.departureAirport is None or self.departureRunway is None:
                 raise ValueError("departure flight requires an airport and runway")
             initialHeadingDegrees, initialWayPoint = self.buildDeparturePhase()
@@ -539,7 +555,7 @@ class FlightPath(FlightPlan):
             initialWayPoint = self.getFirstWayPoint()
             initialWayPoint.setElapsedTimeSeconds(0.0)
             initialHeadingDegrees = (initialWayPoint.getBearingDegreesTo(
-                self.wayPointsDict[self.fixList[1]]) if len(self.fixList) > 1
+                self.getWayPointAtIndex(1)) if len(self.fixList) > 1
                 else initialWayPoint.getBearingDegreesTo(self.arrivalAirport))
             self.finalRoute = Graph()
             self.finalRoute.addVertex(initialWayPoint)
@@ -554,19 +570,22 @@ class FlightPath(FlightPlan):
                     0.0, self.initialTrueAirSpeedMetersSecond,
                     self.initialAltitudeMeters, configuration="descent")
 
-        if self.isDomestic() or self.isInBound():
+        self._check_cancelled()
+        if phasePlan.simulated_arrival:
             if self.arrivalAirport is None or self.arrivalRunway is None:
                 raise ValueError("arrival flight requires an airport and runway")
             self.buildSimulatedArrivalPhase()
 
+        self._check_cancelled()
         #print '==================== Loop over the fix list ==================== '
 
         endOfSimulation, initialHeadingDegrees = self.loopThroughFixList(initialHeadingDegrees = initialHeadingDegrees,
                                                         elapsedTimeSeconds = initialWayPoint.getElapsedTimeSeconds())
 
+        self._check_cancelled()
         completedTargetEvent = False
         terminationReason = "aircraft-terminated" if endOfSimulation else "route-complete"
-        if not endOfSimulation and (self.isDomestic() or self.isInBound()):
+        if not endOfSimulation and phasePlan.arrival:
             completedTargetEvent, terminationReason = self.buildArrivalPhase(initialHeadingDegrees)
         elif not endOfSimulation:
             completedTargetEvent = True

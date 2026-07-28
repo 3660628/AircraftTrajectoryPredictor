@@ -11,6 +11,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Mapping
 
+from Home.BadaAircraftPerformance.BadaGpfFile import BadaGpfData
 from Home.Environment.AtmosphereModel import (
     G0,
     GAMMA,
@@ -374,19 +375,31 @@ def _configured_band_target(
             target = config.get("target_cas_knots")
             source_role = config.get("source_role")
             ruleset_id = config.get("ruleset_id")
-            if (
-                target is not None
-                and math.isfinite(target)
-                and target > 0.0
-                and source_role == SYNTHETIC_SOURCE_ROLE
-                and isinstance(ruleset_id, str)
-                and ruleset_id
-            ):
+            synthetic = (
+                source_role == SYNTHETIC_SOURCE_ROLE
+                and isinstance(ruleset_id, str) and bool(ruleset_id)
+            )
+            production = (
+                source_role == "runtime-authority"
+                and ruleset_id == REQUIRED_GPF_LOGICAL_ID
+                and config.get("ruleset_family") == REQUIRED_GPF_FAMILY
+                and config.get("ruleset_version") == REQUIRED_GPF_VERSION
+                and isinstance(config.get("source_sha256"), str)
+                and len(config["source_sha256"]) == 64
+                and isinstance(config.get("parser_version"), str)
+                and bool(config["parser_version"])
+                and isinstance(config.get("source_authority"), str)
+                and bool(config["source_authority"])
+            )
+            if target is not None and math.isfinite(target) and target > 0.0 and (synthetic or production):
                 return SpeedTarget(
-                    "CAS", target, "synthetic-fixture", band=band_id,
-                    source_logical_id=ruleset_id,
-                    source_role=source_role,
-                    ruleset_id=ruleset_id,
+                    "CAS", target, "synthetic-fixture" if synthetic else "bada3-gpf",
+                    band=band_id, source_logical_id=ruleset_id,
+                    source_sha256=config.get("source_sha256"),
+                    source_generator_version=config.get("parser_version"),
+                    source_role=source_role, ruleset_id=ruleset_id,
+                    ruleset_family=config.get("ruleset_family"),
+                    ruleset_version=config.get("ruleset_version"),
                 )
             reason = f"INVALID_EXPLICIT_LOW_ALTITUDE_TARGET:{band_id}"
     else:
@@ -489,6 +502,8 @@ def build_speed_schedule(
     fallback_reason: str | None = None,
     engine_type: str = "JET",
     arpm_band_speeds_knots: Mapping[str, Mapping[str, object]] | None = None,
+    gpf_data: BadaGpfData | None = None,
+    opf_stall_speeds_knots: Mapping[str, float] | None = None,
 ) -> SpeedScheduleResult:
     """Build an ARPM schedule; legacy OPF mass arguments are intentionally ignored."""
     del reference_mass, minimum_mass, maximum_mass
@@ -500,6 +515,30 @@ def build_speed_schedule(
     else:
         category = MassCategory.AV
         selection_reason = "apf-unavailable-default-av"
+
+    if gpf_data is not None and arpm_band_speeds_knots is not None:
+        raise ValueError("GPF authority and synthetic low-altitude fixtures are mutually exclusive")
+    if gpf_data is not None:
+        if opf_stall_speeds_knots is None:
+            raise ValueError("production GPF rules require OPF stall speeds")
+        generated = {}
+        for band_id, rule in gpf_data.rules.items():
+            stall = opf_stall_speeds_knots.get(rule.opf_configuration)
+            if stall is None or not math.isfinite(stall) or stall <= 0.0:
+                raise ValueError(
+                    f"OPF stall speed unavailable for GPF configuration {rule.opf_configuration}"
+                )
+            generated[band_id] = {
+                "target_cas_knots": stall + rule.increment_knots,
+                "source_role": gpf_data.provenance.source_role,
+                "ruleset_id": gpf_data.provenance.logical_id,
+                "ruleset_family": gpf_data.provenance.family,
+                "ruleset_version": gpf_data.provenance.version,
+                "source_sha256": gpf_data.provenance.sha256,
+                "parser_version": gpf_data.provenance.parser_version,
+                "source_authority": gpf_data.provenance.source_authority,
+            }
+        arpm_band_speeds_knots = generated
 
     if procedure is None:
         reason = fallback_reason or "apf-unavailable"

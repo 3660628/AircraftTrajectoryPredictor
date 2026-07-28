@@ -4,7 +4,7 @@
   "vehicle_type": "fixed_wing",
   "provenance": {
     "source": "synthetic-research-baseline/not-real-aircraft",
-    "sha256": "444419af5989b9afe58970df67f560084a63a150f357baf646b422700ddee3b7"
+    "sha256": "6f30b1a5da62a88a8a2dca14e006b364f0abd64bed1ed0b048d54d173409e6af"
   },
   "units": "SI",
   "frames": "ENU/FRD",
@@ -12,6 +12,14 @@
     "altitude_m": [
       -500,
       10000
+    ],
+    "airspeed_mps": [
+      10,
+      25
+    ],
+    "angle_of_attack_rad": [
+      -0.2,
+      0.25
     ]
   },
   "parameters": {
@@ -32,6 +40,41 @@
         0,
         0.39
       ]
-    ]
+    ],
+    "area_m2": 0.7,
+    "span_m": 2.1,
+    "chord_m": 0.36,
+    "aerodynamic_coefficients": {
+      "CL0": 0.25,
+      "CL_alpha": 4.8,
+      "CL_q": 3.5,
+      "CL_de": 0.45,
+      "CD0": 0.035,
+      "CD_alpha2": 0.3,
+      "CY_beta": -0.55,
+      "CY_p": -0.08,
+      "CY_r": 0.18,
+      "CY_da": 0.02,
+      "CY_dr": 0.16,
+      "Cl_beta": -0.12,
+      "Cl_p": -0.45,
+      "Cl_da": 0.18,
+      "Cl_dr": 0.03,
+      "Cm0": 0.02,
+      "Cm_alpha": -0.8,
+      "Cm_q": -7.0,
+      "Cm_de": -1.1,
+      "Cn_beta": 0.14,
+      "Cn_r": -0.2,
+      "Cn_da": 0.02,
+      "Cn_dr": -0.12
+    },
+    "maximum_thrust_n": 20.0,
+    "validated_trim": {
+      "airspeed_mps": 15.0,
+      "pitch_rad": -0.12998455,
+      "elevator_rad": 0.11271604,
+      "throttle": 0.1930493
+    }
   }
 }

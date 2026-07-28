@@ -49,6 +49,8 @@ def test_v2_run_manifest_report_pagination_and_token(tmp_path):
     assert api.get(f"/api/v2/simulations/{job_id}/manifest").json()["schemaVersion"] == "2.0.0"
     report=api.get(f"/api/v2/simulations/{job_id}/vv-report").json()
     assert report["claims"]["reality_accuracy"] is False
-    page=api.get(f"/api/v2/simulations/{job_id}/full-state?offset=0&limit=1").json()
+    response=api.get(f"/api/v2/simulations/{job_id}/full-state?offset=0&limit=1")
+    page=response.json()
     assert page["total"] == 1 and page["items"][0]["time_s"] == 0
+    assert response.headers["etag"].startswith('"sha256-')
     assert api.get(f"/api/v2/simulations/{job_id}/full-state/download").status_code == 200

@@ -4,11 +4,18 @@ import json
 from pathlib import Path
 
 import pytest
-from Home.api.schemas import SimulationRequest
+from Home.api.schemas import PhysicsConfig, SimulationRequest
 from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
 pytestmark = pytest.mark.api
+
+
+def test_api_accepts_explicit_experimental_hybrid_flag():
+    config = PhysicsConfig.model_validate(
+        {"mode": "hybrid", "experimental_hybrid_enabled": True}
+    )
+    assert config.experimental_hybrid_enabled is True
 
 
 def test_uas_schema_and_api_request_forbid_physics():

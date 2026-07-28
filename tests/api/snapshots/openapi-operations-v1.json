@@ -1,0 +1,486 @@
+{
+  "/api/v1/batches": {
+    "post": {
+      "operationId": "create_batch_api_v1_batches_post",
+      "request": {
+        "$ref": "#/components/schemas/BatchRequest"
+      },
+      "response": {
+        "$ref": "#/components/schemas/BatchResponse"
+      },
+      "statuses": [
+        "202",
+        "422"
+      ],
+      "tags": [
+        "simulations"
+      ]
+    }
+  },
+  "/api/v1/catalog/{kind}": {
+    "get": {
+      "operationId": "catalog_api_v1_catalog__kind__get",
+      "request": null,
+      "response": {
+        "$ref": "#/components/schemas/CatalogResponse"
+      },
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "catalog"
+      ]
+    }
+  },
+  "/api/v1/comparisons": {
+    "post": {
+      "operationId": "compare_api_v1_comparisons_post",
+      "request": {
+        "$ref": "#/components/schemas/ComparisonRequest"
+      },
+      "response": {
+        "$ref": "#/components/schemas/ComparisonResponse"
+      },
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "comparison"
+      ]
+    }
+  },
+  "/api/v1/config": {
+    "get": {
+      "operationId": "config_api_v1_config_get",
+      "request": null,
+      "response": {
+        "$ref": "#/components/schemas/ConfigResponse"
+      },
+      "statuses": [
+        "200"
+      ],
+      "tags": [
+        "system"
+      ]
+    }
+  },
+  "/api/v1/health": {
+    "get": {
+      "operationId": "health_api_v1_health_get",
+      "request": null,
+      "response": {
+        "$ref": "#/components/schemas/HealthResponse"
+      },
+      "statuses": [
+        "200"
+      ],
+      "tags": [
+        "system"
+      ]
+    }
+  },
+  "/api/v1/history": {
+    "get": {
+      "operationId": "history_api_v1_history_get",
+      "request": null,
+      "response": {
+        "$ref": "#/components/schemas/JobListResponse"
+      },
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "history"
+      ]
+    }
+  },
+  "/api/v1/routes/suggest": {
+    "post": {
+      "operationId": "suggest_route_api_v1_routes_suggest_post",
+      "request": {
+        "$ref": "#/components/schemas/RouteSuggestionRequest"
+      },
+      "response": {
+        "$ref": "#/components/schemas/RouteSuggestionResponse"
+      },
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "routes"
+      ]
+    }
+  },
+  "/api/v1/routes/validate": {
+    "post": {
+      "operationId": "validate_route_api_v1_routes_validate_post",
+      "request": {
+        "$ref": "#/components/schemas/RouteRequest"
+      },
+      "response": {
+        "$ref": "#/components/schemas/RouteValidationResponse"
+      },
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "routes"
+      ]
+    }
+  },
+  "/api/v1/simulations": {
+    "get": {
+      "operationId": "history_api_v1_simulations_get",
+      "request": null,
+      "response": {
+        "$ref": "#/components/schemas/JobListResponse"
+      },
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "simulations"
+      ]
+    },
+    "post": {
+      "operationId": "create_simulation_api_v1_simulations_post",
+      "request": {
+        "$ref": "#/components/schemas/SimulationRequest"
+      },
+      "response": {
+        "$ref": "#/components/schemas/JobResponse"
+      },
+      "statuses": [
+        "202",
+        "422"
+      ],
+      "tags": [
+        "simulations"
+      ]
+    }
+  },
+  "/api/v1/simulations/{job_id}": {
+    "delete": {
+      "operationId": "delete_simulation_api_v1_simulations__job_id__delete",
+      "request": null,
+      "response": null,
+      "statuses": [
+        "204",
+        "422"
+      ],
+      "tags": [
+        "simulations"
+      ]
+    },
+    "get": {
+      "operationId": "simulation_status_api_v1_simulations__job_id__get",
+      "request": null,
+      "response": {
+        "$ref": "#/components/schemas/JobResponse"
+      },
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "simulations"
+      ]
+    }
+  },
+  "/api/v1/simulations/{job_id}/artifacts/{artifact_id}": {
+    "get": {
+      "operationId": "download_artifact_api_v1_simulations__job_id__artifacts__artifact_id__get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "artifacts"
+      ]
+    }
+  },
+  "/api/v1/simulations/{job_id}/cancel": {
+    "post": {
+      "operationId": "cancel_simulation_api_v1_simulations__job_id__cancel_post",
+      "request": null,
+      "response": {
+        "$ref": "#/components/schemas/JobResponse"
+      },
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "simulations"
+      ]
+    }
+  },
+  "/api/v1/simulations/{job_id}/result": {
+    "get": {
+      "operationId": "simulation_result_api_v1_simulations__job_id__result_get",
+      "request": null,
+      "response": {
+        "$ref": "#/components/schemas/SimulationOutput"
+      },
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "simulations"
+      ]
+    }
+  },
+  "/api/v1/uas/catalog": {
+    "get": {
+      "operationId": "uas_catalog_api_v1_uas_catalog_get",
+      "request": null,
+      "response": {
+        "$ref": "#/components/schemas/CatalogResponse"
+      },
+      "statuses": [
+        "200"
+      ],
+      "tags": [
+        "uas"
+      ]
+    }
+  },
+  "/api/v1/uas/simulations": {
+    "post": {
+      "operationId": "create_uas_simulation_api_v1_uas_simulations_post",
+      "request": {
+        "$ref": "#/components/schemas/SimulationRequest"
+      },
+      "response": {
+        "$ref": "#/components/schemas/JobResponse"
+      },
+      "statuses": [
+        "202",
+        "422"
+      ],
+      "tags": [
+        "uas"
+      ]
+    }
+  },
+  "/api/v2/cards/data/{family}": {
+    "get": {
+      "operationId": "data_card_api_v2_cards_data__family__get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "research-data"
+      ]
+    }
+  },
+  "/api/v2/data/catalog": {
+    "get": {
+      "operationId": "data_catalog_api_v2_data_catalog_get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "research-data"
+      ]
+    }
+  },
+  "/api/v2/data/catalog/{key}": {
+    "get": {
+      "operationId": "data_detail_api_v2_data_catalog__key__get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "research-data"
+      ]
+    }
+  },
+  "/api/v2/data/selections/validate": {
+    "post": {
+      "operationId": "selection_validate_api_v2_data_selections_validate_post",
+      "request": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+      },
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "research-data"
+      ]
+    }
+  },
+  "/api/v2/models/capabilities": {
+    "get": {
+      "operationId": "models_api_v2_models_capabilities_get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200"
+      ],
+      "tags": [
+        "research-models"
+      ]
+    }
+  },
+  "/api/v2/models/{model_id}/card": {
+    "get": {
+      "operationId": "model_card_api_v2_models__model_id__card_get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "research-models"
+      ]
+    }
+  },
+  "/api/v2/platforms": {
+    "get": {
+      "operationId": "platforms_api_v2_platforms_get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200"
+      ],
+      "tags": [
+        "uas-platforms"
+      ]
+    }
+  },
+  "/api/v2/platforms/{platform_id}": {
+    "get": {
+      "operationId": "platform_api_v2_platforms__platform_id__get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "uas-platforms"
+      ]
+    }
+  },
+  "/api/v2/platforms/{platform_id}/compatible-data": {
+    "get": {
+      "operationId": "platform_data_api_v2_platforms__platform_id__compatible_data_get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "uas-platforms"
+      ]
+    }
+  },
+  "/api/v2/simulations/{job_id}/commercial-canonical/download": {
+    "get": {
+      "operationId": "commercial_download_api_v2_simulations__job_id__commercial_canonical_download_get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "commercial"
+      ]
+    }
+  },
+  "/api/v2/simulations/{job_id}/full-state": {
+    "get": {
+      "operationId": "full_state_api_v2_simulations__job_id__full_state_get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "uas"
+      ]
+    }
+  },
+  "/api/v2/simulations/{job_id}/full-state/download": {
+    "get": {
+      "operationId": "full_state_download_api_v2_simulations__job_id__full_state_download_get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "uas"
+      ]
+    }
+  },
+  "/api/v2/simulations/{job_id}/manifest": {
+    "get": {
+      "operationId": "manifest_api_v2_simulations__job_id__manifest_get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "research-runs"
+      ]
+    }
+  },
+  "/api/v2/simulations/{job_id}/vv-report": {
+    "get": {
+      "operationId": "report_api_v2_simulations__job_id__vv_report_get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200",
+        "422"
+      ],
+      "tags": [
+        "research-runs"
+      ]
+    }
+  },
+  "/api/v2/vv/reports": {
+    "get": {
+      "operationId": "reports_api_v2_vv_reports_get",
+      "request": null,
+      "response": {},
+      "statuses": [
+        "200"
+      ],
+      "tags": [
+        "research-runs"
+      ]
+    }
+  }
+}

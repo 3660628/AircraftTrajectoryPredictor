@@ -37,11 +37,11 @@ def test_runner_writes_versioned_reproducibility_manifest(tmp_path):
         )
     )
     manifest = json.loads((run.directory / "manifest.json").read_text())
-    assert manifest["schemaVersion"] == "2.0.0"
+    assert manifest["schemaVersion"] == "3.0.0"
     assert manifest["runId"] == "manifest-test"
     assert manifest["context"]["seed"] == 42
     assert manifest["termination"] == "completed"
-    assert manifest["dependencies"]["python"]
+    assert manifest["dependencies"]["runtime"]["python"]
     assert manifest["artifacts"][0]["sha256"] == run.artifacts[0].sha256
 
 

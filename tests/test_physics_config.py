@@ -296,7 +296,11 @@ def test_bada_corrected_dispatch_never_calls_legacy(monkeypatch):
         aircraft, "_fly_legacy",
         lambda *args, **kwargs: pytest.fail("corrected dispatched to legacy"),
     )
-    with pytest.raises(AttributeError, match="badaPerformanceFilePath"):
+    from Home.BadaAircraftPerformance.BadaCorrectedDynamicsFile import (
+        CorrectedCapabilityError,
+    )
+
+    with pytest.raises(CorrectedCapabilityError, match="validated.*snapshot"):
         aircraft.fly(
             0.0, 1.0, 100_000.0,
             WayPoint("P", 0.0, 0.0, 3_000.0), 100_000.0,

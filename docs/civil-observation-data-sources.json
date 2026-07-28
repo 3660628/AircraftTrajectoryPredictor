@@ -50,6 +50,16 @@
         "sparseDiffSemantics": true,
         "attribution": "ADSBiq feeder network (ODbL-1.0)",
         "schemaExpectation": "Parquet with UTC timestamp ts; sparse state identity/control columns hex,is_snapshot,is_removed; ADS-B state/type/quality/date columns required by adsbiq-normalized-v2"
+      },
+      "allowedHosts": [
+        "api.github.com",
+        "github.com",
+        "raw.githubusercontent.com"
+      ],
+      "provenance": {
+        "publisher": "Sky-Power-Services",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "2b1bfe9e533aa773fca2d0ac9a016a11a0eb5125"
       }
     },
     {
@@ -95,6 +105,16 @@
         "sparseDiffSemantics": true,
         "attribution": "ADSBiq feeder network (ODbL-1.0)",
         "schemaExpectation": "Parquet with UTC timestamp ts; sparse state identity/control columns hex,is_snapshot,is_removed; ADS-B state/type/quality/date columns required by adsbiq-normalized-v2"
+      },
+      "allowedHosts": [
+        "api.github.com",
+        "github.com",
+        "raw.githubusercontent.com"
+      ],
+      "provenance": {
+        "publisher": "Sky-Power-Services",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "8e3ee2c717696249f21c9a6de3ce08830aa71a1b"
       }
     },
     {
@@ -140,6 +160,16 @@
         "sparseDiffSemantics": true,
         "attribution": "ADSBiq feeder network (ODbL-1.0)",
         "schemaExpectation": "Parquet with UTC timestamp ts; sparse state identity/control columns hex,is_snapshot,is_removed; ADS-B state/type/quality/date columns required by adsbiq-normalized-v2"
+      },
+      "allowedHosts": [
+        "api.github.com",
+        "github.com",
+        "raw.githubusercontent.com"
+      ],
+      "provenance": {
+        "publisher": "Sky-Power-Services",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "8e3ee2c717696249f21c9a6de3ce08830aa71a1b"
       }
     },
     {
@@ -205,7 +235,17 @@
         "maxFileBytes": 500000000,
         "maxTotalBytes": 500000000
       },
-      "notes": "Commit, tree, Git blob, archive SHA-256, exact ZIP member inventory, uncompressed sizes, member SHA-256 digests, and embedded ODC-By-1.0 LICENSE verified on 2026-07-26."
+      "notes": "Commit, tree, Git blob, archive SHA-256, exact ZIP member inventory, uncompressed sizes, member SHA-256 digests, and embedded ODC-By-1.0 LICENSE verified on 2026-07-26.",
+      "allowedHosts": [
+        "api.github.com",
+        "github.com",
+        "raw.githubusercontent.com"
+      ],
+      "provenance": {
+        "publisher": "Mictronics",
+        "retrievedAt": "2026-07-26T00:00:00Z",
+        "immutableReference": "3e1b41607dd3e8706f48c26eb0504fcd117afda2"
+      }
     }
   ]
 }

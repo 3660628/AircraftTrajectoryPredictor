@@ -117,6 +117,10 @@ python -m pytest --ignore=tests/api --ignore=tests/test_adsbiq_reconstruction.py
 - Web: `npm --prefix web ci && npm --prefix web run build && npm --prefix web run lint && npm --prefix web test`, plus `python -m pytest tests/api` with the Web extras installed.
 - Licensed and observational layers are optional local/nightly evidence. Their absence remains visible as insufficient evidence; see [Validation and regression](docs/VALIDATION.md).
 
+## Release process
+
+Releases run only for `v*` tags or explicit manual dispatch. The tag must exactly equal `v` plus the version in `pyproject.toml`. Manual runs default to dry-run; publishing additionally requires approval from the protected `pypi` GitHub environment and PyPI trusted-publisher configuration. The workflow builds the wheel and source distribution once, verifies locked dependencies and packaged Web reproducibility/E2E, scans distribution contents, records SHA-256 and a CycloneDX SBOM, attests the verified subjects, and publishes that same downloaded artifact bundle.
+
 ## Safety limitation
 
 The software and its outputs must not be used for real-time navigation, conflict detection, flight control, operational dispatch, airworthiness certification, or other safety-critical decisions. Successful execution, project regression, BADA consistency, or agreement with an external model does not establish real-world accuracy.
@@ -239,6 +243,10 @@ python -m pytest --ignore=tests/api --ignore=tests/test_adsbiq_reconstruction.py
 - 合成科学门禁：校验已提交基线，并运行[验证与回归](docs/VALIDATION.md#简体中文)所列的公式、不变量、收敛、golden 与可信合成重放层。
 - Web：安装 Web extras 后运行 `npm --prefix web ci && npm --prefix web run build && npm --prefix web run lint && npm --prefix web test`，以及 `python -m pytest tests/api`。
 - 许可数据与观测层属于可选的本地/夜间证据。缺失时必须保持“证据不足”；见[验证与回归](docs/VALIDATION.md#简体中文)。
+
+## 发布流程
+
+发布仅由 `v*` 标签或显式手动触发运行。标签必须严格等于 `v` 加 `pyproject.toml` 中的版本。手动运行默认仅验证、不发布；实际发布还必须通过受保护的 GitHub `pypi` environment 审批，并在 PyPI 配置 trusted publisher。工作流只构建一次 wheel 与源码包，验证锁定依赖、打包 Web 静态资源可复现性和真实 E2E，扫描发行内容，生成 SHA-256 与 CycloneDX SBOM，为已验证对象生成证明，最后发布同一份下载后的工件包。
 
 ## 安全限制
 

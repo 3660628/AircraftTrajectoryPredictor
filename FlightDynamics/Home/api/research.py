@@ -9,9 +9,9 @@ from typing import Any
 from Home.Data import (
     DataCatalog,
     DatasetKey,
-    DatasetResolver,
-    builtin_environment_descriptors,
+    application_catalog,
     data_selection_from_dict,
+    resolve_application_runtime_bundle,
 )
 from Home.Data.errors import DataError
 from Home.Data.manifest import canonical_digest
@@ -28,7 +28,7 @@ MODEL_CARDS = {
 
 
 def catalog() -> DataCatalog:
-    return DataCatalog(builtin_environment_descriptors(PROJECT_ROOT))
+    return application_catalog(PROJECT_ROOT)
 
 
 def plain(value: Any) -> Any:
@@ -59,7 +59,7 @@ def parse_key(value: str) -> DatasetKey:
 def validate_selection(value: dict[str, Any]) -> dict[str, Any]:
     try:
         selection = data_selection_from_dict(value)
-        bundle = DatasetResolver(catalog()).resolve(selection)
+        bundle = resolve_application_runtime_bundle(selection, PROJECT_ROOT)
         return {"valid": True, "bundle_digest": bundle.digest, "conflicts": [], "warnings": []}
     except (DataError, TypeError, ValueError, KeyError) as exc:
         return {"valid": False, "bundle_digest": None, "conflicts": [str(exc)], "warnings": []}
@@ -128,8 +128,7 @@ def platform_detail(platform_id: str) -> dict[str, Any]:
 def compatible_platform_data(platform_id: str) -> dict[str, Any]:
     platform_detail(platform_id)
     items = [
-        descriptor_payload(item) for item in catalog().list()
-        if item.coverage.get("platform_id") in {None, platform_id}
-        and item.key.domain.startswith("uas-")
+        descriptor_payload(item) for item in catalog().list_prefix("uas-")
+        if item.coverage.get("platform_id") == platform_id
     ]
     return {"platform_id": platform_id, "items": items}

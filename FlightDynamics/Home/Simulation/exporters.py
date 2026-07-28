@@ -8,11 +8,13 @@ import json
 import os
 import tempfile
 from dataclasses import asdict, is_dataclass
+from itertools import chain
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
 from Home.OutputFiles.KmlOutput import KmlOutput
 from Home.OutputFiles.XlsxOutputFile import XlsxOutput
+from Home.Persistence.full_state import build_full_state_index
 
 from .models import ExportArtifact, ExportContext
 from .serialization import result_to_dict, sample_to_dict
@@ -56,17 +58,21 @@ class ExporterRegistry:
     def export(self, names: tuple[str, ...], context: ExportContext) -> tuple[ExportArtifact, ...]:
         artifacts = []
         for name in names:
+            _check_cancelled(context)
             exporter = self.create(name)
             destination = context.run_directory / f"trajectory{exporter.suffix}"
             exporter.export(context, destination)
-            data = destination.read_bytes()
+            _check_cancelled(context)
+            digest = hashlib.sha256()
+            size_bytes = 0
+            with destination.open("rb") as stream:
+                while chunk := stream.read(1024 * 1024):
+                    size_bytes += len(chunk)
+                    digest.update(chunk)
             artifacts.append(
                 ExportArtifact(
-                    exporter.name,
-                    exporter.media_type,
-                    destination,
-                    len(data),
-                    hashlib.sha256(data).hexdigest(),
+                    exporter.name, exporter.media_type, destination,
+                    size_bytes, digest.hexdigest(),
                 )
             )
         return tuple(artifacts)
@@ -81,11 +87,44 @@ def _strict_json_dumps(data: object, **kwargs: object) -> str:
         ) from exception
 
 
-def _atomic_bytes(destination: Path, payload: bytes) -> None:
+def _check_cancelled(context: ExportContext) -> None:
+    if context.cancellation_token is not None:
+        context.cancellation_token.raise_if_cancelled()
+
+
+def _atomic_bytes(
+    destination: Path, payload: bytes, context: ExportContext | None = None
+) -> None:
     descriptor, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", dir=destination.parent)
     try:
         with os.fdopen(descriptor, "wb") as stream:
-            stream.write(payload)
+            view = memoryview(payload)
+            for offset in range(0, len(view), 1024 * 1024):
+                if context is not None:
+                    _check_cancelled(context)
+                stream.write(view[offset : offset + 1024 * 1024])
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def _atomic_jsonl(
+    destination: Path, rows, context: ExportContext | None = None
+) -> None:
+    descriptor, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", dir=destination.parent)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            for row in rows:
+                if context is not None:
+                    _check_cancelled(context)
+                stream.write(_strict_json_dumps(row, sort_keys=True))
+                stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, destination)
@@ -148,7 +187,9 @@ class UASPlatformArtifactExporter:
     suffix = ".uas-platform.jsonl"
 
     def export(self, context: ExportContext, destination: Path) -> None:
-        samples = tuple(getattr(context.result, "fullStateSamples", ()))
+        if destination.exists():
+            return
+        samples = getattr(context.result, "fullStateSamples", ())
         if context.provenance is None or not samples:
             raise ExporterUnavailableError("uas-platform-artifact requires a resolved six-DOF platform")
         metadata = {
@@ -159,25 +200,26 @@ class UASPlatformArtifactExporter:
             "frames": {"position": "local-ENU", "body": "FRD", "quaternion": "body-to-ENU/wxyz"},
         }
         capacity = context.request.uas.battery_capacity_c if context.request.uas else None
-        lines = [_strict_json_dumps(metadata, sort_keys=True)]
-        lines.extend(_strict_json_dumps(_platform_state_row(item, capacity), sort_keys=True) for item in samples)
-        _atomic_bytes(destination, ("\n".join(lines) + "\n").encode())
+        rows = chain((metadata,), (_platform_state_row(item, capacity) for item in samples))
+        _atomic_jsonl(destination, rows, context)
 
 
 class UASStateJsonlExporter:
     name, media_type, suffix = "uas-state-jsonl", "application/x-ndjson", ".uas-state.jsonl"
 
     def export(self, context: ExportContext, destination: Path) -> None:
-        samples = tuple(getattr(context.result, "fullStateSamples", ()))
+        if destination.exists():
+            return
+        samples = getattr(context.result, "fullStateSamples", ())
         if not samples:
             raise ExporterUnavailableError("uas-state-jsonl requires a six-DOF result")
         metadata = {"record_type": "metadata", "schema_version": "six_dof_state_v1",
                     "units": {"time": "s", "position": "m", "velocity": "m/s", "attitude": "rad", "body_rates": "rad/s", "motor_speed": "rad/s", "motor_current": "A", "battery_state_of_charge": "1"},
                     "frames": {"position": "local-ENU", "velocity": "local-ENU", "body": "FRD", "quaternion": "body-to-ENU/wxyz"}}
         capacity = context.request.uas.battery_capacity_c if context.request.uas else None
-        lines = [_strict_json_dumps(metadata, sort_keys=True)]
-        lines.extend(_strict_json_dumps(_full_state_row(item, capacity), sort_keys=True) for item in samples)
-        _atomic_bytes(destination, ("\n".join(lines) + "\n").encode())
+        rows = chain((metadata,), (_full_state_row(item, capacity) for item in samples))
+        _atomic_jsonl(destination, rows, context)
+        build_full_state_index(destination)
 
 
 class CommercialCanonicalExporter:
@@ -190,7 +232,9 @@ class CommercialCanonicalExporter:
                    "units": {"elapsed_time": "s", "latitude": "deg", "longitude": "deg", "altitude": "m", "speed": "m/s", "mass": "kg", "force": "N"},
                    "frames": {"position": "WGS84", "track": "true-north-clockwise"},
                    "items": [sample_to_dict(item) for item in getattr(context.result, "samples", ())]}
-        _atomic_bytes(destination, (_strict_json_dumps(payload, sort_keys=True) + "\n").encode())
+        _atomic_bytes(
+            destination, (_strict_json_dumps(payload, sort_keys=True) + "\n").encode(), context
+        )
 
 
 class JsonExporter:
@@ -220,9 +264,9 @@ class CsvExporter:
         with destination.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.DictWriter(stream, fields, extrasaction="ignore")
             writer.writeheader()
-            writer.writerows(
-                sample_to_dict(item) for item in getattr(context.result, "samples", ())
-            )
+            for item in getattr(context.result, "samples", ()):
+                _check_cancelled(context)
+                writer.writerow(sample_to_dict(item))
 
 
 class GeoJsonExporter:
@@ -230,9 +274,12 @@ class GeoJsonExporter:
 
     def export(self, context: ExportContext, destination: Path) -> None:
         samples = tuple(getattr(context.result, "samples", ()))
-        coordinates = [
-            [item.longitudeDegrees, item.latitudeDegrees, item.altitudeMeters] for item in samples
-        ]
+        coordinates = []
+        for item in samples:
+            _check_cancelled(context)
+            coordinates.append(
+                [item.longitudeDegrees, item.latitudeDegrees, item.altitudeMeters]
+            )
         data = {
             "type": "FeatureCollection",
             "features": [
@@ -255,6 +302,7 @@ class KmlExporter:
     def export(self, context: ExportContext, destination: Path) -> None:
         output = KmlOutput(destination.name, output_dir=destination.parent)
         for item in getattr(context.result, "samples", ()):
+            _check_cancelled(context)
             output.write(
                 str(item.name),
                 float(item.longitudeDegrees),
@@ -289,6 +337,7 @@ class XlsxExporter:
             ]
         )
         for item in getattr(context.result, "samples", ()):
+            _check_cancelled(context)
             row = output.RowIndex
             output.worksheet.write(row, 0, item.elapsedTimeSeconds)
             output.worksheet.write_string(row, 1, str(item.name))

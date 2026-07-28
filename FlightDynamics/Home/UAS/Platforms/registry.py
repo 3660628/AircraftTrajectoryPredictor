@@ -55,7 +55,7 @@ _DEFINITIONS = {
         "fixed-wing",
         "six_dof_v1",
         "research_fixed_wing_v1",
-        ("trajectory", "attitude", "energy", "sensors"),
+        ("trajectory", "attitude", "sensors"),
         True,
         "six_dof_v1",
     ),

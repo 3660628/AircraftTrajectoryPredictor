@@ -41,6 +41,7 @@ class Scenario:
     seed: int = 0
     physics: PhysicsConfig = field(default_factory=PhysicsConfig)
     data: DataSelection | None = None
+    frame_mode: str | None = None
     legacy_profile: str | None = field(default=None, compare=False)
 
     @classmethod
@@ -74,6 +75,11 @@ class Scenario:
             seed=int(simulation.get("seed", 0)),
             physics=PhysicsConfig.from_mapping(simulation.get("physics")),
             data=data_selection_from_dict(value["data"]) if version == 2 else None,
+            frame_mode=(
+                simulation["uas"].get("frame_mode", "wgs84" if "anchor" in simulation["uas"] else "local-only")
+                if family == "uas"
+                else None
+            ),
             legacy_profile="legacy-defaults-v1" if version == 1 else value.get("legacy_profile"),
         )
 
@@ -99,7 +105,7 @@ class Scenario:
             simulation["physics"].pop("implementation")
             simulation["physics"].pop("availability")
         if self.vehicle_family == "uas":
-            simulation["uas"] = asdict(self.uas) if self.uas else None
+            simulation["uas"] = _uas_to_dict(self.uas, self.frame_mode) if self.uas else None
         else:
             result["route"] = self.route
             simulation.update(
@@ -125,10 +131,84 @@ def _point(value: Mapping[str, Any]) -> UASPoint:
     return UASPoint(float(value["east_m"]), float(value["north_m"]), float(value["up_m"]))
 
 
+def _anchor_from_wire(value: Mapping[str, Any]) -> ScenarioAnchor:
+    allowed = {
+        "latitude_degrees",
+        "longitude_degrees",
+        "orthometric_height_m",
+        "geoid_offset_m",
+        "horizontal_datum",
+        "vertical_datum",
+    }
+    unknown = set(value) - allowed
+    if unknown:
+        raise ScenarioValidationError(f"unknown anchor properties: {sorted(unknown)}")
+    missing = allowed - set(value)
+    if missing:
+        raise ScenarioValidationError(f"anchor requires properties: {sorted(missing)}")
+    numeric = (
+        "latitude_degrees",
+        "longitude_degrees",
+        "orthometric_height_m",
+        "geoid_offset_m",
+    )
+    if any(
+        isinstance(value[key], bool)
+        or not isinstance(value[key], (int, float))
+        or not math.isfinite(value[key])
+        for key in numeric
+    ):
+        raise ScenarioValidationError("anchor coordinates and heights must be finite numeric")
+    try:
+        return ScenarioAnchor(
+            latitude_deg=value["latitude_degrees"],
+            longitude_deg=value["longitude_degrees"],
+            orthometric_height_m=value["orthometric_height_m"],
+            geoid_offset_m=value["geoid_offset_m"],
+            horizontal_datum=value["horizontal_datum"],
+            vertical_datum=value["vertical_datum"],
+        )
+    except (TypeError, ValueError) as exc:
+        raise ScenarioValidationError(f"invalid anchor: {exc}") from exc
+
+
+def _anchor_to_wire(anchor: ScenarioAnchor) -> dict[str, Any]:
+    return {
+        "latitude_degrees": anchor.latitude_deg,
+        "longitude_degrees": anchor.longitude_deg,
+        "orthometric_height_m": anchor.orthometric_height_m,
+        "geoid_offset_m": anchor.geoid_offset_m,
+        "horizontal_datum": anchor.horizontal_datum,
+        "vertical_datum": anchor.vertical_datum,
+    }
+
+
+def _uas_to_dict(value: UASConfig, frame_mode: str | None) -> dict[str, Any]:
+    result = asdict(value)
+    result["frame_mode"] = frame_mode or "local-only"
+    if result["frame_mode"] == "wgs84":
+        result["anchor"] = _anchor_to_wire(value.anchor)
+    else:
+        result.pop("anchor", None)
+    return result
+
+
 def _uas_from_dict(value: Mapping[str, Any]) -> UASConfig:
     kwargs = dict(value)
-    if isinstance(kwargs.get("anchor"), Mapping):
-        kwargs["anchor"] = ScenarioAnchor(**kwargs["anchor"])
+    frame_mode = kwargs.pop("frame_mode", None)
+    anchor = kwargs.pop("anchor", None)
+    if frame_mode == "wgs84":
+        if not isinstance(anchor, Mapping):
+            raise ScenarioValidationError("wgs84 frame_mode requires anchor")
+        kwargs["anchor"] = _anchor_from_wire(anchor)
+    elif frame_mode == "local-only":
+        if anchor is not None:
+            raise ScenarioValidationError("local-only frame_mode must not include anchor")
+    elif frame_mode is not None:
+        raise ScenarioValidationError("frame_mode must be wgs84 or local-only")
+    elif isinstance(anchor, Mapping):
+        # Scenario v1 compatibility only; v2 requires an explicit frame_mode.
+        kwargs["anchor"] = _anchor_from_wire(anchor)
     kwargs["waypoints"] = tuple(_point(item) for item in value["waypoints"])
     kwargs["initial_position"] = _point(
         value.get("initial_position", {"east_m": 0, "north_m": 0, "up_m": 20})
@@ -209,7 +289,19 @@ def validate_scenario(value: Mapping[str, Any]) -> None:
     else:
         if not isinstance(simulation.get("uas"), Mapping):
             raise ScenarioValidationError("UAS scenario requires simulation.uas")
-        uas_config = _uas_from_dict(simulation["uas"])
+        uas_wire = simulation["uas"]
+        if version == 2 and "frame_mode" not in uas_wire:
+            raise ScenarioValidationError("Scenario v2 UAS requires explicit frame_mode")
+        if (
+            version == 2
+            and uas_wire.get("frame_mode") == "local-only"
+            and any(
+                item in {"geojson", "kml"}
+                for item in value.get("exports", ("json", "csv", "geojson"))
+            )
+        ):
+            raise ScenarioValidationError("WGS84 export requires anchor and frame_mode wgs84")
+        uas_config = _uas_from_dict(uas_wire)
         if version == 2 and uas_config.platform_id == "crazyflie_2_1_public_v1":
             domains = {item.domain: item for item in data_selection_from_dict(value["data"]).domains}
             base = domains.get("uas-platform-parameters")

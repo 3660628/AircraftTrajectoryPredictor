@@ -4,10 +4,25 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from enum import Enum
 
 import numpy as np
 
 SCHEMA_VERSION = "six_dof_state_v1"
+
+
+class TerminationReason(str, Enum):
+    MISSION_COMPLETE = "mission_complete"
+    MAX_DURATION = "max_duration"
+    LOW_BATTERY = "low_battery"
+    ENERGY_DEPLETED = "energy_depleted"
+    BATTERY_LIMIT = "battery_limit"
+    NUMERICAL_FAILURE = "numerical_failure"
+    TERRAIN_COLLISION = "terrain_collision"
+    OBSTACLE_COLLISION = "obstacle_collision"
+    GEOFENCE_VIOLATION = "geofence_violation"
+    CORRIDOR_VIOLATION = "corridor_violation"
+    MODEL_ERROR = "model_error"
 
 
 def _tuple(name, value, size):
@@ -58,7 +73,7 @@ class SixDOFState:
         if len(self.motor_speeds_radps) != len(self.motor_currents_a):
             raise ValueError("motor state sizes differ")
         object.__setattr__(
-            self, "battery_charge_c", _scalar("battery_charge_c", self.battery_charge_c, minimum=0)
+            self, "battery_charge_c", _scalar("battery_charge_c", self.battery_charge_c)
         )
         object.__setattr__(
             self, "battery_rc_voltage_v", _scalar("battery_rc_voltage_v", self.battery_rc_voltage_v)

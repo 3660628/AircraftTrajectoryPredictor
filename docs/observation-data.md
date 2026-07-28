@@ -17,6 +17,9 @@ PYTHONPATH=FlightDynamics python scripts/manage_observation_data.py normalize --
 PYTHONPATH=FlightDynamics python scripts/manage_observation_data.py verify --catalog docs/civil-observation-data-sources.json
 ```
 
+
+Catalog selection is command-aware. Civil-only commands (`segment`, `evaluate-civil`, and `civil-statistics`) default to the civil catalog; CrazyPAD commands default to the UAS catalog. The shared commands (`list`, `fetch`, `manifest`, `verify`, and `normalize`) temporarily retain the UAS default for compatibility, emit a deprecation warning on stderr, and include catalog identity in their JSON output. Select a built-in catalog explicitly with `--catalog-family {uas,civil}` or provide a project-root-relative path with `--catalog`; the options are mutually exclusive. A future major release will require explicit catalog selection for shared commands.
+
 The default lake cap is 2 GiB. `AIRCRAFT_TRAJECTORY_OBSERVATION_LAKE_CAP_BYTES` or `--lake-cap-bytes` can set an explicit higher limit. Capacity checks occur before and after writing and do not delete existing evidence on failure.
 
 ## ADSBiq normalization
@@ -42,6 +45,13 @@ PYTHONPATH=FlightDynamics .venv/bin/python scripts/manage_observation_data.py no
 
 Raw and normalized assets remain outside pull requests. Only permitted aggregate provenance and validation results may be published.
 
+## Nightly trusted artifacts
+
+The nightly producer accepts only a pinned catalog source ID; arbitrary download URLs are not workflow inputs. Catalog sources declare an HTTPS host allowlist, immutable provenance, SHA-256, byte size, media type, and license permissions. Acquisition alone is recorded as insufficient and cannot set `validated`; the producer must normalize, segment, replay, and recompute statistics before publishing an aggregate bundle. Raw licensed observations are never uploaded.
+
+Producer and consumer are separate workflows. The consumer selects an exact repository, run ID, head SHA, and top-level bundle SHA-256, verifies GitHub artifact attestation, and then recomputes every internal file digest. A manifest-authored identity or digest is not a signature and cannot override these external inputs.
+
+
 ---
 
 <a id="简体中文"></a>
@@ -60,6 +70,9 @@ PYTHONPATH=FlightDynamics python scripts/manage_observation_data.py fetch --cata
 PYTHONPATH=FlightDynamics python scripts/manage_observation_data.py normalize --catalog docs/civil-observation-data-sources.json --source adsbiq-2026-06-28
 PYTHONPATH=FlightDynamics python scripts/manage_observation_data.py verify --catalog docs/civil-observation-data-sources.json
 ```
+
+
+目录选择会感知命令。仅民航命令（`segment`、`evaluate-civil` 和 `civil-statistics`）默认使用民航目录；CrazyPAD 命令默认使用 UAS 目录。共享命令（`list`、`fetch`、`manifest`、`verify` 和 `normalize`）为兼容性暂时保留 UAS 默认值，同时在 stderr 输出弃用警告，并在 JSON 输出中包含目录身份。可用 `--catalog-family {uas,civil}` 显式选择内置目录，也可用 `--catalog` 提供相对于项目根目录的路径；两者互斥。下一主版本将要求共享命令显式选择目录。
 
 数据湖默认上限为 2 GiB。可通过 `AIRCRAFT_TRAJECTORY_OBSERVATION_LAKE_CAP_BYTES` 或 `--lake-cap-bytes` 显式设置更高限制。写前与写后均检查容量；失败时不删除既有证据。
 

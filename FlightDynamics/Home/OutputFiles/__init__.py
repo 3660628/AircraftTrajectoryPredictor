@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from Home.security import ensure_private_directory, user_state_directory
+from Home.security import ensure_private_directory, reject_symlink_components, user_state_directory
 
 OUTPUT_DIRECTORY_ENV = "AIRCRAFT_TRAJECTORY_OUTPUT_DIR"
 DEFAULT_OUTPUT_DIRECTORY = user_state_directory() / "runs"
@@ -23,7 +23,8 @@ def resolve_output_path(
     requested = base_dir / Path(file_name).name
     candidate = requested
     suffix = 1
-    while candidate.exists():
+    while os.path.lexists(candidate):
+        reject_symlink_components(candidate)
         candidate = requested.with_name(f"{requested.stem}-{suffix}{requested.suffix}")
         suffix += 1
-    return candidate
+    return reject_symlink_components(candidate, allow_missing_leaf=True)

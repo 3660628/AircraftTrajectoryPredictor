@@ -2,7 +2,6 @@
   "version": 2,
   "simulation": {
     "vehicle_family": "uas",
-    "time_step_seconds": 0.002,
     "seed": 7,
     "uas": {
       "vehicle_type": "multirotor",
@@ -10,11 +9,6 @@
       "platform_id": "crazyflie_2_1_public_v1",
       "model_id": "crazyflie_2_1_public_v1",
       "truth_in_loop": false,
-      "anchor": {
-        "latitude_degrees": 43.6,
-        "longitude_degrees": 1.44,
-        "altitude_msl_m": 150
-      },
       "speed_mps": 1.0,
       "max_duration_s": 30,
       "waypoints": [
@@ -23,7 +17,10 @@
           "north_m": 0,
           "up_m": 20
         }
-      ]
+      ],
+      "frame_mode": "local-only",
+      "integration_step_seconds": 0.002,
+      "output_hz": 10
     }
   },
   "data": {

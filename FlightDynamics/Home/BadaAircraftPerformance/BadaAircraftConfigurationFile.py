@@ -43,8 +43,13 @@ from Home.BadaAircraftPerformance.BadaPhysicsFile import (
     meters_per_second_to_feet_per_minute,
 )
 from Home.BadaAircraftPerformance.BadaTransitionAltitudeFile import TransitionAltitude
+from Home.BadaAircraftPerformance.phase_facade import configuration_transition
 from Home.Environment.Atmosphere import Atmosphere
-from Home.Environment.AtmosphereModel import geometric_to_geopotential
+from Home.Environment.AtmosphereModel import (
+    FIFTY_FEET_METERS,
+    geometric_agl_at_or_above,
+    geometric_to_geopotential,
+)
 from Home.Environment.Earth import Earth
 
 Knots2MetersPerSecond = 0.514444444
@@ -165,6 +170,7 @@ class AircraftConfiguration(FlightEnvelope):
 
         self.badaPerformanceFilePath = badaPerformanceFilePath
         aircraftPerformance = AircraftPerformance(badaPerformanceFilePath)
+        self.aircraftPerformance = aircraftPerformance
         ''' init mother class '''
         FlightEnvelope.__init__(self, aircraftPerformance, ICAOcode , atmosphere, earth)
 
@@ -220,18 +226,31 @@ class AircraftConfiguration(FlightEnvelope):
     def getAircraftInitialMassKilograms(self):
         return self.aircraftMass.getInitialMassKilograms()
 
-    def _computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
-            self, mach, geometricAltitudeMslMeters, speedLaw):
+    def _computeEnergyShareFactorForPressureAltitudeAndSpeedLaw(
+            self, mach, pressureAltitudeGeopotentialMeters, speedLaw):
         selector = getattr(
             self.energyShareFactor, "computeForAltitudeAndSpeedLaw", None
         )
         if selector is not None:
-            pressureAltitudeGeopotentialMeters = geometric_to_geopotential(
-                geometricAltitudeMslMeters
-            )
             return selector(mach, pressureAltitudeGeopotentialMeters, speedLaw)
         # Preserve compatibility with injected legacy energy-share collaborators.
         return self.energyShareFactor.computeEnergyShareFactor(mach)
+
+    def _computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
+            self, mach, geometricAltitudeMslMeters, speedLaw):
+        """Compatibility adapter; production callers pass pressure altitude directly."""
+        return self._computeEnergyShareFactorForPressureAltitudeAndSpeedLaw(
+            mach, geometric_to_geopotential(geometricAltitudeMslMeters), speedLaw
+        )
+
+    @staticmethod
+    def initialClimbHeightReached(
+            geometricAltitudeMeters, departureGeometricElevationMeters):
+        return geometric_agl_at_or_above(
+            geometricAltitudeMeters,
+            departureGeometricElevationMeters,
+            FIFTY_FEET_METERS,
+        )
 
     def getMinimumMassKilograms(self):
         return self.aircraftMass.getMinimumMassKilograms()
@@ -273,67 +292,52 @@ class AircraftConfiguration(FlightEnvelope):
         print(self.className + ' ====================================')
 
 
+    def _transitionConfiguration(self, targetConfiguration, elapsedTimeSeconds):
+        newConfiguration = configuration_transition(
+            self.aircraftCurrentConfiguration, targetConfiguration
+        )
+        if newConfiguration is not None:
+            self.printConfigurationChange(newConfiguration, elapsedTimeSeconds)
+            self.aircraftCurrentConfiguration = newConfiguration
+
+
     def setTakeOffConfiguration(self, elapsedTimeSeconds):
         ''' take off starts at the end of the ground-run when speed > 1.2 * Take-off stall speed '''
         ''' high lifting devices are used '''
-        newConfiguration = 'take-off'
-        if self.aircraftCurrentConfiguration != newConfiguration:
-            self.printConfigurationChange(newConfiguration, elapsedTimeSeconds)
-            self.aircraftCurrentConfiguration = newConfiguration
+        self._transitionConfiguration('take-off', elapsedTimeSeconds)
 
 
     def setInitialClimbConfiguration(self, elapsedTimeSeconds):
         ''' high lifting devices are used '''
-        newConfiguration = 'initial-climb'
-        if self.aircraftCurrentConfiguration != newConfiguration:
-            self.printConfigurationChange(newConfiguration, elapsedTimeSeconds)
-            self.aircraftCurrentConfiguration = newConfiguration
+        self._transitionConfiguration('initial-climb', elapsedTimeSeconds)
 
 
     def setClimbConfiguration(self, elapsedTimeSeconds):
-        newConfiguration = 'climb'
-        if self.aircraftCurrentConfiguration != newConfiguration:
-            self.printConfigurationChange(newConfiguration, elapsedTimeSeconds)
-            self.aircraftCurrentConfiguration = newConfiguration
+        self._transitionConfiguration('climb', elapsedTimeSeconds)
 
 
     def setCruiseConfiguration(self, elapsedTimeSeconds):
-        newConfiguration = 'cruise'
-        if self.aircraftCurrentConfiguration != newConfiguration:
-            self.printConfigurationChange(newConfiguration, elapsedTimeSeconds)
-            self.aircraftCurrentConfiguration = newConfiguration
+        self._transitionConfiguration('cruise', elapsedTimeSeconds)
 
 
     def setDescentConfiguration(self, elapsedTimeSeconds):
-        newConfiguration = 'descent'
-        if self.aircraftCurrentConfiguration != newConfiguration:
-            self.printConfigurationChange(newConfiguration, elapsedTimeSeconds)
-            self.aircraftCurrentConfiguration = newConfiguration
+        self._transitionConfiguration('descent', elapsedTimeSeconds)
 
 
     def setApproachConfiguration(self, elapsedTimeSeconds):
         ''' approach starts 4-5 nautics when the ILS 3-degrees descent slope is captured '''
         ''' aircraft speed is reduced using flaps until Approach stall speed => move to landing and extract landing-gear '''
-        newConfiguration = 'approach'
-        if self.aircraftCurrentConfiguration != newConfiguration:
-            self.printConfigurationChange(newConfiguration, elapsedTimeSeconds)
-            self.aircraftCurrentConfiguration = newConfiguration
+        self._transitionConfiguration('approach', elapsedTimeSeconds)
 
 
     def setLandingConfiguration(self, elapsedTimeSeconds):
         ''' landing configuration - landing-gear down - starts as soon as speed < Approach stall speed
         and altitude above airport field > xxx feet '''
-        newConfiguration = 'landing'
-        if self.aircraftCurrentConfiguration != newConfiguration:
-            self.printConfigurationChange(newConfiguration, elapsedTimeSeconds)
-            self.aircraftCurrentConfiguration = newConfiguration
+        self._transitionConfiguration('landing', elapsedTimeSeconds)
 
 
     def setArrivalGroundRunConfiguration(self, elapsedTimeSeconds):
-        newConfiguration = 'arrival-ground-run'
-        if self.aircraftCurrentConfiguration != newConfiguration:
-            self.printConfigurationChange(newConfiguration, elapsedTimeSeconds)
-            self.aircraftCurrentConfiguration = newConfiguration
+        self._transitionConfiguration('arrival-ground-run', elapsedTimeSeconds)
 
 
     def isDepartureGroundRun(self):
@@ -881,13 +885,21 @@ class AircraftConfiguration(FlightEnvelope):
         '''
         latitudeDegrees = currentPosition.getLatitudeDegrees()
         altitudeMeanSeaLevelMeters = self.getCurrentAltitudeSeaLevelMeters()
+        initialGeometricAltitudeMeters = altitudeMeanSeaLevelMeters
+        pressureAltitudeGeopotentialMeters = (
+            self.StateVector.getCurrentPressureAltitudeGeopotentialMeters()
+        )
+        if pressureAltitudeGeopotentialMeters is None:
+            pressureAltitudeGeopotentialMeters = geometric_to_geopotential(
+                altitudeMeanSeaLevelMeters
+            )
         trueAirSpeedMetersSecond = self.getCurrentTrueAirSpeedMetersSecond()
         currentDistanceFlownMeters = self.getCurrentDistanceFlownMeters()
         flightPathAngleDegrees = self.getFlightPathAngleDegrees()
         initialMassForDiagnostics = aircraftMassKilograms
         initialFlightPathAngleDegrees = flightPathAngleDegrees
 
-        thrustNewtons = self.computeThrustNewtons(altitudeMeanSeaLevelMeters * Meter2Feet)
+        thrustNewtons = self.computeThrustNewtons(pressureAltitudeGeopotentialMeters * Meter2Feet)
         dragNewtons = self.computeDragNewtons(aircraftMassKilograms,
                                               altitudeMeanSeaLevelMeters,
                                               trueAirSpeedMetersSecond,
@@ -949,8 +961,8 @@ class AircraftConfiguration(FlightEnvelope):
             mach = self.atmosphere.tas2mach(tas = trueAirSpeedMetersSecond ,
                        altitude = altitudeMeanSeaLevelMeters,
                      speed_units = 'm/s', alt_units = 'm')
-            ESF = self._computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
-                mach, altitudeMeanSeaLevelMeters, "CAS"
+            ESF = self._computeEnergyShareFactorForPressureAltitudeAndSpeedLaw(
+                mach, pressureAltitudeGeopotentialMeters, "CAS"
             )
 
             ''' compute Altitude change '''
@@ -972,7 +984,10 @@ class AircraftConfiguration(FlightEnvelope):
                                                   speed_units = 'm/s',
                                                   alt_units = 'm') * MeterSecond2Knots
             if ((casKnots >= initialClimbStallSpeedCasKnots)
-                and (altitudeMeanSeaLevelMeters >= (self.departureAirportAltitudeMSLmeters+50.0))):
+                and self.initialClimbHeightReached(
+                    altitudeMeanSeaLevelMeters,
+                    self.departureAirportAltitudeMSLmeters,
+                )):
                 print(self.className + ': CAS= {0:.2f} knots >= Initial Climb Stall Speed= {1:.2f} knots'.format(casKnots, initialClimbStallSpeedCasKnots))
                 self.setInitialClimbConfiguration(elapsedTimeSeconds + deltaTimeSeconds)
 
@@ -986,8 +1001,8 @@ class AircraftConfiguration(FlightEnvelope):
                                   alt_units = 'm',
                                   speed_units = 'm/s')
 
-            ESF = self._computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
-                mach, altitudeMeanSeaLevelMeters, "CAS"
+            ESF = self._computeEnergyShareFactorForPressureAltitudeAndSpeedLaw(
+                mach, pressureAltitudeGeopotentialMeters, "CAS"
             )
             ''' compute Altitude change '''
             ROCD  = ( ((thrustNewtons - dragNewtons) * trueAirSpeedMetersSecond) / ( aircraftMassKilograms * gravityCenter ) ) * ESF
@@ -1005,11 +1020,13 @@ class AircraftConfiguration(FlightEnvelope):
                                                   temp='std',
                                                   speed_units = 'm/s',
                                                   alt_units = 'm') * MeterSecond2Knots
-            if ((casKnots >= 250.0) or ((altitudeMeanSeaLevelMeters * Meter2Feet) >= 10000.0)):
+            if ((casKnots >= 250.0) or (
+                    pressureAltitudeGeopotentialMeters * Meter2Feet >= 10000.0)):
                 self.setClimbConfiguration(elapsedTimeSeconds + deltaTimeSeconds)
 
             ''' check if target cruise altitude is reached '''
-            if ( ( altitudeMeanSeaLevelMeters * Meter2Feet ) >= (self.transitionAltitudeFeet - 100.0)):
+            if (pressureAltitudeGeopotentialMeters * Meter2Feet
+                    >= self.transitionAltitudeFeet - 100.0):
                 print(self.className + ': transition altitude= {0:.2f} feet reached - elapsed Time= {1:.2f} seconds'.format(altitudeMeanSeaLevelMeters * Meter2Feet, elapsedTimeSeconds))
                 ''' target cruise altitude reached '''
                 self.setClimbConfiguration(elapsedTimeSeconds + deltaTimeSeconds)
@@ -1026,8 +1043,8 @@ class AircraftConfiguration(FlightEnvelope):
                 print(self.className + ': cruise mach= {0:.2f} reached - alt= {1:.2f} feet'.format(mach, altitudeMeanSeaLevelMeters * Meter2Feet))
                 self.cruiseSpeedReached = True
 
-            ESF = self._computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
-                mach, altitudeMeanSeaLevelMeters,
+            ESF = self._computeEnergyShareFactorForPressureAltitudeAndSpeedLaw(
+                mach, pressureAltitudeGeopotentialMeters,
                 "Mach" if self.cruiseSpeedReached else "CAS",
             )
 
@@ -1073,8 +1090,8 @@ class AircraftConfiguration(FlightEnvelope):
             if mach >= ( self.getTargetCruiseMach() - 0.001):
                 self.cruiseSpeedReached = True
 
-            ESF = self._computeEnergyShareFactorForGeometricAltitudeAndSpeedLaw(
-                mach, altitudeMeanSeaLevelMeters,
+            ESF = self._computeEnergyShareFactorForPressureAltitudeAndSpeedLaw(
+                mach, pressureAltitudeGeopotentialMeters,
                 "Mach" if self.cruiseSpeedReached else "CAS",
             )
 
@@ -1293,7 +1310,7 @@ class AircraftConfiguration(FlightEnvelope):
             thrustNewtons,
             deltaTimeSeconds,
             fuelFlowPhase,
-            altitudeMeanSeaLevelMeters * Meter2Feet,
+            pressureAltitudeGeopotentialMeters * Meter2Feet,
         )
         fuelFlowKilograms = getattr(self, "parameterSet", BadaParameterSet()).scale(
             "fuel_scale", fuelFlowKilograms)
@@ -1319,8 +1336,11 @@ class AircraftConfiguration(FlightEnvelope):
             currentDistanceFlownMeters, distanceStillToFlyMeters,
             aircraftMassKilograms, flightPathAngleDegrees, thrustNewtons,
             dragNewtons, liftNewtons, endOfSimulation, bankAngleDegrees,
-            pressureAltitudeGeopotentialMeters=geometric_to_geopotential(
-                altitudeMeanSeaLevelMeters),
+            pressureAltitudeGeopotentialMeters=(
+                pressureAltitudeGeopotentialMeters
+                + geometric_to_geopotential(altitudeMeanSeaLevelMeters)
+                - geometric_to_geopotential(initialGeometricAltitudeMeters)
+            ),
             gravityMetersPerSquareSecond=liftGravityMetersPerSquareSecond,
             loadFactor=compute_load_factor(
                 liftNewtons, initialMassForDiagnostics,

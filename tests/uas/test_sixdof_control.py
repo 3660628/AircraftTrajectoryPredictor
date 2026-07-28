@@ -75,7 +75,7 @@ def test_swept_collision_does_not_tunnel():
 
 def test_event_priority_at_same_terminal_time():
     chosen = select_event(
-        (SafetyEvent("max_time", 1, 1), SafetyEvent("collision", 1, 1), SafetyEvent("energy", 1, 1))
+        (SafetyEvent("max_time", 1, 1), SafetyEvent("collision", 1, 1), SafetyEvent("low_battery", 1, 1))
     )
     assert chosen.kind == "collision"
 
@@ -88,3 +88,24 @@ def test_wind_only_advances_on_commit():
     assert wind.accepted_index == 0
     wind.commit(0.1)
     assert wind.accepted_index == 1
+
+
+def test_energy_event_is_continuous_and_collision_wins_simultaneous_tie():
+    from Home.UAS.SixDOF.events import EventDetector
+    from Home.UAS.SixDOF.types import SixDOFState
+
+    start = SixDOFState(0, (0, 0, 2), (0, 0, 0), (1, 0, 0, 0), (0, 0, 0), battery_charge_c=2)
+    end = SixDOFState(1, (0, 0, 2), (0, 0, 0), (1, 0, 0, 0), (0, 0, 0), battery_charge_c=0)
+    energy = EventDetector(energy_min_charge_c=1).candidates(start, end)[0]
+    assert energy.kind == "low_battery" and energy.time_s == pytest.approx(0.5)
+    collision = SafetyEvent("collision", 0.5, 0.5)
+    assert select_event((energy, collision)).kind == "collision"
+
+
+def test_initial_empty_energy_event_is_zero_step():
+    from Home.UAS.SixDOF.events import EventDetector
+    from Home.UAS.SixDOF.types import SixDOFState
+
+    state = SixDOFState(0, (0, 0, 2), (0, 0, 0), (1, 0, 0, 0), (0, 0, 0), battery_charge_c=0)
+    event = EventDetector(energy_min_charge_c=0).candidates(state, state)[0]
+    assert event.kind == "energy_depleted" and event.fraction == 0

@@ -63,6 +63,7 @@ Home = [
     "Environment/*.csv",
     "Environment/terrain/data/*.json",
     "Scenarios/schema/*.json",
+    "Research/schema/*.json",
     "UAS/SixDOF/schema/*.json",
     "UAS/SixDOF/data/*.json",
     "UAS/SixDOF/data/*.csv",

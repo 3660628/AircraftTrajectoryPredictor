@@ -1,0 +1,54 @@
+name: Nightly public evidence producer
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+    inputs:
+      source_id:
+        description: "Pinned catalog source ID"
+        required: true
+        default: adsbiq-2026-06-28
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  produce-public-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e ".[dev,parquet]" pandas
+      - name: Acquire and verify catalog source
+        env:
+          SOURCE_ID: ${{ inputs.source_id || 'adsbiq-2026-06-28' }}
+        run: |
+          python scripts/manage_observation_data.py fetch --catalog docs/civil-observation-data-sources.json --state-root "$RUNNER_TEMP/observations" --source "$SOURCE_ID"
+          python scripts/manage_observation_data.py verify --catalog docs/civil-observation-data-sources.json --state-root "$RUNNER_TEMP/observations" --source "$SOURCE_ID"
+      - name: Normalize, replay, and verify evidence
+        env:
+          SOURCE_ID: ${{ inputs.source_id || 'adsbiq-2026-06-28' }}
+        run: |
+          python scripts/manage_observation_data.py normalize --catalog docs/civil-observation-data-sources.json --state-root "$RUNNER_TEMP/observations" --source "$SOURCE_ID" --segment-after-normalize
+          python scripts/build_public_evidence_bundle.py --state-root "$RUNNER_TEMP/observations" --source-id "$SOURCE_ID" --output public-evidence
+      - name: Attest trusted aggregate bundle
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: public-evidence/bundle-manifest.json
+      - name: Upload aggregate evidence only
+        uses: actions/upload-artifact@v4
+        with:
+          name: trusted-public-evidence-${{ github.run_id }}
+          path: public-evidence
+          retention-days: 14
+          if-no-files-found: error

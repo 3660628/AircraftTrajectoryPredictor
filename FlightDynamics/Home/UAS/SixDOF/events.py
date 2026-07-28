@@ -11,12 +11,15 @@ from .collision import swept_collision
 from .frames import quaternion_slerp
 
 EVENT_PRIORITY = {
-    "numerical": 0,
+    "numerical_failure": 0,
     "collision": 1,
-    "energy": 2,
-    "geofence": 3,
-    "mission_complete": 4,
-    "max_time": 5,
+    "battery_limit": 2,
+    "energy": 3,  # legacy internal event name
+    "energy_depleted": 3,
+    "low_battery": 3,
+    "geofence": 4,
+    "mission_complete": 5,
+    "max_time": 6,
 }
 
 
@@ -45,7 +48,7 @@ class EventDetector:
     geofence_min: tuple[float, float, float] | None = None
     geofence_max: tuple[float, float, float] | None = None
     max_time_s: float = math.inf
-    energy_min_charge_c: float = 0.0
+    energy_min_charge_c: float | None = None
     tolerance_s: float = 1e-6
     max_iterations: int = 50
 
@@ -64,7 +67,7 @@ class EventDetector:
             )
         )
         if not finite:
-            events.append(SafetyEvent("numerical", start.time_s, 0.0))
+            events.append(SafetyEvent("numerical_failure", start.time_s, 0.0))
         if self.vehicle_bounds is not None:
             for obstacle in self.obstacles:
                 hit = swept_collision(
@@ -74,11 +77,17 @@ class EventDetector:
                     events.append(
                         SafetyEvent("collision", start.time_s + dt * hit.fraction, hit.fraction)
                     )
-        if start.battery_charge_c > self.energy_min_charge_c >= end.battery_charge_c:
-            fraction = (start.battery_charge_c - self.energy_min_charge_c) / max(
-                start.battery_charge_c - end.battery_charge_c, 1e-15
-            )
-            events.append(SafetyEvent("energy", start.time_s + dt * fraction, fraction))
+        if self.energy_min_charge_c is not None:
+            threshold = self.energy_min_charge_c
+            if start.battery_charge_c <= threshold:
+                kind = "energy_depleted" if start.battery_charge_c <= 0 else "low_battery"
+                events.append(SafetyEvent(kind, start.time_s, 0.0))
+            elif end.battery_charge_c <= threshold:
+                fraction = (start.battery_charge_c - threshold) / max(
+                    start.battery_charge_c - end.battery_charge_c, 1e-15
+                )
+                kind = "energy_depleted" if threshold == 0 else "low_battery"
+                events.append(SafetyEvent(kind, start.time_s + dt * fraction, fraction))
         if self.geofence_min is not None:
             low, high = np.asarray(self.geofence_min), np.asarray(self.geofence_max)
             a, b = np.asarray(start.position_enu_m), np.asarray(end.position_enu_m)

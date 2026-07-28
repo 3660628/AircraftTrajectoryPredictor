@@ -52,32 +52,53 @@ class Sensor:
     config: SensorConfig
     run_seed: int = 0
     _queue: deque = field(default_factory=deque)
+    _random_walk: np.ndarray | None = None
+    _next_sample_index: int = 0
+    _held: SensorSample | None = None
+    _random_walk_steps: int = 0
 
     def checkpoint(self):
-        return tuple(self._queue)
+        return (
+            tuple(self._queue),
+            None if self._random_walk is None else tuple(self._random_walk),
+            self._next_sample_index,
+            self._held,
+            self._random_walk_steps,
+        )
 
     def rollback(self, checkpoint):
-        self._queue = deque(checkpoint)
+        queue, random_walk, self._next_sample_index, self._held, self._random_walk_steps = checkpoint
+        self._queue = deque(queue)
+        self._random_walk = None if random_walk is None else np.asarray(random_walk, float)
 
-    def measure(self, truth, environment, sample_index: int, dt_s: float) -> SensorSample:
+    @property
+    def sample_index(self) -> int:
+        return self._next_sample_index
+
+    @property
+    def held(self) -> SensorSample | None:
+        return self._held
+
+    def sample(self, truth, environment) -> SensorSample:
+        sample_index = self._next_sample_index
         rng = indexed_rng(self.run_seed, self.sensor_id, sample_index)
+        raw = np.asarray(self.truth_value(truth, environment), float)
+        size = raw.size
+        if self._random_walk is None:
+            self._random_walk = np.zeros(size)
+        walk_std = np.asarray(self.config.random_walk_std or (0.0,) * size)
+        self._random_walk = self._random_walk + (
+            indexed_rng(self.run_seed, self.sensor_id + ":rw", sample_index).normal(size=size)
+            * walk_std
+            * np.sqrt(1.0 / self.config.frequency_hz)
+        )
+        self._random_walk_steps += 1
         if rng.random() < self.config.dropout_probability:
             generated = SensorSample(self.sensor_id, sample_index, truth.time_s, None, True)
         else:
-            raw = np.asarray(self.truth_value(truth, environment), float)
-            size = raw.size
             bias = np.asarray(self.config.bias or (0.0,) * size)
             white = np.asarray(self.config.white_noise_std or (0.0,) * size) * rng.normal(size=size)
-            walk_std = np.asarray(self.config.random_walk_std or (0.0,) * size)
-            # Indexed cumulative construction makes each sample independent of call order.
-            walk = np.zeros(size)
-            for index in range(sample_index + 1):
-                walk += (
-                    indexed_rng(self.run_seed, self.sensor_id + ":rw", index).normal(size=size)
-                    * walk_std
-                    * np.sqrt(dt_s)
-                )
-            value = raw + bias + white + walk
+            value = raw + bias + white + self._random_walk
             if self.config.minimum:
                 value = np.maximum(value, self.config.minimum)
             if self.config.maximum:
@@ -85,10 +106,23 @@ class Sensor:
             generated = SensorSample(
                 self.sensor_id, sample_index, truth.time_s, tuple(value), False
             )
+        self._next_sample_index += 1
         self._queue.append(generated)
         if len(self._queue) <= self.config.delay_samples:
-            return SensorSample(self.sensor_id, sample_index, truth.time_s, None, True)
-        return self._queue.popleft()
+            self._held = SensorSample(self.sensor_id, sample_index, truth.time_s, None, True)
+        else:
+            self._held = self._queue.popleft()
+        return self._held
+
+    def measure(self, truth, environment, sample_index: int, dt_s: float) -> SensorSample:
+        if sample_index < self._next_sample_index:
+            raise ValueError("sample_index cannot precede the next nominal sensor sample")
+        if not np.isclose(dt_s, 1.0 / self.config.frequency_hz):
+            raise ValueError("dt_s must equal the sensor sample period")
+        result = None
+        while self._next_sample_index <= sample_index:
+            result = self.sample(truth, environment)
+        return result
 
     def truth_value(self, truth, environment):
         raise NotImplementedError
@@ -138,11 +172,22 @@ class SensorSuite:
         for sensor, state in zip(self.sensors, checkpoint, strict=True):
             sensor.rollback(state)
 
-    def sample(self, truth, environment, sample_indices, base_hz):
+    def validate_base_hz(self, base_hz: int) -> None:
+        if base_hz <= 0:
+            raise ValueError("base_hz must be positive")
+        for sensor in self.sensors:
+            if base_hz % sensor.config.frequency_hz:
+                raise ValueError(
+                    f"{sensor.sensor_id} frequency_hz must divide base_hz"
+                )
+
+    def sample(self, truth, environment, tick: int, base_hz: int):
+        self.validate_base_hz(base_hz)
         output = {}
         for sensor in self.sensors:
-            index = sample_indices.get(sensor.sensor_id, 0)
-            output[sensor.sensor_id] = sensor.measure(
-                truth, environment, index, 1 / sensor.config.frequency_hz
-            )
+            period_ticks = base_hz // sensor.config.frequency_hz
+            if tick % period_ticks == 0 or sensor.held is None:
+                output[sensor.sensor_id] = sensor.sample(truth, environment)
+            else:
+                output[sensor.sensor_id] = sensor.held
         return output

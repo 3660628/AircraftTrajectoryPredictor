@@ -2,6 +2,7 @@
 
 from .atomic import Event, StepDiagnostics, StepInput, StepProposal, Termination
 from .batch import BatchItem, BatchRunner
+from .cancellation import CancellationToken, SimulationCancelled
 from .exporters import (
     DEFAULT_EXPORTERS,
     ExporterRegistry,
@@ -29,6 +30,7 @@ __all__ = [
     "Event",
     "AtmosphereConfig",
     "BatchRunner",
+    "CancellationToken",
     "DEFAULT_EXPORTERS",
     "ExportArtifact",
     "ExportContext",
@@ -40,6 +42,7 @@ __all__ = [
     "legacy_provider_bundle",
     "Run",
     "Runner",
+    "SimulationCancelled",
     "SimulationRequest",
     "StepDiagnostics",
     "StepInput",

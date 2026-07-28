@@ -4,8 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .events import EventDetector, interpolate_terminal, select_event
+import numpy as np
+
+from Home.Simulation.cancellation import CancellationToken
+
+from .energy import ContinuousEnergyLimitError
+from .events import EventDetector, SafetyEvent, interpolate_terminal, select_event
 from .integrators import rk4_step
+from .retention import FullStateSink, RetentionPolicy
 from .scheduler import MultiRateScheduler
 
 
@@ -27,6 +33,11 @@ class SixDOFOutcome:
     full_state_samples: tuple[FullStateSample, ...]
     termination_reason: str
     completed: bool
+    distance_m: float = 0.0
+    energy_used_j: float = 0.0
+    tick_count: int = 0
+    output_count: int = 0
+    output_samples: tuple[FullStateSample, ...] = ()
 
 
 @dataclass(slots=True)
@@ -42,12 +53,17 @@ class SixDOFSimulation:
     events: EventDetector
     scheduler: MultiRateScheduler
     truth_in_loop: bool = False
+    retention_policy: RetentionPolicy = RetentionPolicy.OUTPUT
+    full_state_sink: FullStateSink | None = None
 
-    def run(self, initial_state, max_ticks=None):
+    def run(self, initial_state, max_ticks=None, cancellation_token: CancellationToken | None = None):
         state = initial_state
         states = [state]
         output = []
-        sensor_indices = {sensor.sensor_id: 0 for sensor in self.sensors.sensors}
+        retained = []
+        distance_m = 0.0
+        energy_used_j = 0.0
+        output_count = 0
         estimate = (
             self.estimator.update({}, 0.0, truth=state)
             if self.truth_in_loop
@@ -56,27 +72,39 @@ class SixDOFSimulation:
         guidance = self.mission.guidance_target(estimate.position_enu_m)
         command = self.controller.update(estimate, guidance, self.scheduler.dt_s)
         max_ticks = max_ticks or int(self.events.max_time_s * self.scheduler.rates.base_hz) + 1
-        termination = "max_time"
+        initial_event = select_event(self.events.candidates(state, state))
+        if initial_event:
+            return SixDOFOutcome(tuple(states), tuple(output), initial_event.kind, False)
+        try:
+            return self._run_loop(
+                state, states, output, retained, estimate, guidance, command, max_ticks,
+                distance_m, energy_used_j, output_count, cancellation_token,
+            )
+        except BaseException:
+            if self.full_state_sink is not None:
+                self.full_state_sink.abort()
+            raise
+
+    def _run_loop(
+        self, state, states, output, retained, estimate, guidance, command, max_ticks,
+        distance_m, energy_used_j, output_count, cancellation_token,
+    ):
+        termination = "max_duration"
         for _ in range(max_ticks):
+            if cancellation_token is not None:
+                cancellation_token.raise_if_cancelled()
             scheduler_cp = self.scheduler.checkpoint()
             sensor_cp = self.sensors.checkpoint()
             estimator_cp = self.estimator.checkpoint()
             mission_cp = self.mission.checkpoint()
             controller_cp = self.controller.checkpoint()
             wind_cp = self.wind.checkpoint()
-            index_cp = dict(sensor_indices)
             snapshot = self.environment.snapshot(
                 state.position_enu_m, state.time_s, self.wind.sample()
             )
-            sensor_data = self.scheduler.sample(
-                "sensors",
-                lambda: self.sensors.sample(
-                    state, snapshot, sensor_indices, self.scheduler.rates.base_hz
-                ),
+            sensor_data = self.sensors.sample(
+                state, snapshot, self.scheduler.tick, self.scheduler.rates.base_hz
             )
-            if self.scheduler.due("sensors"):
-                for sensor in self.sensors.sensors:
-                    sensor_indices[sensor.sensor_id] += 1
             estimate = self.scheduler.sample(
                 "estimator",
                 lambda: self.estimator.update(
@@ -110,6 +138,16 @@ class SixDOFSimulation:
                 candidates = self.events.candidates(
                     state, proposed, mission_complete=self.mission.complete
                 )
+            except ContinuousEnergyLimitError as exc:
+                proposed = state
+                candidates = (
+                    SafetyEvent(
+                        "battery_limit",
+                        state.time_s,
+                        0.0,
+                        details=(("reason", exc.result.reason),),
+                    ),
+                )
             except Exception:
                 self.scheduler.rollback(scheduler_cp)
                 self.sensors.rollback(sensor_cp)
@@ -117,33 +155,57 @@ class SixDOFSimulation:
                 self.mission.rollback(mission_cp)
                 self.controller.rollback(controller_cp)
                 self.wind.rollback(wind_cp)
-                sensor_indices = index_cp
                 raise
             event = select_event(candidates)
             accepted = interpolate_terminal(state, proposed, event) if event else proposed
             # Atomic commit: all stateful processes advance only after proposal acceptance.
+            previous = state
             state = accepted
-            self.wind.commit(accepted.time_s - states[-1].time_s)
+            dt_s = accepted.time_s - previous.time_s
+            self.wind.commit(dt_s)
             self.scheduler.advance()
-            states.append(state)
+            distance_m += float(
+                np.linalg.norm(np.asarray(state.position_enu_m) - previous.position_enu_m)
+            )
+            diagnostics = getattr(self.system, "last_diagnostics", None)
+            power_w = getattr(diagnostics, "battery_terminal_power_w", 0.0) or 0.0
+            energy_used_j += max(0.0, float(power_w)) * dt_s
+            sample = None
             if self.scheduler.due("output") or event:
-                output.append(
-                    FullStateSample(
+                sample = FullStateSample(
                         self.scheduler.tick,
                         state,
                         estimate,
                         guidance,
                         command,
                         tuple(sensor_data.items()),
-                        getattr(self.system, "last_diagnostics", None),
-                        event,
-                    )
+                    diagnostics,
+                    event,
                 )
+                output.append(sample)
+                output_count += 1
+            full_sample = sample or FullStateSample(
+                self.scheduler.tick, state, estimate, guidance, command,
+                tuple(sensor_data.items()), diagnostics, event,
+            )
+            if self.full_state_sink is not None:
+                self.full_state_sink.write(full_sample)
+            if self.retention_policy is RetentionPolicy.FULL:
+                retained.append(full_sample)
+            if self.retention_policy is RetentionPolicy.FULL or event:
+                states.append(state)
+            elif len(states) == 1:
+                states.append(state)
+            else:
+                states[-1] = state
             if event:
-                termination = event.kind
+                termination = "max_duration" if event.kind == "max_time" else event.kind
                 break
+        if self.full_state_sink is not None:
+            self.full_state_sink.close()
         return SixDOFOutcome(
-            tuple(states), tuple(output), termination, termination == "mission_complete"
+            tuple(states), tuple(retained), termination, termination == "mission_complete",
+            distance_m, energy_used_j, self.scheduler.tick, output_count, tuple(output),
         )
 
     def _trim(self, command, gust_enu_mps=(0, 0, 0)):

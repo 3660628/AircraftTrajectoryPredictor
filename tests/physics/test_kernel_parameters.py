@@ -17,28 +17,28 @@ def _synthetic_opf(tmp_path, *, engine="Jet", duplicate=False, nan_mass=False):
     if duplicate:
         phases[-1] = "AP"
     lines = [
-        f"CD X 2 X {engine} M",
-        f"CD {'nan' if nan_mass else '60'} 40 80 20",
-        "CD 300 .82 39000",
-        "CD X 122.6",
+        f"CD X 2 X {engine} M /",
+        f"CD {'nan' if nan_mass else '60'} 40 80 20 0.14 /",
+        "CD 300 .82 39000 35000 -60 /",
+        "CD 5 122.6 1.5 1.0 0 /",
     ]
     polars = [(0.020, 0.040), (0.030, 0.050), (0.040, 0.060), (0.050, 0.070), (0.060, 0.080)]
     lines.extend(
-        f"CD {i} {phase} NAME {100 + i} {cd0} {cd2} 0"
+        f"CD {i} {phase} NAME {100 + i} {cd0} {cd2} 0 /"
         for i, (phase, (cd0, cd2)) in enumerate(zip(phases, polars), 1)
     )
-    lines.extend(["CD 0", "CD 0", "CD 0", "CD 2 DOWN .025 0 0", "CD 0", "CD 0"])
+    lines.extend(["CD 0 /", "CD 0 /", "CD 0 /", "CD 2 DOWN .025 0 0 /", "CD 0 /", "CD 0 /"])
     lines.extend([
-        "CD 120000 40000 1e-9 6.5 .004",
-        "CD .08 .12 8000 .20 .30",
-        "CD 280 .79 0 0 0",
-        "CD .7 500",
-        "CD 12 30000",
-        "CD 1.1 0",
-        "CD 2200 1400 34 38 0",
+        "CD 120000 40000 1e-9 6.5 .004 /",
+        "CD .08 .12 8000 .20 .30 /",
+        "CD 280 .79 0 0 0 /",
+        "CD .7 500 /",
+        "CD 12 30000 /",
+        "CD 1.1 0 0 0 0 /",
+        "CD 2200 1400 34 38 0 /",
     ])
     path = tmp_path / "SYNTH_.OPF"
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines + ["FI /"]) + "\n", encoding="ascii")
     return path
 
 
@@ -128,17 +128,17 @@ def test_aircraft_performance_factory_uses_only_explicit_snapshot_after_file_rep
     assert parameters.source_logical_id == path.name
 
 
-def test_aircraft_performance_factory_requires_bytes_snapshot(tmp_path):
+def test_aircraft_performance_factory_reuses_validated_snapshot(tmp_path):
     performance = AircraftPerformance(str(_synthetic_opf(tmp_path)))
+    parameters = BadaKernelParameters.from_aircraft_performance(performance)
 
-    with pytest.raises(TypeError, match="source_bytes"):
-        BadaKernelParameters.from_aircraft_performance(performance)
+    assert parameters.file_sha256 == performance.snapshot.sha256
     with pytest.raises(TypeError, match="source_bytes must be bytes"):
         BadaKernelParameters.from_aircraft_performance(performance, source_bytes="not bytes")
 
 
 def test_factory_requires_ascii_opf_snapshot(tmp_path):
     path = tmp_path / "NONASCII.OPF"
-    path.write_bytes(b"CD X 2 X Jet M\n\xff")
-    with pytest.raises(UnicodeDecodeError):
+    path.write_bytes(b"CD X 2 X Jet M /\n\xff")
+    with pytest.raises(ValueError, match="strict ASCII"):
         BadaKernelParameters.from_opf_path(path)

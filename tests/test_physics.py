@@ -24,35 +24,14 @@ from Home.BadaAircraftPerformance.CorrectedBadaPhysicsKernelFile import (
 )
 from Home.Environment.AtmosphereModel import geopotential_to_geometric
 
+from tests.support.synthetic_opf import write_synthetic_opf
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
+
 def _synthetic_opf(tmp_path: Path) -> Path:
-    """Create a project-owned parser fixture; no EUROCONTROL data is embedded."""
-    lines = [
-        "CD TEST 2 engines Jet M /",
-        "CD 64.0 39.0 77.0 20.0 /",
-        "CD 350.0 0.82 39000.0 /",
-        "CD 1 122.6 /",
-        "CD 1 CR Clean 139.0 0.0259 0.0258 /",
-        "CD 2 IC 1 113.0 0.0284 0.0376 /",
-        "CD 3 TO 1+F 104.0 0.0445 0.0328 /",
-        "CD 4 AP 2 107.0 0.0456 0.0358 /",
-        "CD 5 LD FULL 101.0 0.0838 0.0367 /",
-        "CD 0 /", "CD 0 /", "CD 0 /",
-        "CD 2 DOWN 0.0235 0.0 0.0 /",
-        "CD 0 /", "CD 0 /",
-        "CD 1.0 2.0 3.0 4.0 5.0 6.0 /",
-        "CD 0.10 0.20 0.30 0.13981 0.34750 0.60 /",
-        "CD 0 /",
-        "CD 0.63330 859.03 /",
-        "CD 9.1340 79668.0 /",
-        "CD 0.95423 0.0 /",
-        "CD 2362.0 1555.0 44.84 54.08 0.0 /",
-    ]
-    path = tmp_path / "SYNTHETIC.OPF"
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return path
+    return write_synthetic_opf(tmp_path / "SYNTHETIC.OPF")
 
 
 def test_fortran_float_accepts_missing_exponent_marker():
@@ -109,11 +88,11 @@ def test_synthetic_opf_parsing_and_configuration_values_are_not_reversed(tmp_pat
 def test_aircraft_performance_instances_do_not_share_parsed_lines(tmp_path):
     first = AircraftPerformance(str(_synthetic_opf(tmp_path)))
     minimal_opf = tmp_path / "minimal.OPF"
-    minimal_opf.write_text("CD TEST 1 engines Jet L /\n")
-    second = AircraftPerformance(str(minimal_opf))
+    minimal_opf.write_text("CD TEST 1 engines Jet L /\nFI /\n", encoding="ascii")
 
     assert len(first.dataLines) == 22
-    assert second.dataLines == {0: "CD TEST 1 engines Jet L /"}
+    with pytest.raises(ValueError, match="exactly 22 CD records"):
+        AircraftPerformance(str(minimal_opf))
 
 
 @pytest.mark.parametrize(

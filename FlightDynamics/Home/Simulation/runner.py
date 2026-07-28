@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.metadata
 import platform
 import re
+import shutil
+import subprocess
 import sys
 import uuid
 from dataclasses import replace
@@ -12,14 +14,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from Home import __version__, __version_source__
 from Home.Data import data_selection_to_dict
 from Home.Guidance.SimulationResultFile import SimulationResult
 from Home.Research import Artifact, DataFingerprint, RunManifest, SimulationContext
-from Home.security import ensure_private_directory, make_private_file, user_state_directory
+from Home.security import (
+    create_private_directory,
+    ensure_private_directory,
+    make_private_file,
+    user_state_directory,
+)
 from Home.UAS.Platforms.model import RunProvenance
 
+from .cancellation import CancellationToken, SimulationCancelled
 from .exporters import DEFAULT_EXPORTERS, ExporterRegistry
 from .models import ExportContext, SimulationRequest, SimulationRun, utc_now
+from .physics import PhysicsConfig
 
 ComputeFunction = Callable[[SimulationRequest], SimulationResult]
 
@@ -36,16 +46,26 @@ class SimulationRunner:
         self.compute = compute or self._compute
         self.compute_provider = "injected" if compute is not None else "production"
 
-    def run(self, request: SimulationRequest, *, attempt: int = 1) -> SimulationRun:
-        default_physics = type(request.physics)()
-        if request.physics.mode == "legacy" and request.physics != default_physics:
+    def run(
+        self,
+        request: SimulationRequest,
+        *,
+        attempt: int = 1,
+        cancellation_token: CancellationToken | None = None,
+    ) -> SimulationRun:
+        default_physics = PhysicsConfig()
+        if (
+            request.physics is not None
+            and request.physics.mode == "legacy"
+            and request.physics != default_physics
+        ):
             raise ValueError("physics tuning parameters require the corrected kernel")
         run_id = _run_id(request.run_id)
-        requested_root = Path(request.output_root).expanduser().resolve()
-        default_root = (user_state_directory() / "runs").resolve()
+        requested_root = Path(request.output_root).expanduser()
+        default_root = user_state_directory() / "runs"
         root = ensure_private_directory(requested_root, explicit=requested_root != default_root)
         run_directory = root / run_id
-        run_directory.mkdir(mode=0o700, exist_ok=False)
+        create_private_directory(run_directory)
         if request.data_bundle is not None:
             request.data_bundle.validate()
         request = replace(
@@ -59,10 +79,20 @@ class SimulationRunner:
         if self.repository is not None:
             self.repository.start(running, attempt)
         try:
+            if cancellation_token is not None:
+                cancellation_token.raise_if_cancelled()
             provenance = _run_provenance(request)
-            result = self.compute(request)
+            result = (
+                self._compute(request, cancellation_token=cancellation_token)
+                if self.compute_provider == "production"
+                else self.compute(request)
+            )
+            if cancellation_token is not None:
+                cancellation_token.raise_if_cancelled()
             completed = bool(getattr(result, "completed", False))
-            context = ExportContext(run_id, run_directory, request, result, provenance)
+            context = ExportContext(
+                run_id, run_directory, request, result, provenance, cancellation_token
+            )
             artifacts = self.exporters.export(request.exporters, context) if completed else ()
             for artifact in artifacts:
                 make_private_file(artifact.path)
@@ -80,6 +110,9 @@ class SimulationRunner:
                 tuple(getattr(result, "warnings", ())),
                 provenance=provenance,
             )
+        except SimulationCancelled:
+            shutil.rmtree(run_directory, ignore_errors=True)
+            raise
         except Exception as exception:
             run = SimulationRun(
                 run_id,
@@ -99,11 +132,15 @@ class SimulationRunner:
             self.repository.finish(run)
         return run
 
-    def _compute(self, request: SimulationRequest) -> SimulationResult:
+    def _compute(
+        self,
+        request: SimulationRequest,
+        cancellation_token: CancellationToken | None = None,
+    ) -> SimulationResult:
         if request.vehicle_family == "uas":
             from .uas import compute_uas
 
-            return compute_uas(request)
+            return compute_uas(request, cancellation_token=cancellation_token)
 
         from Home.Guidance.FlightPathFile import FlightPath
 
@@ -147,6 +184,7 @@ class SimulationRunner:
             windField=wind_field,
             physics_config=request.physics,
             provider_bundle=providers,
+            cancellation_token=cancellation_token,
         )
         return flight_path.computeFlight(deltaTimeSeconds=request.time_step_seconds)
 
@@ -182,15 +220,20 @@ class SimulationRunner:
             )
             for item in run.artifacts
         )
-        dependencies = {
+        runtime_dependencies = {
             "python": platform.python_version(),
             "implementation": sys.implementation.name,
         }
-        for distribution in ("aircraft-trajectory-predictor", "numpy", "fastapi", "pydantic"):
+        for distribution in ("numpy", "fastapi", "pydantic"):
             try:
-                dependencies[distribution] = importlib.metadata.version(distribution)
+                runtime_dependencies[distribution] = importlib.metadata.version(distribution)
             except importlib.metadata.PackageNotFoundError:
-                pass
+                runtime_dependencies[distribution] = "unknown"
+        dependencies = {
+            "build": {"project": __version__},
+            "runtime": runtime_dependencies,
+        }
+        code = _code_identity()
         bundle = request.data_bundle
         descriptors = (
             tuple(
@@ -204,7 +247,25 @@ class SimulationRunner:
                     "role": item.descriptor.role.value,
                     "format": item.descriptor.format,
                     "schema": item.descriptor.schema,
+                    "claimed_version": item.descriptor.key.version,
+                    "reported_version": item.descriptor.quality.get("reported_version", "unknown"),
+                    "verified_version": item.descriptor.quality.get("verified_version", "unknown"),
                     "source_revision": item.descriptor.source_revision,
+                    "evidence_completeness": (
+                        "complete"
+                        if item.descriptor.quality.get("reported_version")
+                        and item.descriptor.quality.get("verified_version")
+                        else "partial"
+                    ),
+                    "authority": item.descriptor.role.value,
+                    "file_digests": {
+                        "content": item.descriptor.content_digest,
+                        **({"records": item.records_digest} if item.records_digest else {}),
+                    },
+                    "parser_version": next(
+                        binding.parser_version for binding in bundle.bindings
+                        if binding.key == item.descriptor.key
+                    ),
                     "content_digest": item.descriptor.content_digest,
                     "file_count": item.descriptor.file_count,
                     "size_bytes": item.descriptor.size_bytes,
@@ -227,7 +288,9 @@ class SimulationRunner:
             ),
             dataFingerprints=tuple(fingerprints),
             artifacts=artifacts,
+            code=code,
             dependencies=dependencies,
+            environment=_environment_manifest(request),
             dataSelection=data_selection_to_dict(bundle.resolved.selection) if bundle else None,
             dataDescriptors=descriptors,
             dataBundleDigest=bundle.digest if bundle else None,
@@ -287,6 +350,22 @@ def _context_for(request: SimulationRequest, default_start: datetime) -> Simulat
 
 def _numerical_settings(request: SimulationRequest) -> dict:
     settings = {"timeStepSeconds": request.time_step_seconds}
+    if request.uas is not None and request.uas.dynamics == "six_dof_v1":
+        from Home.UAS.SixDOF.scheduler import RateConfig
+
+        effective = request.uas_integration_step_seconds
+        rates = RateConfig.from_time_contract(effective, output_hz=request.uas_output_hz)
+        settings["sixDofTimeContract"] = {
+            "requestedIntegrationStepSeconds": (
+                request.uas.integration_step_seconds
+                if request.uas.integration_step_seconds is not None
+                else request.time_step_seconds
+            ),
+            "effectiveIntegrationStepSeconds": effective,
+            "outputHz": request.uas_output_hz,
+            "baseHz": rates.base_hz,
+            "maxTicks": round(request.uas.max_duration_s * rates.base_hz),
+        }
     if request.vehicle_family == "commercial":
         settings["physics"] = request.physics.to_dict()
     return settings
@@ -324,19 +403,56 @@ def _uas_manifest(request: SimulationRequest) -> dict | None:
 
 def _environment_manifest(request: SimulationRequest) -> dict:
     if request.uas is not None:
+        anchor = request.uas.anchor
         return {
+            "anchor": {
+                "latitude_degrees": anchor.latitude_deg,
+                "longitude_degrees": anchor.longitude_deg,
+                "orthometric_height_m": anchor.orthometric_height_m,
+                "geoid_offset_m": anchor.geoid_offset_m,
+            },
+            "crs": anchor.horizontal_datum,
+            "verticalDatum": anchor.vertical_datum,
             "frame": "local-ENU",
-            "units": "SI",
+            "units": {"position": "m", "speed": "m/s", "mass": "kg", "time": "s"},
             "windEastMps": request.uas.wind_east_mps,
             "windNorthMps": request.uas.wind_north_mps,
             "terrainElevationM": request.uas.terrain_elevation_m,
         }
     return {
-        "datum": "WGS84",
+        "anchor": None,
+        "crs": "EPSG:4326",
+        "verticalDatum": "unknown",
+        "units": {"position": "m", "speed": "m/s", "mass": "kg", "time": "s"},
         "weatherPathConfigured": request.weather_path is not None,
         "boundaryPolicy": request.weather_boundary_policy,
         "missingDataPolicy": request.weather_missing_data_policy,
     }
+
+
+def _code_identity() -> dict[str, str | bool]:
+    identity: dict[str, str | bool] = {
+        "projectVersion": __version__,
+        "versionSource": __version_source__,
+        "commit": "unknown",
+        "dirty": "unknown",
+        "sourceIdentity": "unknown",
+    }
+    root = Path(__file__).resolve().parents[3]
+    try:
+        commit = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True,
+            text=True, timeout=2,
+        ).stdout.strip()
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=normal"], cwd=root,
+            check=True, capture_output=True, text=True, timeout=2,
+        ).stdout
+    except (FileNotFoundError, subprocess.SubprocessError):
+        return identity
+    if re.fullmatch(r"[0-9a-f]{40}", commit):
+        identity.update(commit=commit, dirty=bool(status), sourceIdentity=f"git:{commit}")
+    return identity
 
 
 def _run_provenance(request: SimulationRequest) -> RunProvenance | None:
@@ -370,7 +486,9 @@ def _run_provenance(request: SimulationRequest) -> RunProvenance | None:
         data_bundle_digest=request.data_bundle.digest if request.data_bundle else None,
         controller_rates_hz=rates,
         numerical_settings={
-            "time_step_seconds": request.time_step_seconds,
+            "requested_time_step_seconds": request.time_step_seconds,
+            "integration_step_seconds": request.uas_integration_step_seconds,
+            "output_hz": request.uas_output_hz,
             "seed": request.seed,
             "truth_in_loop": request.uas.truth_in_loop,
         },

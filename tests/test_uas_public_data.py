@@ -52,6 +52,12 @@ def source(content=b"abc", path="a.txt"):
         "download": True,
         "limits": {"maxFiles": 4, "maxFileBytes": 1024, "maxTotalBytes": 2048},
         "notes": "test",
+        "allowedHosts": ["api.github.com", "github.com", "raw.githubusercontent.com"],
+        "provenance": {
+            "publisher": "acme",
+            "retrievedAt": "2026-07-29T00:00:00Z",
+            "immutableReference": "a" * 40,
+        },
     }
 
 
@@ -88,7 +94,11 @@ def transport_for(s, content=b"abc"):
             body = json.dumps(
                 {"encoding": "base64", "content": base64.b64encode(content).decode()}
             ).encode()
-        return data.Response(body, {"ETag": "etag", "Last-Modified": "date"})
+        return data.Response(
+            body,
+            {"ETag": "etag", "Last-Modified": "date"},
+            url,
+        )
 
     return transport
 
@@ -128,7 +138,7 @@ def test_mock_transport_rejects_symlink_and_size_drift(tmp_path):
 
     def symlink(url, headers, limit):
         if "/trees/" in url:
-            return data.Response(json.dumps(tree).encode(), {})
+            return data.Response(json.dumps(tree).encode(), {}, url)
         return base_transport(url, headers, limit)
 
     with pytest.raises(data.AcquisitionError, match="non-blob"):
@@ -136,6 +146,15 @@ def test_mock_transport_rejects_symlink_and_size_drift(tmp_path):
     s = source(b"abcd")
     with pytest.raises(data.AcquisitionError, match="metadata drift"):
         data.fetch_source(s, tmp_path, transport_for(s, b"abc"))
+
+
+def test_direct_acquisition_rejects_missing_security_fields_as_typed_error(tmp_path):
+    invalid = source()
+    invalid.pop("allowedHosts")
+    with pytest.raises(data.AcquisitionError, match="strict schema|allowlist"):
+        data.fetch_source(invalid, tmp_path, transport_for(invalid))
+    with pytest.raises(data.AcquisitionError, match="strict schema|allowlist"):
+        data.verify_source(invalid, tmp_path / "missing")
 
 
 def test_archive_traversal_and_bomb_rejected():

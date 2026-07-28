@@ -29,6 +29,7 @@ class AcquisitionError(ValueError):
 class Response:
     body: bytes
     headers: Mapping[str, str]
+    url: str | None = None
 
 
 Transport = Callable[[str, Mapping[str, str], int], Response]
@@ -94,6 +95,8 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
         "download",
         "limits",
         "notes",
+        "allowedHosts",
+        "provenance",
     }
     descriptor_keys = {
         "dataType",
@@ -117,6 +120,7 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
     release_item_keys = {"path", "assetId", "releaseId", "tag", "sha256", "size", "mediaType"}
     archive_keys = {"format", "members", "totalUncompressedSize"}
     archive_member_keys = {"path", "size", "sha256"}
+    provenance_keys = {"publisher", "retrievedAt", "immutableReference"}
     seen = set()
     for source in sources:
         allowed_source_shapes = (
@@ -166,6 +170,22 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
             raise AcquisitionError(f"{sid}: credential-free immutable HTTPS required")
         if source["kind"] in {"github", "github-release"} and parsed.netloc.lower() != "github.com":
             raise AcquisitionError(f"{sid}: github.com required")
+        hosts = source["allowedHosts"]
+        if (
+            not isinstance(hosts, list)
+            or not hosts
+            or any(not isinstance(host, str) or host != host.lower() or not host for host in hosts)
+            or len(hosts) != len(set(hosts))
+            or parsed.hostname not in hosts
+        ):
+            raise AcquisitionError(f"{sid}: invalid HTTPS host allowlist")
+        provenance = source["provenance"]
+        if (
+            not isinstance(provenance, dict)
+            or set(provenance) != provenance_keys
+            or any(not isinstance(provenance[key], str) or not provenance[key] for key in provenance_keys)
+        ):
+            raise AcquisitionError(f"{sid}: invalid provenance")
         license_ = source["license"]
         if not isinstance(license_, dict) or set(license_) != license_keys:
             raise AcquisitionError(f"{sid}: invalid license")
@@ -221,6 +241,8 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
             paths.add(path)
             if not isinstance(item["size"], int) or item["size"] < 0:
                 raise AcquisitionError(f"{sid}: invalid size")
+            if not isinstance(item["mediaType"], str) or "/" not in item["mediaType"]:
+                raise AcquisitionError(f"{sid}: invalid mediaType")
             sha = item["sha256"]
             if (
                 not isinstance(sha, str)
@@ -259,6 +281,24 @@ def validate_catalog(value: dict[str, object]) -> dict[str, object]:
     return value
 
 
+def validate_source(source: object) -> dict[str, object]:
+    """Validate one source before any direct acquisition API reads its fields."""
+    if not isinstance(source, dict):
+        raise AcquisitionError("source must be an object")
+    limits = source.get("limits")
+    if not isinstance(limits, dict):
+        raise AcquisitionError("source limits are required")
+    validated = validate_catalog(
+        {
+            "schemaVersion": "1.0.0",
+            "catalogId": "direct-source-validation",
+            "defaults": dict(limits),
+            "sources": [source],
+        }
+    )
+    return validated["sources"][0]
+
+
 def load_catalog(path: Path):
     return validate_catalog(strict_json(path))
 
@@ -266,6 +306,17 @@ def load_catalog(path: Path):
 def redact_url(url: str) -> str:
     p = urllib.parse.urlsplit(url)
     return urllib.parse.urlunsplit((p.scheme, p.hostname or "", p.path, "", ""))
+
+
+def _validate_https_url(url: str, allowed_hosts: Iterable[str]) -> None:
+    parsed = urllib.parse.urlsplit(url)
+    if (
+        parsed.scheme != "https"
+        or parsed.username
+        or parsed.password
+        or parsed.hostname not in set(allowed_hosts)
+    ):
+        raise AcquisitionError(f"HTTPS redirect host is not allowlisted: {redact_url(url)}")
 
 
 def default_transport(url: str, headers: Mapping[str, str], limit: int) -> Response:
@@ -279,7 +330,7 @@ def default_transport(url: str, headers: Mapping[str, str], limit: int) -> Respo
             body = r.read(limit + 1)
             if len(body) > limit:
                 raise AcquisitionError("response exceeds size limit")
-            return Response(body, dict(r.headers.items()))
+            return Response(body, dict(r.headers.items()), r.geturl())
     except (OSError, urllib.error.HTTPError, ValueError) as exc:
         if isinstance(exc, AcquisitionError):
             raise
@@ -306,14 +357,14 @@ def _github_parts(source):
     return parts[0], parts[1].removesuffix(".git")
 
 
-def _json(url, transport, limit):
+def _json(source, url, transport, limit):
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "AircraftTrajectoryPredictor-uas-data",
     }
     if token := os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {token}"
-    response = transport(url, headers, limit)
+    response = _request(source, url, headers, limit, transport)
     try:
         return json.loads(response.body), response.headers
     except json.JSONDecodeError as exc:
@@ -346,6 +397,7 @@ def check_archive(content: bytes, path: str, max_files: int, max_total: int) -> 
 
 def extract_declared_zip(source, archive_path: Path, destination: Path) -> dict[str, object]:
     """Safely extract an exactly declared ZIP into a private content-addressed directory."""
+    source = validate_source(source)
     declaration = source.get("archive")
     if not isinstance(declaration, dict) or declaration.get("format") != "zip":
         raise AcquisitionError(f"{source.get('id')}: ZIP declaration required")
@@ -449,7 +501,17 @@ def safe_target(root: Path, relative: str) -> Path:
     return target
 
 
+def _request(source, url: str, headers: Mapping[str, str], limit: int, transport: Transport) -> Response:
+    _validate_https_url(url, source["allowedHosts"])
+    response = transport(url, headers, limit)
+    _validate_https_url(response.url or url, source["allowedHosts"])
+    if len(response.body) > limit:
+        raise AcquisitionError("response exceeds size limit")
+    return response
+
+
 def fetch_source(source, raw_root: Path, transport: Transport = default_transport):
+    source = validate_source(source)
     if not source["download"]:
         raise AcquisitionError(f"source {source['id']} is metadata-only")
     digest = tree_digest(source["include"])
@@ -467,6 +529,7 @@ def fetch_source(source, raw_root: Path, transport: Transport = default_transpor
         if source["kind"] == "github":
             owner, repo = _github_parts(source)
             commit, _ = _json(
+                source,
                 f"https://api.github.com/repos/{owner}/{repo}/git/commits/{source['revision']}",
                 transport,
                 1024 * 1024,
@@ -479,6 +542,7 @@ def fetch_source(source, raw_root: Path, transport: Transport = default_transpor
             ):
                 raise AcquisitionError("GitHub commit/tree digest drift")
             value, _ = _json(
+                source,
                 f"https://api.github.com/repos/{owner}/{repo}/git/trees/{source['tree']}?recursive=1",
                 transport,
                 8 * 1024 * 1024,
@@ -506,14 +570,17 @@ def fetch_source(source, raw_root: Path, transport: Transport = default_transpor
                 if meta.get("sha") != item["gitBlob"] or meta.get("size") != item["size"]:
                     raise AcquisitionError(f"GitHub metadata drift: {path}")
                 if len(source["include"]) > 50:
-                    response = transport(
+                    response = _request(
+                        source,
                         f"https://raw.githubusercontent.com/{owner}/{repo}/{source['revision']}/{urllib.parse.quote(path)}",
                         {"User-Agent": "AircraftTrajectoryPredictor-observation-data"},
                         int(item["size"]),
+                        transport,
                     )
                     content, headers = response.body, response.headers
                 else:
                     value, headers = _json(
+                        source,
                         f"https://api.github.com/repos/{owner}/{repo}/git/blobs/{item['gitBlob']}",
                         transport,
                         int(item["size"]) * 2 + 4096,
@@ -530,6 +597,7 @@ def fetch_source(source, raw_root: Path, transport: Transport = default_transpor
                         raise AcquisitionError(f"invalid base64: {path}") from exc
             elif source["kind"] == "github-release":
                 release, _ = _json(
+                    source,
                     f"https://api.github.com/repos/{owner}/{repo}/releases/tags/{urllib.parse.quote(item['tag'])}",
                     transport,
                     4 * 1024 * 1024,
@@ -545,20 +613,24 @@ def fetch_source(source, raw_root: Path, transport: Transport = default_transpor
                     or (meta.get("digest") not in (None, "", expected_digest))
                 ):
                     raise AcquisitionError(f"GitHub release metadata drift: {path}")
-                response = transport(
+                response = _request(
+                    source,
                     f"https://api.github.com/repos/{owner}/{repo}/releases/assets/{item['assetId']}",
                     {
                         "Accept": "application/octet-stream",
                         "User-Agent": "AircraftTrajectoryPredictor-observation-data",
                     },
                     int(item["size"]),
+                    transport,
                 )
                 content, headers = response.body, response.headers
             else:
-                response = transport(
+                response = _request(
+                    source,
                     str(source["upstream"]),
                     {"User-Agent": "AircraftTrajectoryPredictor-observation-data"},
                     int(item["size"]),
+                    transport,
                 )
                 content, headers = response.body, response.headers
             sha = hashlib.sha256(content).hexdigest()
@@ -612,6 +684,7 @@ def fetch_source(source, raw_root: Path, transport: Transport = default_transpor
 
 
 def verify_source(source, destination: Path):
+    source = validate_source(source)
     if destination.is_symlink() or not destination.is_dir():
         raise AcquisitionError(f"source directory missing: {source['id']}")
     receipt = strict_json(destination / "receipt.json")

@@ -2,7 +2,6 @@
   "version": 2,
   "simulation": {
     "vehicle_family": "uas",
-    "time_step_seconds": 0.002,
     "seed": 7,
     "uas": {
       "vehicle_type": "multirotor",
@@ -13,7 +12,10 @@
       "anchor": {
         "latitude_degrees": 43.6,
         "longitude_degrees": 1.44,
-        "altitude_msl_m": 150
+        "orthometric_height_m": 150,
+        "geoid_offset_m": 0,
+        "horizontal_datum": "WGS84",
+        "vertical_datum": "EGM96"
       },
       "speed_mps": 1.0,
       "max_duration_s": 30,
@@ -28,7 +30,10 @@
           "north_m": 5,
           "up_m": 20
         }
-      ]
+      ],
+      "frame_mode": "wgs84",
+      "integration_step_seconds": 0.002,
+      "output_hz": 10
     }
   },
   "data": {

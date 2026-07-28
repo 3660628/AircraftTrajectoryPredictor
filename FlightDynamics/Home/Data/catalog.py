@@ -47,6 +47,14 @@ class DataCatalog:
             if domain is None or key.domain == domain
         )
 
+    def list_prefix(self, domain_prefix: str) -> tuple[DatasetDescriptor, ...]:
+        """List domains by explicit prefix; ``list`` remains exact-match only."""
+        return tuple(
+            self._descriptors[key]
+            for key in sorted(self._descriptors)
+            if key.domain.startswith(domain_prefix)
+        )
+
     def require_unambiguous(self, domain: str) -> DatasetDescriptor:
         candidates = self.list(domain)
         if len(candidates) != 1:

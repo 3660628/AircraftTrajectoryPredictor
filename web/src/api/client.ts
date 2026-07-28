@@ -1,4 +1,4 @@
-import type { CardDocument, CompatiblePlatformData, Config, DataSelection, DatasetDescriptor, FullStatePage, Job, ModelCapability, Platform, RunManifest, SelectionValidation, SimulationOutput, SimulationRequest, ValidationReport } from './types'
+import type { CardDocument, CompatiblePlatformData, Config, DataSelection, DatasetDescriptor, FullStatePage, JobPage, JobResponse, ModelCapability, Platform, RunManifest, SelectionValidation, SimulationOutput, SimulationRequest, ValidationReport } from './types'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/$/, '')
 const API_V2_BASE = (import.meta.env.VITE_API_V2_BASE_URL ?? '/api/v2').replace(/\/$/, '')
@@ -26,8 +26,11 @@ async function requestFrom<T>(base: string, path: string, init?: RequestInit): P
     },
   })
   if (!response.ok) {
-    const payload = await response.json().catch(() => null) as { error?: { message?: string } } | null
-    throw new Error(payload?.error?.message || `API 请求失败 (${response.status})`)
+    const payload = await response.json().catch(() => null) as { error?: { message?: string }; detail?: Array<{ loc?: Array<string | number>; msg?: string }> | string } | null
+    const detail = Array.isArray(payload?.detail)
+      ? payload.detail.map(item => `${item.loc?.filter(part => part !== 'body').join('.') || 'request'}: ${item.msg || '输入无效'}`).join('；')
+      : payload?.detail
+    throw new Error(payload?.error?.message || detail || `API 请求失败 (${response.status})`)
   }
   return response.json() as Promise<T>
 }
@@ -47,10 +50,10 @@ export async function downloadArtifact(jobId: string, artifactId: string, filena
 
 export const api = {
   getConfig: () => request<Config>('/config'),
-  listJobs: async () => (await request<{ jobs: Job[] }>('/history')).jobs,
-  getJob: (id: string) => request<Job>(`/simulations/${encodeURIComponent(id)}`),
+  listJobs: (cursor?: string) => request<JobPage>(`/history?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`),
+  getJob: (id: string) => request<JobResponse>(`/simulations/${encodeURIComponent(id)}`),
   getResult: (id: string) => request<SimulationOutput>(`/simulations/${encodeURIComponent(id)}/result`),
-  createJob: (payload: SimulationRequest) => request<Job>('/simulations', {
+  createJob: (payload: SimulationRequest) => request<JobResponse>('/simulations', {
     method: 'POST', body: JSON.stringify(payload),
   }),
   listDatasets: async (domain?: string, role?: string) => {

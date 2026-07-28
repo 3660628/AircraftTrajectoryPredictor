@@ -10,7 +10,6 @@
     "capabilities": [
       "trajectory",
       "attitude",
-      "energy",
       "sensors"
     ]
   },

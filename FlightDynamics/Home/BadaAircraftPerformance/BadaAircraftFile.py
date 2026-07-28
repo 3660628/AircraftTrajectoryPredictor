@@ -254,8 +254,14 @@ class BadaAircraft(AircraftConfiguration):
                 raise RuntimeError("legacy integrator must propose exactly one state")
             candidate = history[-1]
             values = next(iter(candidate.values()))
+            candidate_geometric_altitude = values[0]
             if target_altitude is not None:
                 values[0] = target_altitude
+                if candidate.pressureAltitudeGeopotentialMeters is not None:
+                    candidate.pressureAltitudeGeopotentialMeters += (
+                        geometric_to_geopotential(target_altitude)
+                        - geometric_to_geopotential(candidate_geometric_altitude)
+                    )
             altitude = values[0]
             if target_speed is not None:
                 if self.isDescent() or self.isApproach() or self.isLanding():
@@ -270,8 +276,6 @@ class BadaAircraft(AircraftConfiguration):
                             "resolved speed target is below the mass/load-adjusted "
                             "stall boundary")
                 values[1] = target_speed
-            candidate.pressureAltitudeGeopotentialMeters = geometric_to_geopotential(
-                altitude)
             # The parent geometry uses the step-start wind solution; preserve that
             # same solution for endpoint and diagnostic metadata.
             solution = initial_ground
@@ -398,13 +402,21 @@ class BadaAircraft(AircraftConfiguration):
         from Home.BadaAircraftPerformance.BadaAirlineProcedureFile import (
             load_airline_procedure_schedule,
         )
+        from Home.BadaAircraftPerformance.BadaCorrectedDynamicsFile import (
+            CorrectedCapabilityError,
+        )
         from Home.BadaAircraftPerformance.BadaKernelParametersFile import BadaKernelParameters
         from Home.Environment.AtmosphereModel import AtmosphereModel, AtmosphereProfileMode
 
         parameters = getattr(self, "_correctedParameters", None)
         if parameters is None:
-            parameters = BadaKernelParameters.from_opf_path(
-                self.badaPerformanceFilePath, aircraft_id=self.ICAOcode)
+            performance = getattr(self, "aircraftPerformance", None)
+            if performance is None:
+                raise CorrectedCapabilityError(
+                    "corrected runtime requires a validated aircraftPerformance snapshot"
+                )
+            parameters = BadaKernelParameters.from_aircraft_performance(
+                performance, aircraft_id=self.ICAOcode)
             self._correctedParameters = parameters
         schedule = getattr(self, "speedSchedule", None)
         if schedule is None:
@@ -665,6 +677,13 @@ class BadaAircraft(AircraftConfiguration):
             return self._fly_legacy(*args, **kwargs)
         if self.physics_mode == "corrected":
             return self._fly_corrected(*args, **kwargs)
+        from Home.Simulation.physics import HybridPhysicsError, HybridRejectionReason
+
+        if not self.physics_config.experimental_hybrid_enabled:
+            raise HybridPhysicsError(
+                HybridRejectionReason.EXPERIMENTAL_DISABLED,
+                "set experimental_hybrid_enabled=true to enter corrected preflight",
+            )
         try:
             return self._fly_corrected(*args, **kwargs)
         except Exception as exc:
@@ -675,11 +694,16 @@ class BadaAircraft(AircraftConfiguration):
                 UnsupportedKernelAircraftError,
             )
             from Home.Guidance.SpeedScheduleFile import SpeedScheduleUnavailableError
-            if not isinstance(exc, (CorrectedCapabilityError, UnsupportedKernelAircraftError,
-                                    SpeedScheduleUnavailableError)):
-                raise
-            result = self._fly_legacy(*args, **kwargs)
-            return result
+
+            reasons = (
+                (CorrectedCapabilityError, HybridRejectionReason.CORRECTED_CAPABILITY),
+                (UnsupportedKernelAircraftError, HybridRejectionReason.UNSUPPORTED_AIRCRAFT),
+                (SpeedScheduleUnavailableError, HybridRejectionReason.SPEED_SCHEDULE_UNAVAILABLE),
+            )
+            for error_type, reason in reasons:
+                if isinstance(exc, error_type):
+                    raise HybridPhysicsError(reason, str(exc)) from exc
+            raise
 
 
     def initStateVector(self,

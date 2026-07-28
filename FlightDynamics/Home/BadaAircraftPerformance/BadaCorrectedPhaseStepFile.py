@@ -18,6 +18,7 @@ from Home.BadaAircraftPerformance.BadaCorrectedDynamicsFile import (
     CorrectedMode,
     CorrectedScheduleError,
     EnergyRates,
+    SpeedControlMode,
     evaluate_corrected_airborne_point,
     stall_cas_envelope_mps,
     trim_cruise_thrust,
@@ -44,7 +45,10 @@ from Home.BadaAircraftPerformance.CorrectedBadaPhysicsKernelFile import (
     SpeedLaw,
 )
 from Home.Environment.AtmosphereModel import (
+    EARTH_RADIUS_M,
+    FIFTY_FEET_METERS,
     AtmosphereModel,
+    geometric_agl_m,
     tas_to_cas,
     tas_to_mach,
 )
@@ -57,6 +61,8 @@ from Home.Guidance.SpeedScheduleFile import (
 
 G0 = 9.80665
 FT = 0.3048
+CAPTURE_ACCELERATION_MPS2 = 1.0
+CAPTURE_TOLERANCE_MPS = 1.0e-3
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,46 +120,39 @@ def _target_speed(
     allow_speed_law_transition_trial: bool = False,
 ) -> tuple[float, SpeedLaw]:
     phase = _schedule_phase(mode.phase)
-    try:
-        target = context.schedule.target_before_step(
-            phase, atmosphere.pressure_altitude_geopotential_m
-        )
-    except SpeedScheduleUnavailableError:
-        raise
-    if target is None:
-        raise CorrectedCapabilityError(f"complete {phase} APF target is unavailable")
-    expected_law = SpeedLaw.MACH if target.mode == "MACH" else SpeedLaw.CAS
+    if mode.speed_target_mode is not None:
+        target_mode = mode.speed_target_mode
+        target_value = mode.speed_target_value
+    else:
+        try:
+            target = context.schedule.target_before_step(
+                phase, atmosphere.pressure_altitude_geopotential_m
+            )
+        except SpeedScheduleUnavailableError:
+            raise
+        if target is None:
+            raise CorrectedCapabilityError(f"complete {phase} APF target is unavailable")
+        target_mode = target.mode
+        target_value = target.value
+    expected_law = SpeedLaw.MACH if target_mode == "MACH" else SpeedLaw.CAS
     if mode.speed_law is not expected_law:
-        if allow_speed_law_transition_trial:
-            trial_target = context.schedule.phase_targets.get(
-                phase if mode.speed_law is SpeedLaw.MACH else phase + "-CAS"
-            )
-            if trial_target is not None and trial_target.mode == mode.speed_law.value:
-                target = trial_target
-                expected_law = mode.speed_law
-            else:
-                raise CorrectedScheduleError(
-                    f"active {phase} target requires {expected_law.value} speed law",
-                    reason_code="BADA_SPEED_LAW_TARGET_MISMATCH",
-                )
-        else:
-            raise CorrectedScheduleError(
-                f"active {phase} target requires {expected_law.value} speed law",
-                reason_code="BADA_SPEED_LAW_TARGET_MISMATCH",
-            )
-    if target.mode == "MACH":
-        error = abs(tas_to_mach(state.tas, atmosphere) - target.value)
+        raise CorrectedScheduleError(
+            f"active {phase} target requires {expected_law.value} speed law",
+            reason_code="BADA_SPEED_LAW_TARGET_MISMATCH",
+        )
+    if target_mode == "MACH":
+        error = abs(tas_to_mach(state.tas, atmosphere) - target_value)
         tolerance = 0.002
-        target_tas = target.value * atmosphere.speed_of_sound_mps
+        target_tas = target_value * atmosphere.speed_of_sound_mps
     else:
         from Home.Environment.AtmosphereModel import cas_to_tas
-        target_cas = target.value * KNOTS_TO_METERS_PER_SECOND
+        target_cas = target_value * KNOTS_TO_METERS_PER_SECOND
         error = abs(tas_to_cas(state.tas, atmosphere) - target_cas)
         tolerance = 0.5
         target_tas = cas_to_tas(target_cas, atmosphere)
-    if error > tolerance:
+    if mode.speed_control is SpeedControlMode.HOLD and error > tolerance:
         raise CorrectedScheduleError(
-            f"active {target.mode} hold error {error:.6g} exceeds tolerance {tolerance:.6g}"
+            f"active {target_mode} hold error {error:.6g} exceeds tolerance {tolerance:.6g}"
         )
     return target_tas, expected_law
 
@@ -165,11 +164,16 @@ def _phase_target_policy(state, mode, dynamics_context, atmosphere, cas, mach):
         state, mode, phase_context, atmosphere,
         allow_speed_law_transition_trial=dynamics_context.allow_speed_law_transition_trial,
     )
+    phase = _schedule_phase(mode.phase)
     target = phase_context.schedule.target_before_step(
-        _schedule_phase(mode.phase), atmosphere.pressure_altitude_geopotential_m
+        phase, atmosphere.pressure_altitude_geopotential_m
     )
     if target is None:
         raise CorrectedCapabilityError("active phase target is unavailable")
+    if mode.speed_target_mode is not None:
+        from Home.Guidance.SpeedScheduleFile import SpeedTarget
+
+        return SpeedTarget(mode.speed_target_mode, mode.speed_target_value, "frozen-event-target")
     return target
 
 
@@ -299,6 +303,49 @@ def evaluate_phase_derivative(
         state, mode, context, airborne.atmosphere,
         allow_speed_law_transition_trial=allow_speed_law_transition_trial,
     )[0]
+    if mode.speed_control is SpeedControlMode.CAPTURE:
+        requested_acceleration = (
+            mode.speed_capture_direction * CAPTURE_ACCELERATION_MPS2
+        )
+        available_power = (
+            airborne.forces.thrust_newtons - airborne.forces.drag_newtons
+        ) * state.tas
+        acceleration = requested_acceleration
+        physical_geopotential_rate = (
+            available_power / state.mass
+            - state.tas * acceleration
+        ) / airborne.gravity_mps2
+        isa_ratio = airborne.atmosphere.isa_temperature_k / airborne.atmosphere.temperature_k
+        pressure_rate = physical_geopotential_rate * isa_ratio
+        geometric_rate = physical_geopotential_rate * (
+            EARTH_RADIUS_M
+            / (EARTH_RADIUS_M - airborne.atmosphere.geopotential_altitude_m)
+        ) ** 2
+        derivative = StateDerivative.from_dynamics(
+            geometric_altitude_rate_mps=geometric_rate,
+            pressure_altitude_geopotential_rate_mps=pressure_rate,
+            tas_acceleration_mps2=acceleration,
+            distance_rate_mps=airborne.derivative.distance,
+            mass_rate_kgps=airborne.derivative.mass,
+        )
+        energy_share = (
+            physical_geopotential_rate * state.mass * airborne.gravity_mps2
+            / available_power
+            if abs(available_power) > 1.0e-12 else 0.0
+        )
+        rates = EnergyRates(
+            energy_share, pressure_rate, physical_geopotential_rate,
+            geometric_rate, acceleration,
+        )
+        residual = available_power - state.mass * (
+            state.tas * acceleration
+            + airborne.gravity_mps2 * physical_geopotential_rate
+        )
+        return PhaseEvaluation(
+            derivative, airborne.forces, airborne.fuel_flow_kgps,
+            airborne.cas_mps, airborne.mach, target_tas, residual,
+            airborne.atmosphere, airborne.gravity_mps2, rates,
+        )
     return PhaseEvaluation(
         airborne.derivative, airborne.forces, airborne.fuel_flow_kgps,
         airborne.cas_mps, airborne.mach, target_tas,
@@ -337,33 +384,73 @@ class CorrectedPhaseModel:
                     str(exc), reason_code="BADA_EVENT_TARGET_DISCREPANCY"
                 ) from exc
 
-    @staticmethod
-    def _mode(snapshot, phase, configuration=None, speed_law=None):
-        return CoordinatedState(snapshot.numeric, CorrectedMode(
-            phase, configuration or snapshot.mode.configuration,
-            speed_law or snapshot.mode.speed_law))
-
-    def _speed_law_mode(self, snapshot, phase, speed_law, pressure_altitude_m):
-        numeric = replace(
-            snapshot.numeric,
-            pressure_altitude_geopotential_m=pressure_altitude_m,
-        )
-        return self._mode(
-            CoordinatedState(numeric, snapshot.mode), phase, speed_law=speed_law
-        )
-
-    def _scheduled_mode(self, snapshot, phase, configuration):
+    def _target_tracking_mode(
+        self, snapshot, phase, configuration=None, *, pressure_altitude_m=None,
+    ):
+        numeric = snapshot.numeric
+        if pressure_altitude_m is not None:
+            numeric = replace(
+                numeric,
+                pressure_altitude_geopotential_m=pressure_altitude_m,
+            )
         atmosphere = self.context.atmosphere.state_for_dynamics(
-            snapshot.numeric.geometric_altitude_m,
-            snapshot.numeric.pressure_altitude_geopotential_m,
+            numeric.geometric_altitude_m,
+            numeric.pressure_altitude_geopotential_m,
         )
         target = self.context.schedule.target_before_step(
-            _schedule_phase(phase), atmosphere.pressure_altitude_geopotential_m
+            _schedule_phase(phase), atmosphere.pressure_altitude_geopotential_m,
         )
         if target is None:
             raise CorrectedCapabilityError("phase transition has no active speed target")
         law = SpeedLaw.MACH if target.mode == "MACH" else SpeedLaw.CAS
-        return self._mode(snapshot, phase, configuration, law)
+        if law is SpeedLaw.MACH:
+            error = target.value - tas_to_mach(numeric.tas, atmosphere)
+            tolerance = 0.002
+            target_tas = target.value * atmosphere.speed_of_sound_mps
+        else:
+            from Home.Environment.AtmosphereModel import cas_to_tas
+
+            target_cas = target.value * KNOTS_TO_METERS_PER_SECOND
+            error = target_cas - tas_to_cas(numeric.tas, atmosphere)
+            tolerance = 0.5
+            target_tas = cas_to_tas(target_cas, atmosphere)
+        if abs(error) <= tolerance:
+            control = SpeedControlMode.HOLD
+            direction = 0
+        else:
+            control = SpeedControlMode.CAPTURE
+            direction = 1 if target_tas > numeric.tas else -1
+        return CoordinatedState(
+            numeric,
+            CorrectedMode(
+                phase,
+                configuration or snapshot.mode.configuration,
+                law,
+                control,
+                direction,
+                target.mode,
+                target.value,
+            ),
+        )
+
+    def _speed_law_mode(self, snapshot, phase, speed_law, pressure_altitude_m):
+        candidate = self._target_tracking_mode(
+            snapshot, phase, pressure_altitude_m=pressure_altitude_m,
+        )
+        if candidate.mode.speed_law is not speed_law:
+            raise CorrectedScheduleError(
+                f"speed-law transition expected {speed_law.value} target",
+                reason_code="BADA_SPEED_LAW_TARGET_MISMATCH",
+            )
+        return candidate
+
+    def _scheduled_mode(self, snapshot, phase, configuration):
+        return self._target_tracking_mode(snapshot, phase, configuration)
+
+    def _start_takeoff_capture(self, snapshot):
+        return self._target_tracking_mode(
+            snapshot, FlightPhase.TAKEOFF, AerodynamicConfiguration.TAKEOFF,
+        )
 
     def events(self, state: NumericState, mode: CorrectedMode) -> Sequence[PhysicsEvent]:
         c = self.context
@@ -380,6 +467,51 @@ class CorrectedPhaseModel:
                 direction=1, terminal=True, priority=-90,
                 event_id="maximum-ground-distance",
             ))
+        airborne_direction = (
+            1 if phase in {
+                FlightPhase.TAKEOFF, FlightPhase.INITIAL_CLIMB, FlightPhase.CLIMB,
+            }
+            else -1 if phase in {
+                FlightPhase.DESCENT, FlightPhase.APPROACH, FlightPhase.LANDING,
+            }
+            else 0
+        )
+        if airborne_direction:
+            schedule_phase = _schedule_phase(phase)
+            boundaries_feet = {
+                boundary
+                for constraint in c.schedule.constraints
+                if not constraint.phases or schedule_phase in constraint.phases
+                for boundary in (
+                    constraint.minimum_altitude_feet,
+                    constraint.maximum_altitude_feet,
+                )
+                if boundary is not None
+            }
+            for boundary_feet in sorted(boundaries_feet):
+                boundary_m = boundary_feet * FT
+
+                def apply_schedule_boundary(
+                    snapshot, boundary=boundary_m, direction=airborne_direction,
+                ):
+                    pressure_altitude = math.nextafter(
+                        boundary, math.inf if direction > 0 else -math.inf,
+                    )
+                    return self._target_tracking_mode(
+                        snapshot, phase,
+                        pressure_altitude_m=pressure_altitude,
+                    )
+
+                events.append(PhysicsEvent(
+                    f"schedule-target-{boundary_feet:g}-ft",
+                    lambda s, boundary=boundary_m: (
+                        s.numeric.pressure_altitude_geopotential_m - boundary
+                    ),
+                    direction=airborne_direction,
+                    priority=-15,
+                    event_id=f"schedule-target-{boundary_feet:g}-ft",
+                    apply=apply_schedule_boundary,
+                ))
         # Configuration heights below are repository operational policy, not BADA 3.8.1 GPF evidence.
         if phase is FlightPhase.DEPARTURE_GROUND_RUN:
             stall, _ = stall_cas_envelope_mps(
@@ -393,20 +525,66 @@ class CorrectedPhaseModel:
                         s.numeric.pressure_altitude_geopotential_m,
                     )) - v,
                 direction=1, event_id="liftoff",
-                apply=lambda s: self._mode(s, FlightPhase.TAKEOFF,
-                                            AerodynamicConfiguration.TAKEOFF, SpeedLaw.CAS)))
-        elif phase is FlightPhase.TAKEOFF:
+                priority=-30,
+                apply=self._start_takeoff_capture))
+        if mode.speed_control is SpeedControlMode.CAPTURE and phase not in {
+            FlightPhase.DEPARTURE_GROUND_RUN, FlightPhase.ARRIVAL_GROUND_RUN
+        }:
+            initial_atmosphere = c.atmosphere.state_for_dynamics(
+                state.geometric_altitude_m, state.pressure_altitude_geopotential_m,
+            )
+            initial_target_tas, _ = _target_speed(state, mode, c, initial_atmosphere)
+            del initial_target_tas
+
+            def capture_error(s):
+                atmosphere = c.atmosphere.state_for_dynamics(
+                    s.numeric.geometric_altitude_m,
+                    s.numeric.pressure_altitude_geopotential_m,
+                )
+                target_tas, _ = _target_speed(s.numeric, s.mode, c, atmosphere)
+                signed_error = mode.speed_capture_direction * (
+                    s.numeric.tas - target_tas
+                )
+                if abs(s.numeric.tas - target_tas) <= CAPTURE_TOLERANCE_MPS:
+                    return 0.0
+                return signed_error + CAPTURE_TOLERANCE_MPS
+
+            def hold_captured_speed(s):
+                atmosphere = c.atmosphere.state_for_dynamics(
+                    s.numeric.geometric_altitude_m,
+                    s.numeric.pressure_altitude_geopotential_m,
+                )
+                target_tas, _ = _target_speed(s.numeric, s.mode, c, atmosphere)
+                return CoordinatedState(
+                    replace(s.numeric, tas_mps=target_tas),
+                    replace(
+                        s.mode, speed_control=SpeedControlMode.HOLD,
+                        speed_capture_direction=0,
+                    ),
+                )
+
             events.append(PhysicsEvent(
-                "initial-climb", lambda s: s.numeric.altitude - c.departure_elevation_m - 50 * FT,
-                direction=1, event_id="initial-climb",
-                apply=lambda s: self._mode(s, FlightPhase.INITIAL_CLIMB,
-                                            AerodynamicConfiguration.INITIAL_CLIMB, SpeedLaw.CAS)))
+                "speed-captured", capture_error, direction=1, priority=-20,
+                event_id="speed-captured", apply=hold_captured_speed,
+            ))
+        if phase is FlightPhase.TAKEOFF:
+            events.append(PhysicsEvent(
+                "initial-climb", lambda s: geometric_agl_m(
+                    s.numeric.geometric_altitude_m, c.departure_elevation_m
+                ) - FIFTY_FEET_METERS,
+                direction=1, priority=-10, event_id="initial-climb",
+                apply=lambda s: self._target_tracking_mode(
+                    s, FlightPhase.INITIAL_CLIMB,
+                    AerodynamicConfiguration.INITIAL_CLIMB,
+                    pressure_altitude_m=math.nextafter(
+                        FIFTY_FEET_METERS, math.inf,
+                    ))))
         elif phase is FlightPhase.INITIAL_CLIMB:
             events.append(PhysicsEvent(
                 "clean-climb", lambda s: s.numeric.altitude - c.departure_elevation_m - 2000 * FT,
                 direction=1, event_id="clean-climb",
-                apply=lambda s: self._mode(s, FlightPhase.CLIMB,
-                                            AerodynamicConfiguration.CLEAN, SpeedLaw.CAS)))
+                apply=lambda s: self._target_tracking_mode(
+                    s, FlightPhase.CLIMB, AerodynamicConfiguration.CLEAN)))
         elif phase is FlightPhase.CLIMB:
             crossover = c.schedule.crossover_altitudes_feet.get("climb")
             if mode.speed_law is SpeedLaw.CAS and crossover is not None:
@@ -447,15 +625,15 @@ class CorrectedPhaseModel:
             events.append(PhysicsEvent(
                 "approach-configuration", lambda s: s.numeric.altitude - c.approach_altitude_m,
                 direction=-1, event_id="approach-configuration",
-                apply=lambda s: self._mode(s, FlightPhase.APPROACH,
-                                            AerodynamicConfiguration.APPROACH, SpeedLaw.CAS)))
+                apply=lambda s: self._target_tracking_mode(
+                    s, FlightPhase.APPROACH, AerodynamicConfiguration.APPROACH)))
         elif phase is FlightPhase.APPROACH:
             events.append(PhysicsEvent(
                 "landing-configuration", lambda s: s.numeric.altitude - (
                     c.touchdown_elevation_m + 3000 * FT), direction=-1,
                 event_id="landing-configuration",
-                apply=lambda s: self._mode(s, FlightPhase.LANDING,
-                                            AerodynamicConfiguration.LANDING, SpeedLaw.CAS)))
+                apply=lambda s: self._target_tracking_mode(
+                    s, FlightPhase.LANDING, AerodynamicConfiguration.LANDING)))
         elif phase is FlightPhase.LANDING:
             events.append(PhysicsEvent(
                 "touchdown", lambda s: s.numeric.altitude - c.touchdown_elevation_m,

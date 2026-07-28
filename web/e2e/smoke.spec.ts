@@ -165,7 +165,7 @@ async function mockApi(page: Page) {
     })
   })
 
-  await page.route('**/api/v1/history', async (route) => {
+  await page.route('**/api/v1/history*', async (route) => {
     await assertToken(route)
     await route.fulfill({ json: { jobs } })
   })
@@ -190,9 +190,8 @@ test('真实 UI 契约可查看轨迹、切换剖面、保存场景并比较任�
 
   await expect(page).not.toHaveURL(/session_token/)
   await expect(page.getByRole('heading', { name: '轨迹规划与性能分析' })).toBeVisible()
-  await expect(page.getByLabel('轨迹地图')).toBeVisible()
-
   await page.getByLabel('选择 smoke-baseline').check()
+  await expect(page.getByLabel('轨迹地图')).toBeVisible()
   await expect(page.getByLabel('轨迹性能剖面图')).toBeVisible()
 
   await page.getByRole('button', { name: '距离' }).click()
@@ -216,7 +215,7 @@ test('真实 UI 契约可查看轨迹、切换剖面、保存场景并比较任�
 
 test('UAS 平台级联、锁定、预检和 overlay selection validation', async ({ page }) => {
   await page.route('**/api/v1/config', route => route.fulfill({ json: { bada_configured: true, execution_mode: 'e2e', output_root_configured: true } }))
-  await page.route('**/api/v1/history', route => route.fulfill({ json: { jobs: [] } }))
+  await page.route('**/api/v1/history*', route => route.fulfill({ json: { jobs: [] } }))
   const platform = { platform_id: 'crazyflie_2_1_public_v1', model_id: 'crazyflie_2_1_public_v1', name: 'Crazyflie 2.1 public research model', vehicle_family: 'uas', vehicle_type: 'multirotor', dynamics: 'six_dof_v1', capabilities: { trajectory: true, attitude: false, energy: false, sensors: false }, experimental: true, implementation: 'six_dof_v1', parameter_digest: 'abc', parameter_coverage: { calibration_required: ['battery.capacity_c'] } }
   const common = { format: 'json', source_revision: 'x', content_digest: 'd', file_count: 1, size_bytes: 1, license: { identifier: 'GPL', access: 'allowed', runtime_use: 'allowed', redistribution: 'allowed', derivatives: 'allowed' }, coverage: { platform_id: platform.platform_id }, quality: {}, lineage: { parents: [] } }
   const base = { ...common, key: { domain: 'uas-platform-parameters', source_id: 'atp', dataset_id: platform.platform_id, version: 'v1' }, role: 'runtime-authority', schema: 'platform-parameters-v1' }

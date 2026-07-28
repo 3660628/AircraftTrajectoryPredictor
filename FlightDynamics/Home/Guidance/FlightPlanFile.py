@@ -36,21 +36,17 @@ purpose : build a fix list from a route expressed as a sequence of names
 2) a condition such as before a given fix , a speed condition is reached (below 10.000 feet speed is lower to 250knots)
 
 '''
-from __future__ import absolute_import
-from __future__ import print_function
+from __future__ import absolute_import, print_function
+
 import math
 import unittest
 
-from Home.Environment.WayPointsDatabaseFile import WayPointsDatabase
-from Home.Environment.AirportDatabaseFile import AirportsDatabase
-
-from Home.Environment.RunWaysDatabaseFile import RunWayDataBase
-from Home.Guidance.WayPointFile import WayPoint, Airport
-
-from Home.Guidance.ConstraintsFile import analyseConstraint
-from Home.exceptions import UnknownWaypointError
 import six
 from six.moves import range
+
+from Home.exceptions import UnknownWaypointError
+from Home.Guidance.ConstraintsFile import analyseConstraint
+from Home.Guidance.WayPointFile import Airport, WayPoint
 
 Meter2NauticalMiles = 0.000539956803 # nautical miles
 Knots2MetersSeconds = 0.514444444 # meters / second
@@ -76,6 +72,7 @@ class FlightPlan(object):
         self.provider_bundle = provider_bundle
         self.fixList = []
         self.wayPointsDict = {}
+        self.resolvedWayPoints = []
         self.constraintsList = []
         self.flightType = None
         self.buildFixList()
@@ -98,6 +95,7 @@ class FlightPlan(object):
     def buildFixList(self):
         """Build the route and resolve duplicated fixes using whole-route continuity."""
         self.wayPointsDict = {}
+        self.resolvedWayPoints = []
         if self.provider_bundle is None:
             from Home.Simulation.providers import legacy_provider_bundle
             self.provider_bundle = legacy_provider_bundle()
@@ -164,7 +162,9 @@ class FlightPlan(object):
             raise UnknownWaypointError(
                 f"{self.className}: {exc}; the route cannot be computed safely"
             ) from exc
-        self.wayPointsDict.update(zip(self.fixList, resolved))
+        self.resolvedWayPoints = list(resolved)
+        # Compatibility view: repeated identifiers intentionally expose the last occurrence.
+        self.wayPointsDict.update(zip(self.fixList, self.resolvedWayPoints))
         assert self.allAnglesLessThan90degrees(minIntervalNautics=10.0)
         self.flightType = self.getFlightType()
 
@@ -177,13 +177,24 @@ class FlightPlan(object):
 
         if position == 'begin':
             self.fixList.insert(0, wayPoint.getName())
+            self.resolvedWayPoints.insert(0, wayPoint)
         elif position == 'end':
             self.fixList.insert(len(self.fixList), wayPoint.getName())
+            self.resolvedWayPoints.append(wayPoint)
         else:
             if isinstance(position, int):
                 self.fixList.insert(position, wayPoint.getName())
+                self.resolvedWayPoints.insert(position, wayPoint)
 
         self.wayPointsDict[wayPoint.getName()] = wayPoint
+
+
+    def getWayPointAtIndex(self, index):
+        """Return the positional waypoint, with fallback for legacy subclasses."""
+        resolved = getattr(self, "resolvedWayPoints", None)
+        if resolved is not None:
+            return resolved[index]
+        return self.wayPointsDict[self.fixList[index]]
 
 
     def getFirstWayPoint(self):
@@ -191,19 +202,17 @@ class FlightPlan(object):
         if fix list is empty , need at least an arrival airport
         '''
         if len(self.fixList) > 0:
-            firstFix = self.fixList[0]
-            return self.wayPointsDict[firstFix]
+            return self.getWayPointAtIndex(0)
         else:
             ''' fix list is empty => need an arrival airport at least '''
-            assert not(self.arrivalAirport is None)
+            assert self.arrivalAirport is not None
             return self.arrivalAirport
 
 
     def getLastWayPoint(self):
         ''' if fix list is empty, return arrival airport '''
         if len(self.fixList) > 0:
-            lastFix = self.fixList[-1]
-            return self.wayPointsDict[lastFix]
+            return self.getWayPointAtIndex(-1)
         else:
             return self.arrivalAirport
 
@@ -281,8 +290,8 @@ class FlightPlan(object):
         assert  (secondIndex >= 0) and (secondIndex < len(self.fixList))
         assert (firstIndex != secondIndex)
 
-        firstWayPoint = self.wayPointsDict[self.fixList[firstIndex]]
-        secondWayPoint = self.wayPointsDict[self.fixList[secondIndex]]
+        firstWayPoint = self.getWayPointAtIndex(firstIndex)
+        secondWayPoint = self.getWayPointAtIndex(secondIndex)
         IntervalDistanceNm = firstWayPoint.getDistanceMetersTo(secondWayPoint) * Meter2NauticalMiles
         if IntervalDistanceNm < minIntervalNautics:
             print(self.className + ': WARNING - distance between {0} and {1} less than 10 Nm = {2:.2f}'.format(firstWayPoint.getName(), secondWayPoint.getName(), IntervalDistanceNm))
@@ -302,16 +311,17 @@ class FlightPlan(object):
             for fix in self.fixList:
                 print(self.className + ': fix= {0}'.format(fix))
 
-                if index == 1 and not(self.departureAirport is None):
+                if index == 1 and self.departureAirport is not None:
                     firstWayPoint = self.departureAirport
-                    secondWayPoint = self.wayPointsDict[self.fixList[index-1]]
-                    thirdWayPoint = self.wayPointsDict[self.fixList[index]]
-                    if (self.isDistanceLessThan(firstIndex = index-1,
-                                             secondIndex = index,
-                                             minIntervalNautics = minIntervalNautics) == False):
+                    secondWayPoint = self.getWayPointAtIndex(index-1)
+                    thirdWayPoint = self.getWayPointAtIndex(index)
+                    if not self.isDistanceLessThan(firstIndex = index-1,
+                                               secondIndex = index,
+                                               minIntervalNautics = minIntervalNautics):
                         ''' suppress the point from the fix list '''
                         print(self.className + ': fix suppressed= {0}'.format(self.fixList[index]))
                         self.fixList.pop(index)
+                        self.resolvedWayPoints.pop(index)
                         oneFixSuppressed = True
 
                     if oneFixSuppressed:
@@ -325,23 +335,25 @@ class FlightPlan(object):
 
                 if index >= 2:
 
-                    firstWayPoint = self.wayPointsDict[self.fixList[index-2]]
-                    secondWayPoint = self.wayPointsDict[self.fixList[index-1]]
-                    if (self.isDistanceLessThan(firstIndex = index - 2,
-                                             secondIndex = index - 1,
-                                             minIntervalNautics = minIntervalNautics) == False):
+                    firstWayPoint = self.getWayPointAtIndex(index-2)
+                    secondWayPoint = self.getWayPointAtIndex(index-1)
+                    if not self.isDistanceLessThan(firstIndex = index - 2,
+                                               secondIndex = index - 1,
+                                               minIntervalNautics = minIntervalNautics):
                         ''' suppress the point from the fix list '''
                         print(self.className + ': fix suppressed= {0}'.format(self.fixList[index-1]))
                         self.fixList.pop(index-1)
+                        self.resolvedWayPoints.pop(index-1)
                         oneFixSuppressed = True
 
-                    thirdWayPoint = self.wayPointsDict[self.fixList[index]]
-                    if (self.isDistanceLessThan(firstIndex = index - 1,
-                                             secondIndex = index,
-                                             minIntervalNautics = minIntervalNautics) == False):
+                    thirdWayPoint = self.getWayPointAtIndex(index)
+                    if not self.isDistanceLessThan(firstIndex = index - 1,
+                                               secondIndex = index,
+                                               minIntervalNautics = minIntervalNautics):
                         ''' suppress the point from the fix list '''
                         print(self.className + ': fix suppressed= {0}'.format(self.fixList[index]))
                         self.fixList.pop(index)
+                        self.resolvedWayPoints.pop(index)
                         oneFixSuppressed = True
 
                     if oneFixSuppressed:
@@ -355,6 +367,7 @@ class FlightPlan(object):
 
                 print(self.className + '============ index = {0} ==========='.format(index))
                 index += 1
+        self.wayPointsDict = dict(zip(self.fixList, self.resolvedWayPoints))
         return True
 
 
@@ -363,41 +376,16 @@ class FlightPlan(object):
 
 
     def computeLengthMeters(self):
-        '''
-        returns a float corresponding to the length of the route in Meters
-        if there is a arrival airport , distance from last fix to arrival airport is added
-        '''
+        """Return route length in meters, including available airport anchors."""
         lengthMeters = 0.0
-        index = 0
-        for fix in self.fixList:
-            #print fix
-            if not(self.departureAirport is None):
-                if index == 0:
-                    lengthMeters += self.departureAirport.getDistanceMetersTo(self.wayPointsDict[fix])
-                    previousWayPoint = self.wayPointsDict[fix]
-
-                else:
-                    lengthMeters += previousWayPoint.getDistanceMetersTo(self.wayPointsDict[fix])
-                    previousWayPoint = self.wayPointsDict[fix]
-
-            else:
-                ''' no departure airport '''
-                if index == 0:
-                    previousWayPoint = self.wayPointsDict[fix]
-                else:
-                    lengthMeters += previousWayPoint.getDistanceMetersTo(self.wayPointsDict[fix])
-                    previousWayPoint = self.wayPointsDict[fix]
-
-            index += 1
-        ''' add distance from last fix to arrival airport if applicable '''
-        if not(self.arrivalAirport is None):
-            #print self.className + ': last fix= ' + self.fixList[-1]
-            if len(self.wayPointsDict) > 0:
-                lengthMeters += self.wayPointsDict[self.fixList[-1]].getDistanceMetersTo(self.arrivalAirport)
-            else:
-                if (not(self.departureAirport is None)):
-                    lengthMeters += self.departureAirport.getDistanceMetersTo(self.arrivalAirport)
-
+        previousWayPoint = self.departureAirport
+        for wayPoint in self.resolvedWayPoints:
+            if previousWayPoint is not None:
+                lengthMeters += previousWayPoint.getDistanceMetersTo(wayPoint)
+            previousWayPoint = wayPoint
+        if self.arrivalAirport is not None:
+            if previousWayPoint is not None:
+                lengthMeters += previousWayPoint.getDistanceMetersTo(self.arrivalAirport)
         return lengthMeters
 
 
@@ -421,17 +409,17 @@ class FlightPlan(object):
             if index == fixListIndex:
                 firstWayPoint = currentPosition
             else:
-                firstWayPoint = self.wayPointsDict[self.fixList[index]]
+                firstWayPoint = self.getWayPointAtIndex(index)
             #print firstWayPoint
             if index + 1 < len(self.fixList):
-                secondWayPoint = self.wayPointsDict[self.fixList[index+1]]
+                secondWayPoint = self.getWayPointAtIndex(index+1)
                 #print secondWayPoint
                 lengthMeters += firstWayPoint.getDistanceMetersTo(secondWayPoint)
                 #print self.className + ': first wayPoint= {0} - second wayPoint= {1}'.format(firstWayPoint, secondWayPoint)
 
         ''' do not count distance from last fix to arrival airport '''
 #         if not(self.arrivalAirport is None):
-#             lengthMeters += self.wayPointsDict[self.fixList[-1]].getDistanceMetersTo(self.arrivalAirport)
+#             lengthMeters += self.getWayPointAtIndex(-1).getDistanceMetersTo(self.arrivalAirport)
 
         return lengthMeters
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
+MAX_SIX_DOF_TICKS = 10_000_000
+
 
 @dataclass(frozen=True, slots=True)
 class RateConfig:
@@ -16,6 +18,14 @@ class RateConfig:
     sensors_hz: int = 100
     estimator_hz: int = 100
     output_hz: int = 10
+
+    @classmethod
+    def from_time_contract(cls, integration_step_seconds: float, *, output_hz: int = 10):
+        reciprocal = 1.0 / integration_step_seconds
+        base_hz = round(reciprocal)
+        if abs(reciprocal - base_hz) > 1e-9:
+            raise ValueError("integration_step_seconds must have a reciprocal integer base clock")
+        return cls(base_hz=base_hz, output_hz=output_hz)
 
     def __post_init__(self) -> None:
         if self.base_hz <= 0:

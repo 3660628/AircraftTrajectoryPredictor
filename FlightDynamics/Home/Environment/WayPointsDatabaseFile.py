@@ -55,6 +55,7 @@ class WayPointsDatabase(object):
         self.WayPointsDict = {}
         self.WayPointCandidates = {}
         self.ColumnNames = {name: index for index, name in enumerate(fieldNames)}
+        self.lastResolutionWorkUnits = 0
 
     def _load(self, path, required_fields):
         for row in read_csv_rows(Path(path), required_fields):
@@ -118,7 +119,7 @@ class WayPointsDatabase(object):
 
 
     def resolveWayPoints(self, names, start=None, end=None):
-        """Resolve a complete route by minimizing great-circle discontinuity."""
+        """Resolve a route with layered dynamic programming and global ambiguity checks."""
         normalized = [name.strip().upper() for name in names]
         candidate_sets = []
         for ident in normalized:
@@ -126,23 +127,54 @@ class WayPointsDatabase(object):
             if not candidates:
                 raise UnknownWaypointError(f"unknown waypoint {ident!r}")
             candidate_sets.append(candidates)
+        self.lastResolutionWorkUnits = 0
         if not candidate_sets:
             return []
 
-        paths = []
-        for candidate in candidate_sets[0]:
-            initial = start.getDistanceMetersTo(candidate) if start is not None else 0.0
-            paths.append((initial, (candidate,)))
+        distance_cache = {}
+
+        def distance(first, second):
+            key = (id(first), id(second))
+            if key not in distance_cache:
+                distance_cache[key] = first.getDistanceMetersTo(second)
+            return distance_cache[key]
+
+        # Each node retains the two cheapest complete, distinct paths ending there.
+        # Candidate indexes form a deterministic tie-break independent of object ordering.
+        layer = []
+        for candidate_index, candidate in enumerate(candidate_sets[0]):
+            initial_cost = distance(start, candidate) if start is not None else 0.0
+            layer.append([(initial_cost, (candidate_index,), (candidate,))])
+            if start is not None:
+                self.lastResolutionWorkUnits += 1
+
         for candidates in candidate_sets[1:]:
-            paths = [
-                (cost + path[-1].getDistanceMetersTo(candidate), path + (candidate,))
-                for cost, path in paths
-                for candidate in candidates
-            ]
-        if end is not None:
-            paths = [(cost + path[-1].getDistanceMetersTo(end), path) for cost, path in paths]
-        paths.sort(key=lambda item: item[0])
-        if len(paths) > 1 and paths[1][0] - paths[0][0] < self.DISAMBIGUATION_MARGIN_METERS:
+            next_layer = []
+            for candidate_index, candidate in enumerate(candidates):
+                alternatives = []
+                for previous_paths in layer:
+                    for previous_cost, previous_key, previous_path in previous_paths:
+                        alternatives.append((
+                            previous_cost + distance(previous_path[-1], candidate),
+                            previous_key + (candidate_index,),
+                            previous_path + (candidate,),
+                        ))
+                        self.lastResolutionWorkUnits += 1
+                alternatives.sort(key=lambda item: (item[0], item[1]))
+                next_layer.append(alternatives[:2])
+            layer = next_layer
+
+        complete_paths = []
+        for alternatives in layer:
+            for cost, path_key, path in alternatives:
+                if end is not None:
+                    cost += distance(path[-1], end)
+                    self.lastResolutionWorkUnits += 1
+                complete_paths.append((cost, path_key, path))
+        complete_paths.sort(key=lambda item: (item[0], item[1]))
+
+        if (len(complete_paths) > 1 and
+                complete_paths[1][0] - complete_paths[0][0] < self.DISAMBIGUATION_MARGIN_METERS):
             ambiguous = next(
                 (name for name, candidates in zip(normalized, candidate_sets) if len(candidates) > 1),
                 normalized[0],
@@ -150,7 +182,7 @@ class WayPointsDatabase(object):
             raise AmbiguousWaypointError(
                 f"ambiguous waypoint {ambiguous!r}: route context does not select a unique candidate"
             )
-        return list(paths[0][1])
+        return list(complete_paths[0][2])
 
     def hasWayPoint(self, Name):
         if not isinstance(Name, str) or not Name:

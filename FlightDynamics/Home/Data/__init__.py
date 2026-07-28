@@ -1,5 +1,9 @@
 """Unified, provenance-preserving data catalog API."""
 
+from Home.Data.application_catalog import (
+    application_catalog,
+    resolve_application_runtime_bundle,
+)
 from Home.Data.catalog import (
     DataCatalog,
     bada_registry_descriptors,
@@ -46,6 +50,8 @@ from Home.Data.runtime import (
 from Home.Data.spatial import SpatialReference
 
 __all__ = [
+    "application_catalog",
+    "resolve_application_runtime_bundle",
     "CatalogConflictError",
     "DataCatalog",
     "DataError",

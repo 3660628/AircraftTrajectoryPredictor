@@ -1,0 +1,173 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing v<package-version> tag to verify"
+        required: true
+        type: string
+      dry_run:
+        description: "Verify without publishing to PyPI"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+
+jobs:
+  build-verify-attest:
+    name: Build, verify, and attest once
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      version: ${{ steps.identity.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Verify tag and package version identity
+        id: identity
+        shell: bash
+        run: |
+          version="$(python scripts/verify_release.py --tag "$RELEASE_TAG")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          test "$(git describe --tags --exact-match HEAD)" = "$RELEASE_TAG"
+      - name: Install locked release dependencies
+        run: uv sync --frozen --extra dev --extra web
+      - name: Install frozen web dependencies
+        working-directory: web
+        run: npm ci
+      - name: Verify packaged static assets are reproducible
+        working-directory: web
+        run: npm run check:static
+      - name: Build wheel and source distribution once
+        run: uv run --no-sync python -m build
+      - name: Scan distribution contents and metadata
+        run: |
+          uv run --no-sync python scripts/check_distribution.py dist/*.whl dist/*.tar.gz
+          uv run --no-sync python scripts/verify_release.py --tag "$RELEASE_TAG" --dist dist
+      - name: Smoke-test wheel from a random directory
+        shell: bash
+        run: |
+          smoke_dir="$(mktemp -d)"
+          wheel="$(realpath dist/*.whl)"
+          python -m venv "$smoke_dir/venv"
+          "$smoke_dir/venv/bin/python" -m pip install "$wheel[web]"
+          cd "$smoke_dir"
+          "$smoke_dir/venv/bin/aircraft-trajectory" --help
+          "$smoke_dir/venv/bin/aircraft-trajectory" --version
+          "$smoke_dir/venv/bin/aircraft-trajectory-web" --help
+          "$smoke_dir/venv/bin/python" -c "from Home.Environment.Atmosphere import Atmosphere; assert Atmosphere()"
+      - name: Run real packaged browser E2E against the wheel
+        shell: bash
+        run: |
+          smoke_dir="$(mktemp -d)"
+          wheel="$(realpath dist/*.whl)"
+          python -m venv "$smoke_dir/venv"
+          "$smoke_dir/venv/bin/python" -m pip install "$wheel[web]"
+          (
+            cd "$smoke_dir"
+            ATP_E2E_TOKEN=packaged-e2e-token "$smoke_dir/venv/bin/python" "$GITHUB_WORKSPACE/scripts/run_packaged_e2e_server.py"
+          ) &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 100); do
+            curl --fail --silent http://127.0.0.1:8000/api/v1/health >/dev/null && break
+            sleep 0.2
+          done
+          curl --fail --silent http://127.0.0.1:8000/api/v1/health >/dev/null
+          npm --prefix web exec -- playwright install --with-deps chromium
+          cat > web/release-playwright.config.ts <<'EOF'
+          import { defineConfig, devices } from '@playwright/test'
+          export default defineConfig({
+            testDir: `${process.env.GITHUB_WORKSPACE}/web/e2e`,
+            workers: 1,
+            use: { baseURL: 'http://127.0.0.1:8000', trace: 'on-first-retry' },
+            projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+          })
+          EOF
+          ATP_E2E_PACKAGED=1 ATP_E2E_TOKEN=packaged-e2e-token npm --prefix web exec -- playwright test --config release-playwright.config.ts packaged-api.spec.ts
+          rm web/release-playwright.config.ts
+      - name: Generate CycloneDX SBOM with Syft 1.49.0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.20.8
+        with:
+          path: ./dist
+          format: cyclonedx-json
+          output-file: release-sbom.cdx.json
+          syft-version: v1.49.0
+          upload-artifact: false
+      - name: Assemble checksummed release bundle
+        run: |
+          mkdir -p release-bundle/dist
+          cp dist/*.whl dist/*.tar.gz release-bundle/dist/
+          cp release-sbom.cdx.json release-bundle/
+          uv run --no-sync python scripts/verify_release.py --tag "$RELEASE_TAG" --bundle release-bundle --create-manifest release-bundle/release-manifest.json
+          uv run --no-sync python scripts/verify_release.py --tag "$RELEASE_TAG" --bundle release-bundle --verify-manifest release-bundle/release-manifest.json
+      - name: Attest verified release subjects
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: |
+            release-bundle/dist/*
+            release-bundle/SHA256SUMS
+            release-bundle/release-sbom.cdx.json
+            release-bundle/release-manifest.json
+      - name: Upload the single verified release bundle
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-release-${{ steps.identity.outputs.version }}
+          path: release-bundle/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  publish-pypi:
+    name: Publish verified artifacts to PyPI
+    needs: build-verify-attest
+    if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download the exact verified bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.build-verify-attest.outputs.artifact-id }}
+          path: release-bundle
+      - name: Publish the verified distributions with trusted publishing
+        uses: pypa/gh-action-pypi-publish@ba38be9e461d3875417946c167d0b5f3d385a247 # release/v1
+        with:
+          packages-dir: release-bundle/dist/
+          print-hash: true

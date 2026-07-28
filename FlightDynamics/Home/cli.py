@@ -31,6 +31,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="legacy",
         help="物理模型模式（默认：legacy）",
     )
+    parser.add_argument(
+        "--experimental-hybrid",
+        action="store_true",
+        help="显式启用实验 hybrid corrected 预检（不会回退到 legacy）",
+    )
     parser.add_argument("--delta-isa-k", type=float, default=0.0, help="ISA 温差（K）")
     parser.add_argument(
         "--sea-level-pressure-pa", type=float, default=101325.0, help="参考海平面压力边界（Pa）"
@@ -123,6 +128,7 @@ def run(args: argparse.Namespace) -> Path:
         data_selection = None
         physics = PhysicsConfig(
             mode=getattr(args, "physics_mode", "legacy"),
+            experimental_hybrid_enabled=getattr(args, "experimental_hybrid", False),
             atmosphere=AtmosphereConfig(
                 delta_isa_kelvin=getattr(args, "delta_isa_k", 0.0),
                 reference_sea_level_pressure_pascal=getattr(
@@ -135,6 +141,12 @@ def run(args: argparse.Namespace) -> Path:
         )
     database = getattr(args, "database", None)
     repository = SQLiteRunRepository(database) if database else None
+    data_bundle = None
+    if scenario_path and scenario.version == 2:
+        from Home.Data import resolve_application_runtime_bundle
+
+        data_bundle = resolve_application_runtime_bundle(data_selection)
+
     request = SimulationRequest(
         route=route,
         aircraft=aircraft,
@@ -154,8 +166,9 @@ def run(args: argparse.Namespace) -> Path:
         physics=physics if vehicle_family == "commercial" else None,
         metadata={
             **dict(metadata),
-            **({"dataSelectionDigest": data_selection.digest} if data_selection else {}),
+            **({"dataSelectionDigest": data_bundle.digest} if data_bundle else {}),
         },
+        data_bundle=data_bundle,
     )
     simulation_run = SimulationRunner(repository=repository).run(request)
     if not simulation_run.completed:

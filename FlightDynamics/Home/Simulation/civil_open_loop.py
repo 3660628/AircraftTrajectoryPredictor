@@ -10,6 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from Home.Simulation.cancellation import CancellationToken, SimulationCancelled
 from Home.Validation.civil_windows import CivilWindowStart
 
 EARTH_RADIUS_M = 6_371_008.8
@@ -190,7 +191,13 @@ def _phase_from_t0(start: CivilWindowStart) -> str:
     return "cruise"
 
 
-def _kinematic(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
+def _kinematic(
+    start: CivilWindowStart,
+    policy: ModelPolicy,
+    cancellation_token: CancellationToken | None = None,
+) -> CivilPrediction:
+    if cancellation_token is not None:
+        cancellation_token.raise_if_cancelled()
     t0, horizon = start.t0, float(start.nominal_horizon_seconds)
     speed = t0.ground_speed_kt * KT_TO_MPS
     vertical = 0.0 if policy.model is CivilModel.CV_GS else t0.baro_rate_fpm / 60.0
@@ -266,7 +273,11 @@ def _bada_database(root: str):
     return database
 
 
-def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
+def _bada(
+    start: CivilWindowStart,
+    policy: ModelPolicy,
+    cancellation_token: CancellationToken | None = None,
+) -> CivilPrediction:
     if policy.model is CivilModel.BADA_LEGACY:
         raise CivilInitializationError(
             RejectReason.LEGACY_ROUTE_LEAK_UNSAFE,
@@ -422,6 +433,8 @@ def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
     event_audit: list[dict[str, object]] = []
     try:
         while elapsed < start.nominal_horizon_seconds:
+            if cancellation_token is not None:
+                cancellation_token.raise_if_cancelled()
             dt = min(policy.step_seconds, start.nominal_horizon_seconds - elapsed)
             result = advance_phase(state, dt, context)
             state = result.final_state
@@ -497,13 +510,17 @@ def _bada(start: CivilWindowStart, policy: ModelPolicy) -> CivilPrediction:
     )
 
 
-def predict_civil_window(start: CivilWindowStart, policy: ModelPolicy) -> CivilModelResult:
+def predict_civil_window(
+    start: CivilWindowStart,
+    policy: ModelPolicy,
+    cancellation_token: CancellationToken | None = None,
+) -> CivilModelResult:
     """Predict exactly the nominal horizon; future truth is structurally unavailable."""
     try:
         prediction = (
-            _bada(start, policy)
+            _bada(start, policy, cancellation_token)
             if policy.model in {CivilModel.BADA_CORRECTED, CivilModel.BADA_LEGACY}
-            else _kinematic(start, policy)
+            else _kinematic(start, policy, cancellation_token)
         )
         values = (
             prediction.latitude_deg,
@@ -519,6 +536,8 @@ def predict_civil_window(start: CivilWindowStart, policy: ModelPolicy) -> CivilM
         if prediction.geom_altitude_ft is not None and not math.isfinite(prediction.geom_altitude_ft):
             return CivilModelResult(None, RejectReason.NONFINITE_PHYSICAL_STATE, "non-finite geometric altitude")
         return CivilModelResult(prediction, None)
+    except SimulationCancelled:
+        raise
     except CivilInitializationError as exc:
         return CivilModelResult(None, exc.reason, str(exc))
     except (OSError, ValueError, RuntimeError) as exc:

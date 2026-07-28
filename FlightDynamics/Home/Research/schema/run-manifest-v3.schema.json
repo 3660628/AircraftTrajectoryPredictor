@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aircraft-trajectory-predictor.invalid/schema/run-manifest-v3.schema.json",
+  "title": "Aircraft Trajectory Predictor Run Manifest v3",
+  "type": "object",
+  "required": ["schemaVersion", "runId", "context", "code", "dependencies", "environment", "dataDescriptors", "dataFingerprints", "artifacts", "metadata"],
+  "properties": {
+    "schemaVersion": {"const": "3.0.0"},
+    "runId": {"type": ["string", "null"]},
+    "status": {"type": ["string", "null"]},
+    "termination": {"type": ["string", "null"]},
+    "context": {"type": "object"},
+    "code": {
+      "type": "object",
+      "required": ["projectVersion", "versionSource", "commit", "dirty", "sourceIdentity"],
+      "properties": {
+        "projectVersion": {"type": "string", "minLength": 1},
+        "versionSource": {"enum": ["importlib.metadata", "source-fallback"]},
+        "commit": {"anyOf": [{"const": "unknown"}, {"pattern": "^[0-9a-f]{40}$"}]},
+        "dirty": {"type": ["boolean", "string"], "enum": [true, false, "unknown"]},
+        "sourceIdentity": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
+    "dependencies": {
+      "type": "object", "required": ["build", "runtime"],
+      "properties": {"build": {"type": "object", "additionalProperties": {"type": "string"}}, "runtime": {"type": "object", "additionalProperties": {"type": "string"}}},
+      "additionalProperties": false
+    },
+    "environment": {
+      "type": "object", "required": ["anchor", "crs", "verticalDatum", "units"],
+      "properties": {"anchor": {"type": ["object", "null"]}, "crs": {"type": "string"}, "verticalDatum": {"type": "string"}, "units": {"type": "object", "additionalProperties": {"type": "string"}}},
+      "additionalProperties": true
+    },
+    "dataDescriptors": {"type": "array", "items": {"$ref": "#/$defs/dataset"}},
+    "dataFingerprints": {"type": "array"}, "artifacts": {"type": "array"}, "metadata": {"type": "object"}
+  },
+  "$defs": {
+    "dataset": {
+      "type": "object",
+      "required": ["key", "role", "claimed_version", "reported_version", "verified_version", "source_revision", "evidence_completeness", "authority", "file_digests", "parser_version"],
+      "properties": {
+        "claimed_version": {"type": "string"}, "reported_version": {"type": "string"}, "verified_version": {"type": "string"},
+        "source_revision": {"type": "string"}, "evidence_completeness": {"enum": ["complete", "partial", "unknown"]},
+        "authority": {"type": "string"}, "file_digests": {"type": "object", "minProperties": 1, "additionalProperties": {"pattern": "^[0-9a-f]{64}$"}},
+        "parser_version": {"type": "string"}
+      }, "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

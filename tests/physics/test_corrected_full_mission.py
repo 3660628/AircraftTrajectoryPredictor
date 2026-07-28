@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -7,14 +8,15 @@ from Home.BadaAircraftPerformance.BadaAirlineProcedureFile import (
 )
 from Home.BadaAircraftPerformance.BadaCorrectedDynamicsFile import (
     CorrectedMode,
-    CorrectedScheduleError,
 )
 from Home.BadaAircraftPerformance.BadaCorrectedPhaseStepFile import (
     CorrectedPhaseContext,
     advance_phase,
 )
 from Home.BadaAircraftPerformance.BadaIntegratorFile import NumericState
-from Home.BadaAircraftPerformance.BadaKernelParametersFile import BadaKernelParameters
+from Home.BadaAircraftPerformance.BadaKernelParametersFile import (
+    BadaKernelParameters,
+)
 from Home.BadaAircraftPerformance.BadaStepCoordinatorFile import (
     CoordinatedState,
     CoordinatorEventApplicationError,
@@ -32,6 +34,7 @@ from Home.Guidance.SpeedScheduleFile import (
     BADA_GPF_RULES_UNAVAILABLE,
     SpeedSchedule,
     SpeedScheduleUnavailableError,
+    SpeedTarget,
 )
 from Home.Guidance.WayPointFile import WayPoint
 from Home.Simulation.physics import PhysicsConfig
@@ -51,10 +54,16 @@ def _mission(dt=2.0, *, arpm_bands=None):
         "A320", "A320 corrected mission", str(root / "A320__.OPF"),
         Atmosphere(), Earth(), physics_config=PhysicsConfig(mode="corrected"))
     aircraft.setAircraftMassKilograms(62_000.0)
-    aircraft.setSpeedSchedule(load_airline_procedure_schedule(
+    schedule = load_airline_procedure_schedule(
         root / "A320__.APF", expected_opf_stem="A320__", current_mass=62.0,
         engine_type="Jet", arpm_band_speeds_knots=arpm_bands,
-    ).schedule)
+    ).schedule
+    if arpm_bands is not None:
+        phase_targets = dict(schedule.phase_targets)
+        phase_targets["descent"] = SpeedTarget("CAS", 170.0, "synthetic-fixture")
+        phase_targets["descent-CAS"] = SpeedTarget("CAS", 170.0, "synthetic-fixture")
+        schedule = replace(schedule, phase_targets=phase_targets)
+    aircraft.setSpeedSchedule(schedule)
     aircraft.setTargetCruiseFlightLevel(50.0, 0.0)
     aircraft.setTargetCruiseMach(0.70)
     aircraft.departureAirportAltitudeMSLmeters = 0.0
@@ -88,9 +97,9 @@ def _synthetic_low_altitude_bands():
         "climb-3000-4000": {"target_cas_knots": 180, "source_role": "synthetic-fixture", "ruleset_id": "capability-probe-v1"},
         "climb-4000-5000": {"target_cas_knots": 190, "source_role": "synthetic-fixture", "ruleset_id": "capability-probe-v1"},
         "climb-5000-6000": {"target_cas_knots": 200, "source_role": "synthetic-fixture", "ruleset_id": "capability-probe-v1"},
-        "descent-below-1000": {"target_cas_knots": 135, "source_role": "synthetic-fixture", "ruleset_id": "capability-probe-v1"},
-        "descent-1000-1500": {"target_cas_knots": 145, "source_role": "synthetic-fixture", "ruleset_id": "capability-probe-v1"},
-        "descent-1500-2000": {"target_cas_knots": 150, "source_role": "synthetic-fixture", "ruleset_id": "capability-probe-v1"},
+        "descent-below-1000": {"target_cas_knots": 170, "source_role": "synthetic-fixture", "ruleset_id": "capability-probe-v1"},
+        "descent-1000-1500": {"target_cas_knots": 170, "source_role": "synthetic-fixture", "ruleset_id": "capability-probe-v1"},
+        "descent-1500-2000": {"target_cas_knots": 170, "source_role": "synthetic-fixture", "ruleset_id": "capability-probe-v1"},
         "descent-2000-3000": {"target_cas_knots": 160, "source_role": "synthetic-fixture", "ruleset_id": "capability-probe-v1"},
     }
 
@@ -106,12 +115,17 @@ def test_ground_to_airborne_nominal_requires_version_matched_gpf_rules():
     assert unavailable.required_version == "3.8.1"
 
 
-def test_ground_to_airborne_capture_is_explicitly_unsupported_with_fixture_rules():
-    with pytest.raises(CoordinatorEventApplicationError) as caught:
-        _mission(arpm_bands=_synthetic_low_altitude_bands())
-    assert caught.value.reason_code == "BADA_EVENT_TARGET_DISCREPANCY"
-    assert isinstance(caught.value.__cause__, CorrectedScheduleError)
-    assert "hold error" in str(caught.value)
+def test_ground_to_airborne_capture_completes_with_fixture_rules():
+    aircraft, phases, _ = _mission(arpm_bands=_synthetic_low_altitude_bands())
+    event_ids = [
+        event_id
+        for sample in aircraft.canonicalTrajectorySamples
+        for event_id in sample.eventIds
+    ]
+    assert "liftoff" in event_ids
+    assert "speed-captured" in event_ids
+    assert event_ids.index("liftoff") < event_ids.index("speed-captured")
+    assert phases[:3] == ["departure-ground-run", "take-off", "initial-climb"]
 
 
 def _airborne_phase_chain(dt):

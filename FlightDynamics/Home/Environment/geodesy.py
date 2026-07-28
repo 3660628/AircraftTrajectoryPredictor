@@ -46,13 +46,26 @@ class ScenarioAnchor:
     longitude_deg: float
     orthometric_height_m: float = 0.0
     geoid_offset_m: float = 0.0
-    ellipsoid: str = "WGS84"
+    horizontal_datum: str = "WGS84"
+    vertical_datum: str = "EGM96"
 
     def __post_init__(self):
-        if self.ellipsoid != "WGS84":
-            raise ValueError("only explicit WGS84 anchors are supported")
+        values = (
+            self.latitude_deg,
+            self.longitude_deg,
+            self.orthometric_height_m,
+            self.geoid_offset_m,
+        )
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("anchor coordinates and heights must be finite")
+        if self.horizontal_datum != "WGS84":
+            raise ValueError("only the WGS84 horizontal datum is supported")
+        if not self.vertical_datum:
+            raise ValueError("anchor vertical datum must be explicit")
         if not -90 <= self.latitude_deg <= 90:
             raise ValueError("anchor latitude out of range")
+        if not -180 <= self.longitude_deg <= 180:
+            raise ValueError("anchor longitude out of range")
 
     @property
     def ellipsoid_height_m(self):
