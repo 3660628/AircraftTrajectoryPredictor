@@ -22,7 +22,7 @@
     "pmtiles": "^4.4.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "react-hook-form": "^7.82.0",
+    "react-hook-form": "^7.83.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
