@@ -42,7 +42,7 @@ jobs:
           python scripts/manage_observation_data.py normalize --catalog docs/civil-observation-data-sources.json --state-root "$RUNNER_TEMP/observations" --source "$SOURCE_ID" --segment-after-normalize
           python scripts/build_public_evidence_bundle.py --state-root "$RUNNER_TEMP/observations" --source-id "$SOURCE_ID" --output public-evidence
       - name: Attest trusted aggregate bundle
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: public-evidence/bundle-manifest.json
       - name: Upload aggregate evidence only
