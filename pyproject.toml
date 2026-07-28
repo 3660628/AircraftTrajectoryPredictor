@@ -33,7 +33,7 @@ weather = [
     "cfgrib",
 ]
 web = [
-    "fastapi>=0.115",
+    "fastapi>=0.140.13",
     "pydantic>=2.10",
     "uvicorn>=0.34",
 ]
