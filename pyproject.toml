@@ -35,7 +35,7 @@ weather = [
 web = [
     "fastapi>=0.115",
     "pydantic>=2.10",
-    "uvicorn>=0.34",
+    "uvicorn>=0.52.1",
 ]
 dev = [
     "pytest",
